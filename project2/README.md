@@ -4,17 +4,17 @@
 
 ```
 project2/
-  app.R               # (예정) library() + pca.rds 읽기 + 5개 탭 조립
+  app.R               # 김다빈(통합): library() + pca.rds 읽기 + 5개 탭 조립
   R/                  # Shiny가 자동으로 불러옴
     pca_helpers.R     # 김지우: PCA 공용 함수
-    tab_search.R      # (예정) A 정세은
-    tab_explain.R     # (예정) B 안서연
-    tab_ourshoes.R    # (예정) C 김지우
-    tab_data1.R       # (예정) D 남지원
-    tab_ai.R          # (예정) E 김다빈
+    tab_search.R      # A 정세은
+    tab_explain.R     # B 안서연
+    tab_ourshoes.R    # C 김지우
+    tab_data1.R       # D 남지원
+    tab_ai.R          # E 김다빈
   build/
     build_pca.R       # 김지우: 로컬에서 한 번만 실행 -> data/pca.rds
-  data/               # git에 올리지 않음
+  data/               # git에 올리지 않음 (shoes/, selfcheck/, shoes_meta.csv, pca.rds, our_shoes/)
 ```
 
 ## 처음 준비
@@ -22,6 +22,13 @@ project2/
 1. 사이버캠퍼스의 `P2_for_students.zip`에서 `shoes/`, `shoes_meta.csv`, `selfcheck/`를 `project2/data/`에 복사
 2. `pca.rds`는 김지우가 공유한 파일을 `project2/data/`에 넣기 (직접 만들려면 project2 폴더에서 `Rscript build/build_pca.R`, 약 2~3분)
 3. 패키지: `install.packages(c("shiny", "magick"))` (app.R 안에는 install.packages() 넣지 않기)
+
+## 앱 실행
+
+1. RStudio에서 `project2/app.R` 열기
+2. 오른쪽 위 **Run App** (작업 폴더가 project2로 잡힘)
+3. Shoe Search에서 고른 사진과 K는 `search_server()`가 돌려주고 `explain_server()`가 받음 (`selected$x()`, `selected$K()`)
+4. 우리 신발 사진은 `data/our_shoes/이름_카테고리_번호.jpg` (예: `Jiwoo_Sandals_1.jpg`)
 
 ## 공용 함수 (R/pca_helpers.R)
 
