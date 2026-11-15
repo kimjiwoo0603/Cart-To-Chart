@@ -38,9 +38,12 @@ data1_ui <- function() {
                           tableOutput("data1_f1_peak"),
                           plotOutput("data1_f1_plot"),
                           h4("Why it matters"),
-                          p("TODO"),
+                          p("Only toilet paper and wipes surged (1.42x and 1.49x their February level), both peaking in the week of 8 March 2020.",
+                            "The other four products stayed below their February level, so the surge was product-specific, not a general rise in Amazon reviews."),
                           h4("How it helps our next analysis"),
-                          p("TODO")
+                          p("RQ1 asks how many weeks pass between a search spike and a purchase rise.",
+                            "If we find the onset week the same way in Google Trends and in purchases,",
+                            "we can line up the three onset weeks and read the search -> purchase -> review lag directly.")
                         )
                       )
              ),
@@ -61,9 +64,12 @@ data1_ui <- function() {
                           tableOutput("data1_f2_table"),
                           plotOutput("data1_f2_plot"),
                           h4("Why it matters"),
-                          p("TODO"),
+                          p("Toilet paper's 1-star share rose by 5.9%p (11.8% -> 17.6%). The three products whose reviews grew most rose by 3.3-5.9%p,",
+                            "while the other three rose by only 1.1-1.6%p. This matches our RQ2 expectation that ratings fall in surge periods,",
+                            "but it is an association during COVID-19, not proof of a cause."),
                           h4("How it helps our next analysis"),
-                          p("TODO")
+                          p("For the emotion analysis in RQ2 (EOT-DETECT), we can sample reviews from the weeks where the 1-star share rose most",
+                            "(toilet paper, mid-March to mid-April 2020) to find what customers complained about: price, stock-outs or quality.")
                         )
                       )
              ),
@@ -89,9 +95,13 @@ data1_ui <- function() {
                           tableOutput("data1_f3_group"),
                           plotOutput("data1_f3_plot"),
                           h4("Why it matters"),
-                          p("TODO"),
+                          p("With the 1.5x cut-off, wipes, toilet paper and puzzles are shock-driven, and their 1-star share rose by 4.6%p on average,",
+                            "against 1.4%p for the seasonal group. Puzzles are high on both axes (1.62x shock, 1.86x seasonality),",
+                            "so they move to the seasonal group if the cut-off is 1.7."),
                           h4("How it helps our next analysis"),
-                          p("TODO")
+                          p("RQ3 compares negative emotion between the two groups. We should check that the result still holds",
+                            "with puzzles moved to the other group or left out, and keep using year-over-year values in RQ1",
+                            "because seasonality is this large.")
                         )
                       )
              )
