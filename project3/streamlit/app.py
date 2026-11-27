@@ -4,12 +4,12 @@
 # 규칙: Python만 사용 (HTML / JavaScript / CSS 직접 넣지 않기)
 #       -> unsafe_allow_html, components.html 쓰지 않음
 #       색은 .streamlit/config.toml, 그림(자동문, 인덱스 탭, 바코드)은 design.py 의 plotly,
-#       움직임은 plotly 애니메이션(자동문)과 st.empty() 자리 바꿔 그리기(바코드 스캔)로만 만든다.
+#       움직임은 st.empty() 한 자리에 그림을 조금씩 바꿔 다시 그리는 방식으로만 만든다.
 # 실행: 이 폴더(project3/streamlit)에서  streamlit run app.py
 #
 # 콘셉트: "CART TO CHART MART" 의 팀 파일철
-#   - 인트로: 화면 가득 자동문. PUSH TO OPEN 을 누르면 열리고, 안을 누르면 입장
-#   - 왼쪽 인덱스 탭 = 페이지 메뉴. 지금 페이지 탭만 주황으로 더 튀어나온다
+#   - 인트로: 화면 가득 마트 정면. Push to open 을 누르면 센서가 켜지고 문이 열린 뒤 안으로 걸어 들어간다
+#   - 왼쪽 인덱스 간지 = 페이지 메뉴. 지금 페이지 탭만 주황으로 더 튀어나온다
 #   - 입구의 바코드를 누르면 빨간 스캔선이 그어지고 그 진열대로 들어간다
 #   - 각 페이지 맨 위 가격표 = 한 줄 결론
 # ============================================================
@@ -21,10 +21,11 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from design import FIXED, NAVY, ORANGE, barcode, center, door, index_tabs, line
+from design import (DOOR_STEPS, FIXED, NAVY, ORANGE, ZOOM_STEPS, barcode, center, door,
+                    index_tabs, line)
 
 st.set_page_config(page_title="Cart To Chart Mart", page_icon=":material/shopping_cart:",
-                   layout="wide", initial_sidebar_state="expanded")
+                   layout="wide", initial_sidebar_state=250)   # 숫자 = 왼쪽 바 너비(px)
 
 MEMBERS = ["Kim Jiwoo", "Kim Dabin", "Jeong Seeun", "Nam Jiwon", "An Seoyeon"]
 KST = timezone(timedelta(hours=9))  # 영수증 시각은 한국 시간
@@ -83,16 +84,31 @@ def today_receipt():
 
 
 # ---------------- 인트로: 자동문 ----------------
-# 화면 가득 자동문 그림(design.door)을 보여 준다.
-#   1) 간판의 PUSH TO OPEN 버튼 -> 문이 부드럽게 열림 (plotly 애니메이션, 서버 왕복 없음)
-#   2) 아래 Walk in 버튼 (또는 매장 안 클릭) -> 입장 (intro_done = True)
+# 화면 가득 마트 정면(design.door)을 보여 주고, 아래 Push to open 버튼을 누르면
+#   1) 센서 불이 켜지고 문 두 짝이 천천히 출발해서 빨라졌다가 천천히 멈추며 열린다 (16장면)
+#   2) 이어서 매장 안으로 걸어 들어가듯 확대된다 (8장면)
+#   3) 입구(Entrance) 화면으로 바뀐다
+# 장면은 lru_cache 로 한 번만 만들어 두고, 같은 자리(st.empty)에 차례로 바꿔 그린다.
+FRAME_SEC = 0.06
+
+
 def intro_door():
-    event = st.plotly_chart(door(), key="door", on_select="rerun",
-                            selection_mode="points", config=FIXED)
-    walk_in = st.button("Walk in", icon=":material/shopping_cart:", type="primary", width="stretch")
-    if walk_in or event.selection.points:
-        st.session_state.intro_done = True
-        st.rerun()
+    stage = st.empty()
+    stage.plotly_chart(door(0, 0), config=FIXED)
+    button = st.empty()
+    if not button.button("Push to open", icon=":material/door_sliding:", type="primary",
+                         width="stretch"):
+        return
+    button.empty()
+    for step in range(1, DOOR_STEPS + 1):
+        stage.plotly_chart(door(step, 0), config=FIXED)
+        time.sleep(FRAME_SEC)
+    time.sleep(0.25)                               # 활짝 열린 문을 잠깐 보여 준다
+    for zoom in range(1, ZOOM_STEPS + 1):
+        stage.plotly_chart(door(DOOR_STEPS, zoom), config=FIXED)
+        time.sleep(FRAME_SEC)
+    st.session_state.intro_done = True
+    st.rerun()
 
 
 # ---------------- 공통 조각 ----------------
@@ -104,7 +120,7 @@ def index_nav(current):
         st.markdown("### Cart To Chart Mart")
         st.caption("TEAM FILE · PROJECT 3")
         event = st.plotly_chart(
-            index_tabs(tuple(t for _, t, _ in TABS), keys.index(current)),
+            index_tabs(tuple(tuple(t.split(maxsplit=1)) for _, t, _ in TABS), keys.index(current)),
             key=f"index_{current}", on_select="rerun", selection_mode="points", config=FIXED)
         st.caption(f"Pages visited: {len(st.session_state.visited)} of {len(TABS)}")
         st.progress(len(st.session_state.visited) / len(TABS))
