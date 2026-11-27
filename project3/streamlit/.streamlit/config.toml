@@ -1,0 +1,4 @@
+# 앱 색상 테마 (Python 설정 파일이라 HTML/CSS 아님)
+[theme]
+primaryColor = "#3B5BDB"
+base = "light"

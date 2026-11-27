@@ -1,0 +1,14 @@
+# 신발 사진(shoes/, selfcheck/), pca.rds 등 데이터는 git에 안 올림 (폴더만 유지)
+data/*
+!data/.gitkeep
+# 우리 팀 신발 사진(Our Shoes)은 우리 사진이라 올림
+!data/our_shoes/
+# Data 1용 주간 리뷰 요약(작은 파일, P2와 동일)
+!data/weekly_reviews.csv
+*.rds
+
+# R / RStudio
+.Rhistory
+.RData
+.Rproj.user/
+rsconnect/
