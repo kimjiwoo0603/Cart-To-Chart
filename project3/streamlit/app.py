@@ -15,6 +15,7 @@
 # ============================================================
 
 import time
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
 import pandas as pd
@@ -27,6 +28,7 @@ st.set_page_config(page_title="Cart To Chart Mart", page_icon=":material/shoppin
                    layout="wide", initial_sidebar_state=250)   # 숫자 = 왼쪽 바 너비(px)
 
 MEMBERS = ["Kim Jiwoo", "Kim Dabin", "Jeong Seeun", "Nam Jiwon", "An Seoyeon"]
+HERE = Path(__file__).parent       # 이 파일이 있는 폴더
 KST = timezone(timedelta(hours=9))  # 영수증 시각은 한국 시간
 DASH = "-" * 38
 
@@ -43,7 +45,8 @@ ITEMS = [("Entrance", "Entrance", "Today's receipt and specials", ":material/sto
 # @st.cache_data 로 파일은 처음 한 번만 읽고 결과를 재사용한다.
 @st.cache_data
 def load_reviews():
-    df = pd.read_csv("data/weekly_reviews.csv", parse_dates=["week"])
+    # app.py 가 있는 폴더 기준 경로 -> 배포 서버(다른 폴더에서 실행)에서도 파일을 찾는다
+    df = pd.read_csv(HERE / "data" / "weekly_reviews.csv", parse_dates=["week"])
     weekly = df.groupby("week", as_index=False)["review_count"].sum()   # 합계도 한 번만 계산
     return df, weekly
 
