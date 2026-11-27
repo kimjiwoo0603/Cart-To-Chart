@@ -86,12 +86,14 @@ def today_receipt():
 # 같은 자리(st.empty)에 문이 조금씩 더 열린 그림을 바꿔 끼운다 (design.door).
 # 그림은 lru_cache 로 한 번만 만들어 두므로 빠르다. 전체 약 1초.
 def intro_motion():
-    stage = st.empty()
-    steps = [0, 0, 0.15, 0.4, 0.65, 0.85, 1.0]     # 잠깐 멈췄다가 스르륵 열림
-    for i, t in enumerate(steps):
+    _, mid, _ = st.columns([1, 3, 1])               # 가운데에 문만 크게
+    stage = mid.empty()
+    stage.plotly_chart(door(0), config=FIXED, key="door_closed")
+    time.sleep(0.75)                                 # 닫힌 문이 화면에 먼저 뜰 시간
+    for i, t in enumerate([0.35, 0.7, 1.0]):         # 스르륵 열림
         stage.plotly_chart(door(t), config=FIXED, key=f"door_{i}")
-        time.sleep(0.11)
-    time.sleep(0.45)
+        time.sleep(0.14)
+    time.sleep(0.3)
     stage.empty()
 
 
