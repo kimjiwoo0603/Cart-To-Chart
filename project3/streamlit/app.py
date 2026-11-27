@@ -10,7 +10,7 @@
 # 콘셉트: "CART TO CHART MART"
 #   - 인트로: 셔터가 올라가며 마트가 문을 연다 -> 오늘의 영수증이 한 줄씩 출력된다
 #   - 영수증 = 이 앱의 목차 (진열대마다 무엇을 파는지 = 무엇을 분석했는지)
-#   - 왼쪽 바 = 빨간 마트 간판 + 매장 안내도, 아래에 내 쇼핑 리스트(영수증 모양)
+#   - 왼쪽 바 = 아마존 남색 간판 + 매장 안내도, 아래에 내 쇼핑 리스트(영수증 모양)
 #   - 각 페이지 = 진열대(Aisle), 맨 위 가격표에 한 줄 결론
 #   - AI 페이지 = 계산대(Checkout), 팀원별 영수증
 # ============================================================
@@ -159,7 +159,7 @@ def price_tag(aisle, name, emoji, question, owners, answer=None):
     st.caption(f"AISLE {aisle}  /  {name.upper()}")
     st.title(f"{emoji} {name}")
     st.markdown(f"##### {question}")
-    st.markdown(" ".join(f":red-badge[:material/badge: {o}]" for o in owners))
+    st.markdown(" ".join(f":orange-badge[:material/badge: {o}]" for o in owners))
     tag = st.empty()
     if answer:
         show_tag(tag, answer)
@@ -235,14 +235,15 @@ def page_entrance():
         fig = px.area(weekly_total, x="week", y="review_count",
                       labels={"week": "Week", "review_count": "Reviews per week"})
         fig.add_annotation(x=peak["week"], y=peak["review_count"], text="Busiest week",
-                           showarrow=True, arrowhead=2)
-        fig.update_traces(line_color="#E03131")
+                           showarrow=True, arrowhead=2, arrowcolor="#FF9900",
+                           font=dict(color="#FF9900"))
+        fig.update_traces(line_color="#232F3E", fillcolor="rgba(35,47,62,0.15)")
         fig.update_layout(margin=dict(l=10, r=10, t=30, b=10), height=300)
         st.plotly_chart(fig, width="stretch")
 
     st.subheader("🧭 How to shop here")
     h1, h2, h3 = st.columns(3)
-    h1.info("**1. Pick an aisle** on the red sign at the left.", icon="🗺️")
+    h1.info("**1. Pick an aisle** on the store sign at the left.", icon="🗺️")
     h2.info("**2. Read the yellow price tag**: every aisle starts with its answer.", icon="🏷️")
     h3.info("**3. Fill your cart** with the controls. Charts update instantly.", icon="🛒")
     footer()
@@ -407,7 +408,7 @@ def page_ai():
     footer()
 
 
-# ---------------- 매장 안내도 (왼쪽 빨간 간판 = 목차) ----------------
+# ---------------- 매장 안내도 (왼쪽 남색 간판 = 목차) ----------------
 PAGES = {
     "Entrance": st.Page(page_entrance, title="Entrance", icon="🏪", default=True),
     "PCA": st.Page(page_pca, title="Aisle 1 · Shoes (PCA)", icon="👟", url_path="pca"),

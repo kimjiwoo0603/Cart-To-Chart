@@ -1,21 +1,24 @@
 # 앱 전체 색상/모양 테마 (Python 설정 파일, HTML/CSS 아님)
-# 콘셉트: 영수증 종이(미색) + 마트 간판(빨강) + 가격표(노랑)
+# 콘셉트: 아마존 브랜드 컬러 + 영수증
+#   - 남색(Squid Ink #232F3E) = 기본 글자/사이드바
+#   - 주황(#FF9900) = 포인트 색으로만 (버튼, 선택, 강조)
+#   - 연한 회색 = 영수증 종이 배경
 [theme]
 base = "light"
-primaryColor = "#E03131"              # 마트 간판 빨강
-backgroundColor = "#FBF8F1"           # 영수증 종이
-secondaryBackgroundColor = "#F3EDE0"  # 위젯/카드 배경
-textColor = "#212529"                 # 영수증 잉크
+primaryColor = "#FF9900"              # 포인트: 아마존 주황
+backgroundColor = "#F5F5F3"           # 영수증 연한 회색
+secondaryBackgroundColor = "#E9E9E6"  # 위젯/카드/영수증 상자 배경
+textColor = "#232F3E"                 # 아마존 남색
 font = "sans-serif"
 headingFont = "monospace"             # 제목은 영수증 글씨체
 codeFont = "monospace"
 baseRadius = "small"                  # 영수증처럼 각진 모서리
-borderColor = "#D8CFBC"
+borderColor = "#D5D5D1"
 showWidgetBorder = true
-chartCategoricalColors = ["#E03131", "#F59F00", "#495057", "#1971C2", "#2F9E44", "#A0522D"]
+chartCategoricalColors = ["#232F3E", "#FF9900", "#8A96A3", "#146EB4", "#000000", "#C7511F"]
 
 [theme.sidebar]
-backgroundColor = "#C92A2A"           # 사이드바 = 빨간 마트 간판
-secondaryBackgroundColor = "#A51D1D"
-textColor = "#FFF9DB"
-borderColor = "#E85A5A"
+backgroundColor = "#232F3E"           # 사이드바 = 아마존 남색
+secondaryBackgroundColor = "#37475A"
+textColor = "#FFFFFF"
+borderColor = "#485769"
