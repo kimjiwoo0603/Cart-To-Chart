@@ -4,25 +4,23 @@
 # 규칙: Python만 사용 (HTML / JavaScript / CSS 직접 넣지 않기)
 #       -> unsafe_allow_html, components.html 쓰지 않음
 #       색은 .streamlit/config.toml, 그림(자동문, 인덱스 탭, 바코드)은 design.py 의 plotly,
-#       움직임은 st.empty() 한 자리에 그림을 조금씩 바꿔 다시 그리는 방식으로만 만든다.
+#       속도 우선: 움직이는 효과(여러 장면 다시 그리기)는 쓰지 않는다. 그림은 한 번 만들어 캐시.
 # 실행: 이 폴더(project3/streamlit)에서  streamlit run app.py
 #
 # 콘셉트: "CART TO CHART MART" 의 팀 파일철
-#   - 인트로: 화면 가득 마트 정면. Push to open 을 누르면 센서가 켜지고 문이 열린 뒤 안으로 걸어 들어간다
-#   - 왼쪽 인덱스 간지 = 페이지 메뉴. 지금 페이지 탭만 주황으로 더 튀어나온다
-#   - 입구의 바코드를 누르면 빨간 스캔선이 그어지고 그 진열대로 들어간다
+#   - 인트로: 화면 가득 마트 정면 그림 + Push to open 버튼 -> 바로 입장
+#   - 왼쪽 = 내 장바구니(목차). 페이지 하나가 상품 하나, 둘러본 상품은 체크 표시
+#   - 입구의 상품 카드에서 Add to cart 를 누르면 그 진열대로 이동
 #   - 각 페이지 맨 위 가격표 = 한 줄 결론
 # ============================================================
 
-import time
 from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from design import (DOOR_STEPS, FIXED, NAVY, ORANGE, ZOOM_STEPS, barcode, center, door,
-                    index_tabs, line)
+from design import FIXED, NAVY, ORANGE, center, door, line
 
 st.set_page_config(page_title="Cart To Chart Mart", page_icon=":material/shopping_cart:",
                    layout="wide", initial_sidebar_state=250)   # 숫자 = 왼쪽 바 너비(px)
@@ -31,12 +29,12 @@ MEMBERS = ["Kim Jiwoo", "Kim Dabin", "Jeong Seeun", "Nam Jiwon", "An Seoyeon"]
 KST = timezone(timedelta(hours=9))  # 영수증 시각은 한국 시간
 DASH = "-" * 38
 
-# 탭 순서 = 페이지 순서. (키, 탭 글자, 바코드 번호)
-TABS = [("Entrance", "00   Entrance", "880000"),
-        ("PCA", "01   PCA", "880101"),
-        ("Data 1", "02   Data 1", "880202"),
-        ("Data 2", "03   Data 2", "880303"),
-        ("AI", "04   AI", "880404")]
+# 장바구니 상품 = 페이지. (키, 상품 이름, 한 줄 설명, 아이콘)
+ITEMS = [("Entrance", "Entrance", "Today's receipt and specials", ":material/storefront:"),
+         ("PCA", "01  Shoes · PCA", "4,096 pixels become a few numbers.", ":material/footprint:"),
+         ("Data 1", "02  Reviews · Data 1", "Amazon reviews, week by week.", ":material/reviews:"),
+         ("Data 2", "03  New finds · Data 2", "A fresh dataset, explored.", ":material/search_insights:"),
+         ("AI", "04  Checkout · AI", "How we used AI, honestly.", ":material/point_of_sale:")]
 
 
 # ---------------- 데이터 읽기 ----------------
@@ -84,56 +82,36 @@ def today_receipt():
 
 
 # ---------------- 인트로: 자동문 ----------------
-# 화면 가득 마트 정면(design.door)을 보여 주고, 아래 Push to open 버튼을 누르면
-#   1) 센서 불이 켜지고 문 두 짝이 천천히 출발해서 빨라졌다가 천천히 멈추며 열린다 (16장면)
-#   2) 이어서 매장 안으로 걸어 들어가듯 확대된다 (8장면)
-#   3) 입구(Entrance) 화면으로 바뀐다
-# 장면은 lru_cache 로 한 번만 만들어 두고, 같은 자리(st.empty)에 차례로 바꿔 그린다.
-FRAME_SEC = 0.06
-
-
+# 마트 정면 그림(design.door, 한 번 만들어 캐시) + Push to open 버튼 -> 바로 입장.
+# 여러 장면을 이어 그리는 애니메이션은 느리고 끊겨서 쓰지 않는다.
 def intro_door():
-    stage = st.empty()
-    stage.plotly_chart(door(0, 0), config=FIXED)
-    button = st.empty()
-    if not button.button("Push to open", icon=":material/door_sliding:", type="primary",
-                         width="stretch"):
-        return
-    button.empty()
-    for step in range(1, DOOR_STEPS + 1):
-        stage.plotly_chart(door(step, 0), config=FIXED)
-        time.sleep(FRAME_SEC)
-    time.sleep(0.25)                               # 활짝 열린 문을 잠깐 보여 준다
-    for zoom in range(1, ZOOM_STEPS + 1):
-        stage.plotly_chart(door(DOOR_STEPS, zoom), config=FIXED)
-        time.sleep(FRAME_SEC)
-    st.session_state.intro_done = True
-    st.rerun()
+    st.plotly_chart(door(), config=FIXED)
+    if st.button("Push to open", icon=":material/door_sliding:", type="primary", width="stretch"):
+        st.session_state.intro_done = True
+        st.rerun()
 
 
 # ---------------- 공통 조각 ----------------
-def index_nav(current):
-    """왼쪽 인덱스 탭. 탭(막대)을 누르면 그 페이지로 이동한다."""
-    keys = [k for k, _, _ in TABS]
+def cart_nav(current):
+    """왼쪽 '내 장바구니' = 목차. st.page_link 라 그림 없이 바로 뜬다 (빠름).
+    둘러본 상품은 체크 아이콘, 아직 안 본 상품은 카트 담기 아이콘."""
     st.session_state.visited.add(current)
+    seen = st.session_state.visited
     with st.sidebar:
-        st.markdown("### Cart To Chart Mart")
-        st.caption("TEAM FILE · PROJECT 3")
-        event = st.plotly_chart(
-            index_tabs(tuple(tuple(t.split(maxsplit=1)) for _, t, _ in TABS), keys.index(current)),
-            key=f"index_{current}", on_select="rerun", selection_mode="points", config=FIXED)
-        st.caption(f"Pages visited: {len(st.session_state.visited)} of {len(TABS)}")
-        st.progress(len(st.session_state.visited) / len(TABS))
-    points = event.selection.points
-    if points:
-        target = keys[points[0]["point_index"]]   # 몇 번째 탭을 눌렀는지
-        if target != current:
-            st.switch_page(PAGES[target])
+        st.markdown("### My cart")
+        st.caption("CART TO CHART MART · PROJECT 3")
+        for key, name, _, icon in ITEMS:
+            mark = icon if key == current else (
+                ":material/check_circle:" if key in seen else ":material/add_shopping_cart:")
+            st.page_link(PAGES[key], label=name, icon=mark)
+        st.divider()
+        st.caption(f"Items checked: {len(seen)} of {len(ITEMS)}")
+        st.progress(len(seen) / len(ITEMS))
 
 
 def page_header(no, section, title, question, owners):
-    """페이지 머리말: 인덱스 번호 + 제목 + 질문 + 담당자. 가격표(한 줄 결론) 자리를 돌려준다."""
-    st.caption(f"INDEX {no}  /  {section}")
+    """페이지 머리말: 통로 번호 + 제목 + 질문 + 담당자. 가격표(한 줄 결론) 자리를 돌려준다."""
+    st.caption(f"AISLE {no}  /  {section}")
     st.title(title)
     st.markdown(f"##### {question}")
     st.caption("SHELF STAFF  ·  " + "  ·  ".join(o.upper() for o in owners))
@@ -147,34 +125,19 @@ def price_tag(slot, answer):
 def footer():
     st.divider()
     left, right = st.columns([4, 1])
-    left.caption(f"CART TO CHART MART  ·  pages visited {len(st.session_state.visited)} of {len(TABS)}  ·  "
+    left.caption(f"CART TO CHART MART  ·  pages visited {len(st.session_state.visited)} of {len(ITEMS)}  ·  "
                  "Ewha Statistical Graphics with Big Data  ·  Fall 2026")
     if right.button("Replay opening", icon=":material/replay:", type="tertiary"):
         st.session_state.intro_done = False
         st.switch_page(PAGES["Entrance"])
 
 
-def scan_card(key, title, text, code):
-    """바코드 카드. 바코드 그림이 들어간 자리(slot)와 클릭 결과(event)를 돌려준다."""
-    with st.container(border=True):
-        st.caption(f"AISLE {code[-2:]}")
-        st.markdown(f"**{title}**")
+def item_card(key, name, text, icon):
+    """입구의 상품 카드. Add to cart 를 누르면 그 페이지로 이동 (st.page_link)."""
+    with st.container(border=True, height="stretch"):
+        st.markdown(f"**{name}**")
         st.caption(text)
-        slot = st.empty()
-        event = slot.plotly_chart(barcode(code), key=f"scan_{key}", on_select="rerun",
-                                  selection_mode="points", config=FIXED)
-        st.caption(f"{code[:3]} {code[3:]} 0001  ·  tap the barcode")
-    return slot, event
-
-
-def scan_and_enter(key, code, slot):
-    """빨간 스캔선이 가운데서 양쪽으로 그어지고 -> SCANNED -> 그 페이지로 이동."""
-    for s in (0.35, 0.7, 1.0):
-        slot.plotly_chart(barcode(code, scan=s), key=f"scan_{key}_{s}", config=FIXED)
-        time.sleep(0.05)
-    slot.plotly_chart(barcode(code, scan=1.0, done=True), key=f"scan_{key}_done", config=FIXED)
-    time.sleep(0.3)
-    st.switch_page(PAGES[key])
+        st.page_link(PAGES[key], label="Add to cart", icon=":material/add_shopping_cart:")
 
 
 # ============================================================
@@ -185,25 +148,16 @@ def page_entrance():
         intro_door()
         return                     # 입장 전에는 문만 보여 준다
 
-    index_nav("Entrance")
-    st.caption("INDEX 00  /  ENTRANCE")
+    cart_nav("Entrance")
+    st.caption("AISLE 00  /  ENTRANCE")
     st.title("Cart To Chart Mart")
     st.markdown("##### We shop through what people **buy**, **search** and **say** online, "
                 "and check out with charts.")
 
-    st.subheader("Scan an item to walk into its aisle")
-    cols = st.columns(4)
-    cards = [("PCA", "Shoes · PCA", "4,096 pixels become a few numbers."),
-             ("Data 1", "Reviews · Data 1", "Amazon reviews, week by week."),
-             ("Data 2", "New finds · Data 2", "A fresh dataset, explored."),
-             ("AI", "Checkout · AI", "How we used AI, honestly.")]
-    codes = dict((k, c) for k, _, c in TABS)
-    scanned = None
-    for col, (key, title, text) in zip(cols, cards):
+    st.subheader("Pick an item to walk into its aisle")
+    for col, (key, name, text, icon) in zip(st.columns(4), ITEMS[1:]):
         with col:
-            slot, event = scan_card(key, title, text, codes[key])
-        if event.selection.points:
-            scanned = (key, codes[key], slot)
+            item_card(key, name, text, icon)
 
     st.write("")
     left, right = st.columns([2, 3], gap="large")
@@ -233,21 +187,18 @@ def page_entrance():
 
     st.subheader("How to shop here")
     h1, h2, h3 = st.columns(3)
-    h1.info("**Pull a tab** on the index at the left to open any section.", icon=":material/folder_open:")
+    h1.info("**Open your cart** at the left: every section is one item.", icon=":material/shopping_cart:")
     h2.info("**Read the price tag**: every section starts with its answer.", icon=":material/sell:")
-    h3.info("**Fill your cart** with the controls. Charts update instantly.", icon=":material/shopping_cart:")
+    h3.info("**Use the controls**: charts update instantly.", icon=":material/tune:")
     footer()
 
-    # 바코드를 눌렀으면, 화면을 다 그린 다음에 스캔 효과를 보여 주고 이동한다
-    if scanned:
-        scan_and_enter(*scanned)
 
 
 # ============================================================
 # 01 PCA  (정세은: 심화 / 안서연: 설명)
 # ============================================================
 def page_pca():
-    index_nav("PCA")
+    cart_nav("PCA")
     tag = page_header("01", "SHOES · PCA", "Shoes", "Can a few numbers describe a shoe photo?",
                       ["Jeong Seeun", "An Seoyeon"])
     price_tag(tag, "(main finding, e.g. how many components are enough)")
@@ -282,7 +233,7 @@ def page_pca():
 # 02 Data 1  (남지원) — P2 주간 리뷰 요약으로 만든 동작하는 미리보기
 # ============================================================
 def page_data1():
-    index_nav("Data 1")
+    cart_nav("Data 1")
     tag = page_header("02", "REVIEWS · DATA 1", "Reviews", "How did Amazon reviews change week by week?",
                       ["Nam Jiwon"])
 
@@ -340,7 +291,7 @@ def page_data1():
 # 03 Data 2  (김다빈)
 # ============================================================
 def page_data2():
-    index_nav("Data 2")
+    cart_nav("Data 2")
     tag = page_header("03", "NEW FINDS · DATA 2", "New finds",
                       "What can a new dataset teach us that we did not know?", ["Kim Dabin"])
     price_tag(tag, "(the most surprising thing we learned)")
@@ -361,7 +312,7 @@ def page_data2():
 # 04 AI  (김지우) — 계산대
 # ============================================================
 def page_ai():
-    index_nav("AI")
+    cart_nav("AI")
     tag = page_header("04", "CHECKOUT · AI", "Checkout",
                       "How did we use AI, and what did we do ourselves?", ["Kim Jiwoo"])
     price_tag(tag, "(our honest summary)")
@@ -383,7 +334,6 @@ def page_ai():
             lines += [name.upper(), "    (what this member did)", ""]
         lines += [DASH, center("THANK YOU FOR SHOPPING!")]
         st.code("\n".join(lines), language=None)
-        st.plotly_chart(barcode("880404"), config=FIXED, key="ai_barcode")
 
     st.markdown("**Reflections**")
     cols = st.columns(len(MEMBERS))
@@ -395,7 +345,7 @@ def page_ai():
 
 
 # ---------------- 페이지 등록 ----------------
-# position="hidden": 기본 메뉴는 숨기고, 왼쪽 인덱스 탭으로만 이동한다.
+# position="hidden": 기본 메뉴는 숨기고, 왼쪽 장바구니 목차(st.page_link)로 이동한다.
 PAGES = {
     "Entrance": st.Page(page_entrance, title="Entrance", default=True),
     "PCA": st.Page(page_pca, title="01 PCA", url_path="pca"),
