@@ -2,136 +2,156 @@
 # design.py  (Project 3 - Streamlit, 담당: 김지우)
 # ------------------------------------------------------------
 # 앱의 "그림" 부분만 모은 파일. 전부 plotly 로 그린다 (HTML/CSS/JS 없음).
-#   1) index_folder()  : 위쪽 인덱스 파일(아코디언 파일철) 탭 = 페이지 이동 메뉴
-#   2) barcode()       : 영수증 바코드. 누르면 빨간 스캔선이 가운데로 그어진다
-#   3) 영수증 글자 도우미 (line, center)
-# plotly 그림에서 막대를 클릭하면 st.plotly_chart(on_select="rerun") 가
-# "어떤 막대를 눌렀는지"를 돌려주므로, 그걸로 페이지를 바꾼다.
+#   1) door()        : 인트로 - 마트 유리 자동문이 양쪽으로 열리는 장면 (한 장면 = 한 그림)
+#   2) index_tabs()  : 왼쪽 인덱스 탭 = 페이지 이동 메뉴 (탭을 누르면 이동)
+#   3) barcode()     : 영수증 바코드. 누르면 빨간 스캔선이 가운데로 그어진다
+#   4) 영수증 글자 도우미 (line, center)
+# 속도: 같은 그림은 다시 만들지 않도록 @lru_cache 로 한 번 만든 그림을 재사용한다.
 # ============================================================
+
+from functools import lru_cache
 
 import plotly.graph_objects as go
 
-# 아마존 색상: 남색이 기본, 주황은 포인트(현재 위치, 스캔 성공)에만
+# 아마존 색상: 남색이 기본, 주황은 포인트(현재 위치, 센서 불빛)에만
 NAVY = "#232F3E"
 NAVY_2 = "#37475A"
 NAVY_3 = "#4A5B70"
-NAVY_4 = "#64768C"
 ORANGE = "#FF9900"
 PAPER = "#F5F5F3"
-POCKET = "#E4E4E0"
 EDGE = "#C9C9C3"
-LASER = "#E3262E"   # 바코드 스캐너 빨간 선 (여기에만 빨강을 쓴다)
-MONO = "Courier New, monospace"
+GLASS = "#BFD3E0"
+LASER = "#E3262E"   # 바코드 스캐너 빨간 선 (여기에만 빨강)
+FONT = "Arial, Helvetica, sans-serif"
 
-# 그림을 움직이지 않게 고정하는 공통 설정 (확대/드래그/툴바 끔)
-FIXED = dict(displayModeBar=False, scrollZoom=False, doubleClick=False)
+# 그림을 움직이지 않게 고정 (확대/드래그/툴바 끔)
+FIXED = dict(displayModeBar=False, scrollZoom=False, doubleClick=False, staticPlot=False)
 
 
-def _frame(fig, height):
+def _frame(fig, height, xr, yr):
     fig.update_layout(
         height=height, margin=dict(l=0, r=0, t=0, b=0),
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
         showlegend=False, dragmode=False, hovermode="closest",
-        xaxis=dict(visible=False, fixedrange=True),
-        yaxis=dict(visible=False, fixedrange=True),
+        xaxis=dict(visible=False, fixedrange=True, range=xr),
+        yaxis=dict(visible=False, fixedrange=True, range=yr),
     )
     return fig
 
 
+def _rect(fig, x0, x1, y0, y1, color, line=None, layer="above", opacity=1):
+    fig.add_shape(type="rect", x0=x0, x1=x1, y0=y0, y1=y1, fillcolor=color, opacity=opacity,
+                  line=dict(color=line or color, width=1.5 if line else 0), layer=layer)
+
+
 # ------------------------------------------------------------
-# 1) 인덱스 파일
+# 1) 자동문
 # ------------------------------------------------------------
-def index_folder(labels, current):
-    """labels: 탭 이름 목록, current: 지금 보고 있는 탭 번호.
-    뒤쪽 칸막이가 왼쪽에서 오른쪽으로 갈수록 조금씩 높아지는 파일철 모양."""
+@lru_cache(maxsize=None)
+def door(opened):
+    """opened: 문이 열린 정도 0~1. 0이면 닫힘, 1이면 활짝 열림.
+    가운데(x=50)에서 왼쪽 문은 왼쪽으로, 오른쪽 문은 오른쪽으로 벽 뒤로 밀려 들어간다."""
+    fig = go.Figure()
+    # 매장 안 (문 뒤에 보이는 진열대)
+    _rect(fig, 25, 75, 4, 56, "#FFFFFF", layer="below")
+    shelf_colors = [ORANGE, NAVY_3, "#8A96A3", NAVY_2, ORANGE, "#8A96A3"]
+    for row, y in enumerate((14, 28, 42)):
+        _rect(fig, 29, 71, y - 1, y, EDGE, layer="below")                 # 선반 판
+        for k in range(6):                                                # 선반 위 상품 상자
+            x = 30.5 + k * 6.8
+            _rect(fig, x, x + 5, y, y + 6 + (k + row) % 3, shelf_colors[(k + row) % 6], layer="below")
+    # 문짝 2개 (유리) : 열린 만큼 바깥으로 이동
+    shift = 25 * opened
+    for x0, x1, handle in ((25 - shift, 50 - shift, 47.5 - shift), (50 + shift, 75 + shift, 52.5 + shift)):
+        _rect(fig, x0, x1, 4, 56, GLASS, line=NAVY_3, opacity=0.9)
+        fig.add_shape(type="line", x0=handle, x1=handle, y0=24, y1=36,
+                      line=dict(color=NAVY, width=4))
+    # 벽 (밀려 들어간 문을 가린다)
+    _rect(fig, 0, 25, 0, 60, "#DCDCD6")
+    _rect(fig, 75, 100, 0, 60, "#DCDCD6")
+    # 문틀 + 간판 + 센서 불빛
+    fig.add_shape(type="rect", x0=25, x1=75, y0=4, y1=56, line=dict(color=NAVY, width=3), layer="above")
+    _rect(fig, 10, 90, 58, 74, NAVY)
+    _rect(fig, 10, 90, 57, 58.5, ORANGE)
+    fig.add_annotation(x=50, y=66, showarrow=False, text="<b>CART TO CHART MART</b>",
+                       font=dict(family=FONT, size=24, color="white"))
+    sensor = ORANGE if opened > 0 else "#8A96A3"
+    fig.add_shape(type="circle", x0=48.8, x1=51.2, y0=59.5, y1=61.5 + 0.5,
+                  fillcolor=sensor, line=dict(width=0))
+    fig.add_annotation(x=50, y=1.5, showarrow=False,
+                       text="AUTOMATIC DOOR" if opened < 1 else "<b>WELCOME · COME ON IN</b>",
+                       font=dict(family=FONT, size=13, color=NAVY_3 if opened < 1 else ORANGE))
+    # 바닥
+    _rect(fig, 0, 100, -2, 0, NAVY_3)
+    return _frame(fig, 380, [0, 100], [-2, 75])
+
+
+# ------------------------------------------------------------
+# 2) 왼쪽 인덱스 탭
+# ------------------------------------------------------------
+@lru_cache(maxsize=None)
+def index_tabs(labels, current):
+    """labels: 탭 이름(튜플), current: 지금 페이지 번호.
+    왼쪽 파일철 등(남색 띠)에서 탭이 오른쪽으로 튀어나온 모양. 아래로 갈수록 조금씩 더 길다."""
     n = len(labels)
-    gap = 100 / n
-    xs = [gap * i + gap / 2 for i in range(n)]
-    bases = [33 + 2.5 * i for i in range(n)]          # 칸막이 높이 (오른쪽으로 갈수록 높은 계단)
-    bases[current] += 3                              # 지금 페이지 칸막이는 살짝 올라옴
-    colors = [NAVY, NAVY_2, NAVY_3, NAVY_4, NAVY_2][:n]
-    colors = [ORANGE if i == current else c for i, c in enumerate(colors)]
+    ys = list(range(n))[::-1]                          # 위에서 아래로
+    lengths = [78 + 3 * i for i in range(n)]
+    lengths[current] += 8                              # 지금 페이지 탭은 더 튀어나옴
+    colors = [ORANGE if i == current else (NAVY if i % 2 == 0 else NAVY_2) for i in range(n)]
     text_colors = [NAVY if i == current else "white" for i in range(n)]
 
-    fig = go.Figure()
-
-    # 칸막이(얇은 투명 판) : 탭 아래로 이어지는 선
-    for i in range(n):
-        fig.add_shape(type="rect", x0=1, x1=99, y0=bases[i] - 9, y1=bases[i],
-                      fillcolor="white", opacity=0.55,
-                      line=dict(color=EDGE, width=1), layer="below")
-
-    # 색깔 탭 (클릭하면 그 페이지로 이동)
-    fig.add_trace(go.Bar(
-        x=xs, y=[10] * n, base=bases, width=gap * 0.74,
+    fig = go.Figure(go.Bar(
+        y=ys, x=lengths, base=[6] * n, orientation="h", width=0.72,
         marker=dict(color=colors, line=dict(width=0)),
-        text=labels, textposition="inside", insidetextanchor="middle",
-        textfont=dict(family=MONO, size=14, color=text_colors),
+        text=[f"  {t}" for t in labels], textposition="inside", insidetextanchor="start",
+        textfont=dict(family=FONT, size=15, color=text_colors),
         customdata=labels, hovertemplate="Open %{customdata}<extra></extra>",
     ))
-
-    # 앞 주머니(파일철 앞면) + 가운데 잠금 고리
-    fig.add_shape(type="rect", x0=0, x1=100, y0=0, y1=30,
-                  fillcolor=POCKET, line=dict(color=EDGE, width=1.5), layer="above")
-    fig.add_shape(type="rect", x0=47, x1=53, y0=24, y1=31,
-                  fillcolor="white", line=dict(color=EDGE, width=1.5), layer="above")
-    fig.add_annotation(x=50, y=13, showarrow=False,
-                       text="CART TO CHART MART  ·  TEAM FILE  ·  PROJECT 3",
-                       font=dict(family=MONO, size=13, color=NAVY_3))
-
-    fig.update_layout(barcornerradius=5)
-    fig.update_xaxes(range=[0, 100])
-    fig.update_yaxes(range=[0, 58])
-    return _frame(fig, 180)
+    _rect(fig, 0, 7, -0.6, n - 0.4, NAVY)              # 파일철 등
+    fig.update_layout(barcornerradius=6)
+    return _frame(fig, 62 * n, [0, 100], [-0.6, n - 0.4])
 
 
 # ------------------------------------------------------------
-# 2) 바코드
+# 3) 바코드
 # ------------------------------------------------------------
 def _bars(code):
     """숫자 코드로 바코드 막대 위치/굵기를 만든다 (같은 코드 -> 항상 같은 모양)."""
     xs, ws, x = [], [], 4
     for k, ch in enumerate(code):
         d = int(ch)
-        for w in (1 + d % 3, 1 + (d + k) % 2):       # 숫자마다 막대 2개
+        for w in (1 + d % 3, 1 + (d + k) % 2):         # 숫자마다 막대 2개
             xs.append(x + w / 2)
             ws.append(w * 0.8)
             x += w + 0.6 + 0.6 * (d % 2)
     return xs, ws, x + 4
 
 
+@lru_cache(maxsize=None)
 def barcode(code, scan=0.0, done=False):
-    """scan: 빨간 스캔선이 그어진 정도(0~1). done=True 면 '스캔 완료' 표시."""
-    xs, ws, end = _bars(code + code[::-1])   # 숫자를 앞뒤로 이어 막대를 촘촘하게
+    """scan: 빨간 스캔선이 그어진 정도(0~1). done=True 면 'SCANNED' 표시."""
+    xs, ws, end = _bars(code + code[::-1])
     fig = go.Figure()
-
     # 투명한 큰 막대 : 바코드 어디를 눌러도 클릭이 잡히게 하는 판
     fig.add_trace(go.Bar(x=[end / 2], y=[1], width=[end], base=[0],
                          marker=dict(color="rgba(0,0,0,0.001)"),
                          hovertemplate="Scan to enter<extra></extra>"))
-    # 바코드 막대
     fig.add_trace(go.Bar(x=xs, y=[1] * len(xs), width=ws, base=[0] * len(xs),
                          marker=dict(color=NAVY), hoverinfo="skip"))
-
-    # 빨간 스캔선 : 가운데에서 양쪽으로 퍼지며 바코드를 가로지른다
-    if scan > 0:
+    if scan > 0:   # 빨간 스캔선 : 가운데에서 양쪽으로 퍼진다
         mid, half = end / 2, end / 2 * scan
-        fig.add_shape(type="line", x0=mid - half, x1=mid + half, y0=0.5, y1=0.5,
-                      line=dict(color=LASER, width=10), opacity=0.18)
-        fig.add_shape(type="line", x0=mid - half, x1=mid + half, y0=0.5, y1=0.5,
-                      line=dict(color=LASER, width=2.5))
+        for width, alpha in ((10, 0.18), (2.5, 1)):
+            fig.add_shape(type="line", x0=mid - half, x1=mid + half, y0=0.5, y1=0.5,
+                          line=dict(color=LASER, width=width), opacity=alpha)
     if done:
         fig.add_annotation(x=end / 2, y=0.5, showarrow=False, bgcolor=PAPER,
-                           text=" SCANNED ", font=dict(family=MONO, size=12, color=LASER))
-
+                           text="<b> SCANNED </b>", font=dict(family=FONT, size=12, color=LASER))
     fig.update_layout(barmode="overlay", bargap=0)
-    fig.update_xaxes(range=[0, end])
-    fig.update_yaxes(range=[-0.05, 1.05])
-    return _frame(fig, 70)
+    return _frame(fig, 70, [0, end], [-0.05, 1.05])
 
 
 # ------------------------------------------------------------
-# 3) 영수증 글자 도우미
+# 4) 영수증 글자 도우미
 # ------------------------------------------------------------
 W = 38  # 영수증 한 줄의 글자 수
 
