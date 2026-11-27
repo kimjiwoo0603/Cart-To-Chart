@@ -124,6 +124,17 @@ def _moving(open_):
     return _glass(28 - shift, 50 - shift) + _glass(50 + shift, 72 + shift) + [sensor, label]
 
 
+def _light(on):
+    """문이 열린 뒤 매장 안에서 퍼지는 빛 (앱 바탕색). 가운데 점에서 화면 전체로 커진다.
+    trace 2개: 빛 다각형 + 환영 글씨."""
+    x0, x1, y0, y1 = (20, 80, 5, 50) if on else (50, 50, 27, 27)
+    glow = _poly([x0, x1, x1, x0, x0], [y0, y0, y1, y1, y0], PAPER)
+    text = go.Scatter(x=[50, 50], y=[29, 24.5], mode="text", hoverinfo="skip",
+                      text=["<b>WELCOME TO CART TO CHART MART</b>", "Press  Walk in  below"] if on else ["", ""],
+                      textfont=dict(family=FONT, size=[30, 18], color=[NAVY, ORANGE]))
+    return [glow, text]
+
+
 def _cart(fig, cx, cy, s, color):
     """도형으로 그린 쇼핑카트 로고 (이모지 아님). cx, cy = 바구니 왼쪽 아래, s = 크기."""
     fig.add_shape(type="path", layer="above", line=dict(color=color, width=3.5), fillcolor=color,
@@ -140,7 +151,8 @@ def _cart(fig, cx, cy, s, color):
 @lru_cache(maxsize=None)
 def door():
     """마트 정면 (화면 가득). 간판의 PUSH TO OPEN 버튼을 누르면 plotly 애니메이션으로
-    1) 센서 불이 켜지고 문 두 짝이 부드럽게 벽 속으로 열리고  2) 매장 안으로 확대된다.
+    1) 센서 불이 켜지고 문 두 짝이 부드럽게 벽 속으로 열리고  2) 매장 안으로 확대되고
+    3) 안에서 빛이 퍼지며 화면이 하얗게 밝아진다 (그 아래 Walk in 버튼으로 바로 입장).
     움직임은 브라우저 안에서 plotly 가 처리한다 (서버 왕복 없음, 깜박임 없음).
     처음 한 번만 만들고 lru_cache 로 재사용한다."""
     fig = _Fig()
@@ -163,6 +175,8 @@ def door():
     # 움직이는 부분 (trace 1~12): 유리문 두 짝, 센서 불, 안내 글씨
     # 벽은 layout 도형(layer="above")이라 문이 열리면 벽 뒤로 숨는다
     for t in _moving(False):
+        fig.add_trace(t)
+    for t in _light(False):          # trace 13, 14: 마지막에 퍼지는 빛 (처음엔 크기 0)
         fig.add_trace(t)
 
     # 바깥 벽 (문 양옆, 위)
@@ -210,19 +224,20 @@ def door():
     _rect(fig, 0, 100, 0, 4, "#CFCBC2")
     _rect(fig, 38, 62, 0.7, 3.4, NAVY)
 
-    # 애니메이션: 장면 2개 (open = 문 열림, inside = 매장 안으로 확대)
+    # 애니메이션: 장면 3개 (open = 문 열림, inside = 매장 안으로 확대, light = 화면이 하얗게 밝아짐)
     moving = list(range(1, 13))
     fig = _frame(fig, 600, *FULL)
     fig.frames = [go.Frame(name="open", data=_moving(True), traces=moving),
                   go.Frame(name="inside", layout=dict(xaxis=dict(range=INNER[0]),
-                                                      yaxis=dict(range=INNER[1])))]
+                                                      yaxis=dict(range=INNER[1]))),
+                  go.Frame(name="light", data=_light(True), traces=[13, 14])]
     fig.update_layout(updatemenus=[dict(
         type="buttons", showactive=False, x=0.5, y=0.035, xanchor="center", yanchor="middle",
         bgcolor=ORANGE, bordercolor=NAVY, borderwidth=2,
         font=dict(family=FONT, size=15, color=NAVY), pad=dict(l=14, r=14, t=6, b=6),
         buttons=[dict(label="<b>PUSH TO OPEN</b>", method="animate",
-                      args=[["open", "inside"], dict(frame=dict(duration=1500, redraw=False),
-                                                     transition=dict(duration=1400, easing="cubic-in-out"),
+                      args=[["open", "inside", "light"], dict(frame=dict(duration=1300, redraw=False),
+                                                     transition=dict(duration=1200, easing="cubic-in-out"),
                                                      mode="immediate")])])])
     return fig
 
