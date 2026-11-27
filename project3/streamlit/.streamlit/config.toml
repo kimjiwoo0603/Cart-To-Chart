@@ -1,4 +1,18 @@
-# 앱 색상 테마 (Python 설정 파일이라 HTML/CSS 아님)
+# 앱 전체 색상/모양 테마 (Python 설정 파일, HTML/CSS 아님)
 [theme]
-primaryColor = "#3B5BDB"
 base = "light"
+primaryColor = "#6741D9"              # 포인트 색 (보라)
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F4F1FF"  # 위젯/카드 배경 (연보라)
+textColor = "#1E1B3A"
+font = "sans-serif"
+baseRadius = "large"                  # 둥근 모서리
+borderColor = "#E3DCFF"
+showWidgetBorder = true
+chartCategoricalColors = ["#6741D9", "#F76707", "#1C7ED6", "#E64980", "#37B24D", "#FAB005"]
+
+[theme.sidebar]
+backgroundColor = "#1E1B3A"           # 사이드바는 진한 남보라
+secondaryBackgroundColor = "#2D2852"
+textColor = "#F4F1FF"
+borderColor = "#3B3470"

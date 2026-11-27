@@ -1,5 +1,7 @@
 data/*
 !data/.gitkeep
+# Data 1 미리보기용 주간 리뷰 요약 (작은 파일)
+!data/weekly_reviews.csv
 __pycache__/
 .venv/
 .streamlit/secrets.toml
