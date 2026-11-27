@@ -4,11 +4,11 @@
 # 규칙: Python만 사용 (HTML / JavaScript / CSS 직접 넣지 않기)
 #       -> unsafe_allow_html, components.html 쓰지 않음
 #       색은 .streamlit/config.toml, 그림(자동문, 인덱스 탭, 바코드)은 design.py 의 plotly,
-#       움직임은 st.empty() 자리를 바꿔 그리는 방식(time.sleep)으로만 만든다.
+#       움직임은 plotly 애니메이션(자동문)과 st.empty() 자리 바꿔 그리기(바코드 스캔)로만 만든다.
 # 실행: 이 폴더(project3/streamlit)에서  streamlit run app.py
 #
 # 콘셉트: "CART TO CHART MART" 의 팀 파일철
-#   - 인트로: 마트 유리 자동문이 양쪽으로 열린다 (약 1초, 처음 한 번만)
+#   - 인트로: 화면 가득 자동문. PUSH TO OPEN 을 누르면 열리고, 안을 누르면 입장
 #   - 왼쪽 인덱스 탭 = 페이지 메뉴. 지금 페이지 탭만 주황으로 더 튀어나온다
 #   - 입구의 바코드를 누르면 빨간 스캔선이 그어지고 그 진열대로 들어간다
 #   - 각 페이지 맨 위 가격표 = 한 줄 결론
@@ -82,19 +82,17 @@ def today_receipt():
     ]
 
 
-# ---------------- 인트로: 자동문 열기 ----------------
-# 같은 자리(st.empty)에 문이 조금씩 더 열린 그림을 바꿔 끼운다 (design.door).
-# 그림은 lru_cache 로 한 번만 만들어 두므로 빠르다. 전체 약 1초.
-def intro_motion():
-    _, mid, _ = st.columns([1, 3, 1])               # 가운데에 문만 크게
-    stage = mid.empty()
-    stage.plotly_chart(door(0), config=FIXED, key="door_closed")
-    time.sleep(0.75)                                 # 닫힌 문이 화면에 먼저 뜰 시간
-    for i, t in enumerate([0.35, 0.7, 1.0]):         # 스르륵 열림
-        stage.plotly_chart(door(t), config=FIXED, key=f"door_{i}")
-        time.sleep(0.14)
-    time.sleep(0.3)
-    stage.empty()
+# ---------------- 인트로: 자동문 ----------------
+# 화면 가득 자동문 그림(design.door)을 보여 준다.
+#   1) 간판의 PUSH TO OPEN 버튼 -> 문이 부드럽게 열림 (plotly 애니메이션, 서버 왕복 없음)
+#   2) 아래 Walk in 버튼 (또는 매장 안 클릭) -> 입장 (intro_done = True)
+def intro_door():
+    event = st.plotly_chart(door(), key="door", on_select="rerun",
+                            selection_mode="points", config=FIXED)
+    walk_in = st.button("Walk in", icon=":material/shopping_cart:", type="primary", width="stretch")
+    if walk_in or event.selection.points:
+        st.session_state.intro_done = True
+        st.rerun()
 
 
 # ---------------- 공통 조각 ----------------
@@ -168,9 +166,8 @@ def scan_and_enter(key, code, slot):
 # ============================================================
 def page_entrance():
     if not st.session_state.get("intro_done"):
-        intro_motion()
-        st.session_state.intro_done = True
-        st.toast("Welcome. Your cart is ready.", icon=":material/shopping_cart:")
+        intro_door()
+        return                     # 입장 전에는 문만 보여 준다
 
     index_nav("Entrance")
     st.caption("INDEX 00  /  ENTRANCE")
