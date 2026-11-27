@@ -4,13 +4,13 @@
 # 규칙: Python만 사용 (HTML / JavaScript / CSS 직접 넣지 않기)
 #       -> unsafe_allow_html, components.html 쓰지 않음
 #       색은 .streamlit/config.toml, 마트 정면 그림은 design.py 의 plotly,
-#       움직임 = st.empty() 한 자리에 미리 만들어 둔(캐시) 장면을 차례로 바꿔 그리기 (인트로에서만).
+#       움직임 = plotly 애니메이션과 마우스 효과(브라우저 안에서 처리, 서버 계산 없음).
 # 실행: 이 폴더(project3/streamlit)에서  streamlit run app.py
 #
 # 콘셉트: "CART TO CHART MART" 의 팀 파일철
-#   - 인트로: 화면 가득 마트 정면. Push to open 을 누르면 문이 열리고 안으로 걸어 들어간다
+#   - 인트로: 화면 가득 마트 정면. 간판의 PUSH TO OPEN -> 문이 열리고 안으로 확대 -> Walk in 으로 입장
 #   - 왼쪽 = 내 장바구니(목차). 페이지 하나가 상품 하나, 둘러본 상품은 체크 표시
-#   - 입구의 상품 카드에서 Add to cart 를 누르면 그 진열대로 이동
+#   - 입구의 바코드: 마우스를 올리면 빨간 스캔선, 누르면 SCANNED 후 그 진열대로 이동
 #   - 각 페이지 맨 위 가격표 = 한 줄 결론
 # ============================================================
 
@@ -21,7 +21,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from design import DOOR_STEPS, FIXED, NAVY, ORANGE, ZOOM_STEPS, barcode_text, center, door, line, sign
+from design import FIXED, NAVY, ORANGE, barcode, center, door, line, sign
 
 st.set_page_config(page_title="Cart To Chart Mart", page_icon=":material/shopping_cart:",
                    layout="wide", initial_sidebar_state=250)   # 숫자 = 왼쪽 바 너비(px)
@@ -83,31 +83,14 @@ def today_receipt():
 
 
 # ---------------- 인트로: 자동문 ----------------
-# 화면 가득 마트 정면(design.door)을 보여 주고, 아래 Push to open 버튼을 누르면
-#   1) 센서 불이 켜지고 문 두 짝이 천천히 출발해서 빨라졌다가 천천히 멈추며 열린다 (12장면)
-#   2) 이어서 매장 안으로 걸어 들어가듯 확대된다 (6장면)
-#   3) 입구(Entrance) 화면으로 바뀐다
-# 장면은 lru_cache 로 한 번만 만들어 두고, 같은 자리(st.empty)에 차례로 바꿔 그린다.
-FRAME_SEC = 0.04
-
-
+# 화면 가득 마트 정면(design.door). 간판의 PUSH TO OPEN 을 누르면 문이 열리고 매장 안으로 확대된다.
+# 움직임은 plotly 가 브라우저 안에서 처리 -> 부드럽고 깜박임 없음, 서버 계산 0.
+# (주의) 이 그림에는 on_select 를 걸지 않는다. 걸면 애니메이션 중 앱이 다시 실행돼 문이 닫힌 그림으로 돌아간다.
 def intro_door():
-    stage = st.empty()
-    stage.plotly_chart(door(0, 0), config=FIXED)
-    button = st.empty()
-    if not button.button("Push to open", icon=":material/door_sliding:", type="primary",
-                         width="stretch"):
-        return
-    button.empty()
-    for step in range(1, DOOR_STEPS + 1):
-        stage.plotly_chart(door(step, 0), config=FIXED)
-        time.sleep(FRAME_SEC)
-    time.sleep(0.2)                               # 활짝 열린 문을 잠깐 보여 준다
-    for zoom in range(1, ZOOM_STEPS + 1):
-        stage.plotly_chart(door(DOOR_STEPS, zoom), config=FIXED)
-        time.sleep(FRAME_SEC)
-    st.session_state.intro_done = True
-    st.rerun()
+    st.plotly_chart(door(), config=FIXED)
+    if st.button("Walk in", icon=":material/shopping_cart:", type="primary", width="stretch"):
+        st.session_state.intro_done = True
+        st.rerun()
 
 
 # ---------------- 공통 조각 ----------------
@@ -152,15 +135,23 @@ def footer():
         st.switch_page(PAGES["Entrance"])
 
 
-def item_card(key, name, text, icon):
-    """입구의 상품 카드. Add to cart 를 누르면 그 페이지로 이동 (st.page_link)."""
+def item_card(key, name, text):
+    """입구의 상품 카드. 바코드에 마우스를 올리면 빨간 스캔선, 누르면 SCANNED 후 그 페이지로 이동.
+    아래 Add to cart 링크로도 이동할 수 있다."""
+    no, title = name.split(maxsplit=1)
+    code = f"8801{no}"
     with st.container(border=True, height="stretch"):
-        no, title = name.split(maxsplit=1)
         st.badge(f"AISLE {no}", color="orange")
         st.markdown(f"**{title}**")
         st.caption(text)
-        st.code(barcode_text(f"8800{no}"), language=None)
+        slot = st.empty()
+        event = slot.plotly_chart(barcode(code), key=f"scan_{key}", on_select="rerun",
+                                  selection_mode="points", config=FIXED)
         st.page_link(PAGES[key], label="Add to cart", icon=":material/add_shopping_cart:")
+    if event.selection.points:                       # 바코드를 눌렀다
+        slot.plotly_chart(barcode(code, done=True), config=FIXED)
+        time.sleep(0.35)
+        st.switch_page(PAGES[key])
 
 
 # ============================================================
@@ -178,9 +169,10 @@ def page_entrance():
                 "and check out with charts.")
 
     st.subheader("Pick an item to walk into its aisle", divider="orange")
-    for col, (key, name, text, icon) in zip(st.columns(4), ITEMS[1:]):
+    st.caption("Hover a barcode to scan it, tap to walk in.")
+    for col, (key, name, text, _) in zip(st.columns(4), ITEMS[1:]):
         with col:
-            item_card(key, name, text, icon)
+            item_card(key, name, text)
 
     st.write("")
     left, right = st.columns([2, 3], gap="large")
