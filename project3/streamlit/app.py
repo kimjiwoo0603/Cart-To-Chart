@@ -3,7 +3,7 @@
 # ------------------------------------------------------------
 # 규칙: Python만 사용 (HTML / JavaScript / CSS 직접 넣지 않기)
 #       -> unsafe_allow_html, components.html 쓰지 않음
-#       색은 .streamlit/config.toml, 그림(자동문, 인덱스 탭, 바코드)은 design.py 의 plotly,
+#       색은 .streamlit/config.toml, 마트 정면 그림은 design.py 의 plotly,
 #       속도 우선: 움직이는 효과(여러 장면 다시 그리기)는 쓰지 않는다. 그림은 한 번 만들어 캐시.
 # 실행: 이 폴더(project3/streamlit)에서  streamlit run app.py
 #
