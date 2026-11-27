@@ -4,23 +4,24 @@
 # 규칙: Python만 사용 (HTML / JavaScript / CSS 직접 넣지 않기)
 #       -> unsafe_allow_html, components.html 쓰지 않음
 #       색은 .streamlit/config.toml, 마트 정면 그림은 design.py 의 plotly,
-#       속도 우선: 움직이는 효과(여러 장면 다시 그리기)는 쓰지 않는다. 그림은 한 번 만들어 캐시.
+#       움직임 = st.empty() 한 자리에 미리 만들어 둔(캐시) 장면을 차례로 바꿔 그리기 (인트로에서만).
 # 실행: 이 폴더(project3/streamlit)에서  streamlit run app.py
 #
 # 콘셉트: "CART TO CHART MART" 의 팀 파일철
-#   - 인트로: 화면 가득 마트 정면 그림 + Push to open 버튼 -> 바로 입장
+#   - 인트로: 화면 가득 마트 정면. Push to open 을 누르면 문이 열리고 안으로 걸어 들어간다
 #   - 왼쪽 = 내 장바구니(목차). 페이지 하나가 상품 하나, 둘러본 상품은 체크 표시
 #   - 입구의 상품 카드에서 Add to cart 를 누르면 그 진열대로 이동
 #   - 각 페이지 맨 위 가격표 = 한 줄 결론
 # ============================================================
 
+import time
 from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from design import FIXED, NAVY, ORANGE, center, door, line
+from design import DOOR_STEPS, FIXED, NAVY, ORANGE, ZOOM_STEPS, barcode_text, center, door, line, sign
 
 st.set_page_config(page_title="Cart To Chart Mart", page_icon=":material/shopping_cart:",
                    layout="wide", initial_sidebar_state=250)   # 숫자 = 왼쪽 바 너비(px)
@@ -82,13 +83,31 @@ def today_receipt():
 
 
 # ---------------- 인트로: 자동문 ----------------
-# 마트 정면 그림(design.door, 한 번 만들어 캐시) + Push to open 버튼 -> 바로 입장.
-# 여러 장면을 이어 그리는 애니메이션은 느리고 끊겨서 쓰지 않는다.
+# 화면 가득 마트 정면(design.door)을 보여 주고, 아래 Push to open 버튼을 누르면
+#   1) 센서 불이 켜지고 문 두 짝이 천천히 출발해서 빨라졌다가 천천히 멈추며 열린다 (12장면)
+#   2) 이어서 매장 안으로 걸어 들어가듯 확대된다 (6장면)
+#   3) 입구(Entrance) 화면으로 바뀐다
+# 장면은 lru_cache 로 한 번만 만들어 두고, 같은 자리(st.empty)에 차례로 바꿔 그린다.
+FRAME_SEC = 0.04
+
+
 def intro_door():
-    st.plotly_chart(door(), config=FIXED)
-    if st.button("Push to open", icon=":material/door_sliding:", type="primary", width="stretch"):
-        st.session_state.intro_done = True
-        st.rerun()
+    stage = st.empty()
+    stage.plotly_chart(door(0, 0), config=FIXED)
+    button = st.empty()
+    if not button.button("Push to open", icon=":material/door_sliding:", type="primary",
+                         width="stretch"):
+        return
+    button.empty()
+    for step in range(1, DOOR_STEPS + 1):
+        stage.plotly_chart(door(step, 0), config=FIXED)
+        time.sleep(FRAME_SEC)
+    time.sleep(0.2)                               # 활짝 열린 문을 잠깐 보여 준다
+    for zoom in range(1, ZOOM_STEPS + 1):
+        stage.plotly_chart(door(DOOR_STEPS, zoom), config=FIXED)
+        time.sleep(FRAME_SEC)
+    st.session_state.intro_done = True
+    st.rerun()
 
 
 # ---------------- 공통 조각 ----------------
@@ -98,8 +117,9 @@ def cart_nav(current):
     st.session_state.visited.add(current)
     seen = st.session_state.visited
     with st.sidebar:
+        st.plotly_chart(sign(), config=FIXED)
         st.markdown("### :orange[My cart]")
-        st.caption("CART TO CHART MART · PROJECT 3")
+        st.caption("PROJECT 3 · EWHA BIG DATA VISUALIZATION")
         for key, name, _, icon in ITEMS:
             mark = icon if key == current else (
                 ":material/check_circle:" if key in seen else ":material/add_shopping_cart:")
@@ -135,8 +155,11 @@ def footer():
 def item_card(key, name, text, icon):
     """입구의 상품 카드. Add to cart 를 누르면 그 페이지로 이동 (st.page_link)."""
     with st.container(border=True, height="stretch"):
-        st.markdown(f"**{name}**")
+        no, title = name.split(maxsplit=1)
+        st.badge(f"AISLE {no}", color="orange")
+        st.markdown(f"**{title}**")
         st.caption(text)
+        st.code(barcode_text(f"8800{no}"), language=None)
         st.page_link(PAGES[key], label="Add to cart", icon=":material/add_shopping_cart:")
 
 

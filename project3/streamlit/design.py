@@ -2,7 +2,8 @@
 # design.py  (Project 3 - Streamlit, 담당: 김지우)
 # ------------------------------------------------------------
 # 앱의 "그림" 부분만 모은 파일. 전부 plotly 로 그린다 (HTML/CSS/JS 없음).
-#   1) door()   : 인트로 - 마트 정면 그림 (유리 자동문, 진열대 상품 이모지, 쇼윈도)
+#   1) door(step, zoom) : 인트로 - 마트 정면 한 장면 (문이 열린 정도/확대 정도). app.py 가 이어 그림
+#      sign()          : 왼쪽 위 카트 로고 간판,  barcode_text() : 글자 바코드
 #   2) 영수증 글자 도우미 (line, center)
 # 속도: 같은 그림은 다시 만들지 않도록 @lru_cache 로 한 번 만든 그림을 재사용한다.
 # ============================================================
@@ -74,6 +75,16 @@ SHELVES = [
 ]
 WALL = "#E2DFD8"      # 건물 외벽
 INSIDE = "#FBF6EA"    # 매장 안 (따뜻한 조명색)
+DOOR_STEPS = 12       # 문이 열리는 장면 수
+ZOOM_STEPS = 6        # 안으로 걸어 들어가는(확대) 장면 수
+FULL = ([0, 100], [0, 60])          # 처음 보이는 범위 (가로 100 : 세로 60)
+INNER = ([33, 67], [13.6, 34])      # 마지막에 확대되는 범위 (매장 안 가운데, 같은 비율)
+
+
+def ease(t):
+    """cubic ease-in-out : 천천히 출발 -> 빨라짐 -> 천천히 멈춤 (자연스러운 움직임)"""
+    return 4 * t ** 3 if t < 0.5 else 1 - (-2 * t + 2) ** 3 / 2
+
 
 def _split(items):
     """이모지 중 두 글자짜리(예: 🛏️ = 침대+변형기호)를 한 개로 묶어 나눈다."""
@@ -116,9 +127,15 @@ def _cart(fig, cx, cy, s, color):
 
 
 @lru_cache(maxsize=None)
-def door():
-    """마트 정면 그림 (닫힌 유리 자동문 너머로 진열대가 보인다).
-    처음 한 번만 만들고 lru_cache 로 재사용한다."""
+def door(step=0, zoom=0):
+    """마트 정면 한 장면. step: 문이 열린 정도(0~DOOR_STEPS), zoom: 안으로 들어간 정도(0~ZOOM_STEPS).
+    app.py 가 step/zoom 을 하나씩 올리며 같은 자리에 다시 그려서 움직임을 만든다.
+    같은 장면은 lru_cache 로 한 번만 만든다 (두 번째부터는 바로 나옴)."""
+    o = ease(step / DOOR_STEPS)                     # 0 = 닫힘, 1 = 활짝
+    z = ease(zoom / ZOOM_STEPS)                     # 0 = 바깥, 1 = 매장 안
+    xr = [FULL[0][k] + (INNER[0][k] - FULL[0][k]) * z for k in (0, 1)]
+    yr = [FULL[1][k] + (INNER[1][k] - FULL[1][k]) * z for k in (0, 1)]
+    scale = 100 / (xr[1] - xr[0])                   # 확대한 만큼 글자/이모지도 키운다
     fig = _Fig()
 
     # 매장 안: 따뜻한 바닥/벽, 천장 조명, 진열대 + 상품
@@ -130,15 +147,16 @@ def door():
     for row, (name, items) in enumerate(SHELVES):
         y = 34 - row * 10.5
         _rect(fig, 30, 70, y - 1.0, y, EDGE, layer="below")                 # 선반 판
-        xs.append(50); ys.append(y - 2.2); texts.append(name); sizes.append(11)
+        xs.append(50); ys.append(y - 2.2); texts.append(name); sizes.append(11 * scale)
         for k, item in enumerate(_split(items)):
-            xs.append(33.4 + k * 6.65); ys.append(y + 3.4); texts.append(item); sizes.append(34)
+            xs.append(33.4 + k * 6.65); ys.append(y + 3.4); texts.append(item); sizes.append(34 * scale)
     fig.add_trace(go.Scatter(x=xs, y=ys, mode="text", text=texts, hoverinfo="skip",
                              textfont=dict(family=FONT, size=sizes, color=NAVY_3)))
 
     # 유리문 두 짝 : 벽 속으로 밀려 들어간다 (벽을 문보다 나중에 그려서 가려지게)
-    _glass(fig, 28, 50)
-    _glass(fig, 50, 72)
+    shift = 22 * o
+    _glass(fig, 28 - shift, 50 - shift)
+    _glass(fig, 50 + shift, 72 + shift)
 
     # 바깥 벽 (문 양옆, 위)
     _rect(fig, 0, 28, 0, 46, WALL)
@@ -158,37 +176,55 @@ def door():
                       line=dict(color=NAVY_3, width=3), layer="above")
     _rect(fig, 8, 20, 17, 33, "white", line=EDGE)
     fig.add_annotation(x=14, y=29.5, text="<b>FRESH<br>DATA</b>", showarrow=False,
-                       font=dict(family=FONT, size=15, color=NAVY))
+                       font=dict(family=FONT, size=15 * scale, color=NAVY))
     fig.add_annotation(x=14, y=21.5, text="<b>DAILY</b>", showarrow=False, bgcolor=ORANGE,
-                       font=dict(family=FONT, size=12, color=NAVY))
+                       font=dict(family=FONT, size=12 * scale, color=NAVY))
     _rect(fig, 80, 92, 17, 33, "white", line=EDGE)
     for k, h in enumerate((4, 7, 5, 10, 13)):                                # 작은 막대그래프
         _rect(fig, 81.6 + k * 2.1, 83.0 + k * 2.1, 19, 19 + h,
               ORANGE if k == 4 else NAVY_2)
     fig.add_annotation(x=86, y=34.5, text="TODAY'S CHART", showarrow=False,
-                       font=dict(family=FONT, size=10, color=NAVY))
+                       font=dict(family=FONT, size=10 * scale, color=NAVY))
 
-    # 동작 센서 (불은 주황)
+    # 동작 센서: 문이 열리기 시작하면 불이 주황으로 켜진다
     _rect(fig, 46.5, 53.5, 44.4, 45.8, NAVY)
     fig.add_shape(type="circle", x0=49.4, x1=50.6, y0=44.7, y1=45.5, layer="above",
-                  fillcolor=ORANGE, line_width=0)
+                  fillcolor=ORANGE if step else "#8A96A3", line_width=0)
 
     # 간판 + 카트 로고
     _rect(fig, 0, 100, 46, 60, NAVY)
     _rect(fig, 0, 100, 46, 47, ORANGE)
     _cart(fig, 20.5, 51.3, 1.25, ORANGE)
     fig.add_annotation(x=52, y=54.4, showarrow=False, text="<b>CART TO CHART MART</b>",
-                       font=dict(family=FONT, size=46, color="white"))
+                       font=dict(family=FONT, size=46 * scale, color="white"))
     fig.add_annotation(x=52, y=49.4, showarrow=False,
                        text="OPEN DAILY  ·  STATISTICAL GOODS  ·  EWHA",
-                       font=dict(family=FONT, size=13, color="#C9D1DA"))
+                       font=dict(family=FONT, size=13 * scale, color="#C9D1DA"))
 
     # 인도 + 환영 매트
     _rect(fig, 0, 100, 0, 4, "#CFCBC2")
     _rect(fig, 38, 62, 0.7, 3.4, NAVY)
     fig.add_annotation(x=50, y=2.05, showarrow=False, text="<b>W E L C O M E</b>",
-                       font=dict(family=FONT, size=13, color=ORANGE))
-    return _frame(fig, 560, [0, 100], [0, 60])
+                       font=dict(family=FONT, size=13 * scale, color=ORANGE))
+    return _frame(fig, 600, xr, yr)
+
+
+@lru_cache(maxsize=None)
+def sign():
+    """왼쪽 위 작은 간판: 주황 카트 로고 + 마트 이름 (남색 바탕 위). 한 번만 만든다."""
+    fig = _Fig()
+    _cart(fig, 9, 5.2, 4.2, ORANGE)
+    fig.add_annotation(x=34, y=13.5, text="<b>CART TO</b>", showarrow=False, xanchor="left",
+                       font=dict(family=FONT, size=17, color="white"))
+    fig.add_annotation(x=34, y=6, text="<b>CHART MART</b>", showarrow=False, xanchor="left",
+                       font=dict(family=FONT, size=17, color=ORANGE))
+    return _frame(fig, 70, [0, 100], [-2, 20])
+
+
+def barcode_text(code):
+    """영수증용 글자 바코드 (그림이 아니라 글자라서 아주 빠르다). 같은 번호 -> 같은 모양."""
+    bars = "".join("█▌▐│"[(int(c) + k) % 4] + "▌ "[(int(c) * 3 + k) % 2] for k, c in enumerate(code + code[:3]))
+    return f"{bars}\n{'  '.join(code[i:i + 3] for i in range(0, len(code), 3))}"
 
 
 # ------------------------------------------------------------
