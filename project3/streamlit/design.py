@@ -56,42 +56,68 @@ SHELVES = [
 
 
 @lru_cache(maxsize=None)
-def door(opened):
-    """opened: 문이 열린 정도 0~1. 0이면 닫힘, 1이면 활짝 열림.
-    화면에는 문틀(x 25~75)만 보이고, 문짝 두 개는 가운데에서 양옆 화면 밖으로 밀려난다."""
+def door():
+    """마트 자동문 (화면 가득). 간판의 PUSH TO OPEN 버튼을 누르면
+    plotly 애니메이션으로 문 두 짝이 1.8초 동안 부드럽게 양옆으로 열린다.
+    입장은 그림 아래 Walk in 버튼으로 한다."""
     fig = go.Figure()
-    _rect(fig, 25, 75, 4, 56, "#FFFFFF", layer="below")                    # 매장 안
-    xs, ys, texts = [], [], []
+
+    # [0] 매장 안 전체를 덮는 투명 막대 : 여기를 누르면 입장
+    fig.add_trace(go.Bar(x=[50], y=[52], base=[4], width=[50],
+                         marker=dict(color="rgba(255,255,255,0.001)"),
+                         hovertemplate="Walk in<extra></extra>"))
+    # [1] 진열대 상품 (이모지)
+    # 상품과 선반 이름표를 한 글자 그래프에 담는다 (문짝이 그 위를 덮도록 문보다 먼저 그림)
+    xs, ys, texts, sizes = [], [], [], []
     for row, (name, items) in enumerate(SHELVES):
-        y = 44 - row * 15                                                  # 위 칸부터
-        _rect(fig, 27, 73, y - 1.2, y, EDGE, layer="below")                # 선반 판
-        fig.add_annotation(x=50, y=y - 3.2, text=name, showarrow=False,    # 선반 이름표
-                           font=dict(family=FONT, size=11, color=NAVY_3))
+        y = 44 - row * 15
+        _rect(fig, 26.5, 73.5, y - 1.2, y, EDGE, layer="below")             # 선반 판
+        xs.append(50); ys.append(y - 3.3); texts.append(name); sizes.append(13)   # 이름표
         for k, item in enumerate(_split(items)):
-            xs.append(29.5 + k * 8.2)
-            ys.append(y + 4.5)
-            texts.append(item)
-    # 상품(이모지)은 글자 그래프로 놓는다. 문짝(layer="above")이 그 위를 덮는다.
-    fig.add_trace(go.Scatter(x=xs, y=ys, mode="text", text=texts,
-                             textfont=dict(size=30), hoverinfo="skip"))
-    # 문짝 2개 (유리) : 열린 만큼 바깥으로 이동
-    shift = 26 * opened
-    for x0, x1, handle in ((25 - shift, 50 - shift, 47.5 - shift), (50 + shift, 75 + shift, 52.5 + shift)):
-        _rect(fig, x0, x1, 4, 56, GLASS, line=NAVY_3, opacity=0.92)
-        fig.add_shape(type="line", x0=handle, x1=handle, y0=24, y1=36,
-                      line=dict(color=NAVY, width=4))
-    # 간판 + 센서 불빛 + 바닥 글씨
+            xs.append(29.6 + k * 8.15); ys.append(y + 4.6); texts.append(item); sizes.append(44)
+    fig.add_trace(go.Scatter(x=xs, y=ys, mode="text", text=texts, hoverinfo="skip",
+                             textfont=dict(family=FONT, size=sizes, color=NAVY_3)))
+
+    # [2][3] 유리문 두 짝, [4][5] 손잡이 : 다각형(fill="toself")이라 위치가 부드럽게 움직인다
+    def panel(x0, x1):
+        return go.Scatter(x=[x0, x1, x1, x0, x0], y=[4, 4, 56, 56, 4], mode="lines",
+                          fill="toself", fillcolor="rgba(191,211,224,0.93)",
+                          line=dict(color=NAVY_3, width=2), hoverinfo="skip")
+
+    def handle(x):
+        return go.Scatter(x=[x, x], y=[24, 36], mode="lines",
+                          line=dict(color=NAVY, width=6), hoverinfo="skip")
+
+    def label(text, color):
+        return go.Scatter(x=[50], y=[1.6], mode="text", text=[text], hoverinfo="skip",
+                          textfont=dict(family=FONT, size=16, color=color))
+
+    closed = [panel(25, 50), panel(50, 75), handle(47.5), handle(52.5),
+              label("PRESS  PUSH TO OPEN  ON THE SIGN", NAVY_3)]
+    opened = [panel(-1, 24), panel(76, 101), handle(21.5), handle(78.5),
+              label("WELCOME  ·  PRESS  WALK IN  BELOW", ORANGE)]
+    fig.add_traces(closed)
+    fig.frames = [go.Frame(name="open", data=opened, traces=[2, 3, 4, 5, 6])]
+
+    # 문틀, 간판, 바닥
+    fig.add_shape(type="rect", x0=25, x1=75, y0=4, y1=56, line=dict(color=NAVY, width=4), layer="above")
     _rect(fig, 25, 75, 58, 72, NAVY)
     _rect(fig, 25, 75, 56.5, 58, ORANGE)
-    fig.add_annotation(x=50, y=66, showarrow=False, text="<b>CART TO CHART MART</b>",
-                       font=dict(family=FONT, size=26, color="white"))
-    fig.add_shape(type="circle", x0=49, x1=51, y0=59.3, y1=61.3,
-                  fillcolor=ORANGE if opened > 0 else "#8A96A3", line=dict(width=0))
-    fig.add_annotation(x=50, y=1.8, showarrow=False,
-                       text="AUTOMATIC DOOR" if opened < 1 else "<b>WELCOME · COME ON IN</b>",
-                       font=dict(family=FONT, size=13, color=NAVY_3 if opened < 1 else ORANGE))
-    _rect(fig, 25, 75, -1, 0.3, NAVY_3)                                    # 바닥
-    return _frame(fig, 460, [25, 75], [-1, 72])
+    fig.add_annotation(x=50, y=67.5, showarrow=False, text="<b>CART TO CHART MART</b>",
+                       font=dict(family=FONT, size=40, color="white"))
+    _rect(fig, 25, 75, -1, 0.3, NAVY_3)
+
+    # 간판 아래쪽의 문 여는 버튼 (plotly 기본 애니메이션 버튼)
+    fig.update_layout(updatemenus=[dict(
+        type="buttons", showactive=False, x=0.5, y=0.835, xanchor="center", yanchor="middle",
+        bgcolor=ORANGE, bordercolor=NAVY, borderwidth=2,
+        font=dict(family=FONT, size=15, color=NAVY), pad=dict(l=14, r=14, t=6, b=6),
+        buttons=[dict(label="<b>PUSH TO OPEN</b>", method="animate",
+                      args=[["open"], dict(frame=dict(duration=1800, redraw=False),
+                                           transition=dict(duration=1800, easing="cubic-in-out"),
+                                           mode="immediate")])],
+    )])
+    return _frame(fig, 640, [25, 75], [-1, 72])
 
 
 def _split(items):
@@ -108,27 +134,38 @@ def _split(items):
 # ------------------------------------------------------------
 # 2) 왼쪽 인덱스 탭
 # ------------------------------------------------------------
+def _tab_path(x0, x1, yb, yt, slant, r, c=0.12):
+    """둥근 사다리꼴 탭 모양 (SVG path). 등(x0) 쪽이 넓고 바깥(x1) 쪽이 좁으며 모서리가 둥글다."""
+    a, b = yb + slant, yt - slant              # 바깥쪽 아래/위 끝
+    return (f"M {x0},{yb} L {x1 - r},{a} Q {x1},{a} {x1},{a + c} "
+            f"L {x1},{b - c} Q {x1},{b} {x1 - r},{b} L {x0},{yt} Z")
+
+
 @lru_cache(maxsize=None)
 def index_tabs(labels, current):
     """labels: 탭 이름(튜플), current: 지금 페이지 번호.
-    왼쪽 파일철 등(남색 띠)에서 탭이 오른쪽으로 튀어나온 모양. 아래로 갈수록 조금씩 더 길다."""
+    파일철 등(왼쪽 남색 띠)에 둥근 사다리꼴 인덱스 탭이 오른쪽으로 튀어나온 모양.
+    지금 페이지 탭만 주황색이고 더 길게 나온다."""
     n = len(labels)
-    ys = list(range(n))[::-1]                          # 위에서 아래로
-    lengths = [78 + 3 * i for i in range(n)]
-    lengths[current] += 8                              # 지금 페이지 탭은 더 튀어나옴
-    colors = [ORANGE if i == current else (NAVY if i % 2 == 0 else NAVY_2) for i in range(n)]
-    text_colors = [NAVY if i == current else "white" for i in range(n)]
-
-    fig = go.Figure(go.Bar(
-        y=ys, x=lengths, base=[6] * n, orientation="h", width=0.72,
-        marker=dict(color=colors, line=dict(width=0)),
-        text=[f"  {t}" for t in labels], textposition="inside", insidetextanchor="start",
-        textfont=dict(family=FONT, size=15, color=text_colors),
-        customdata=labels, hovertemplate="Open %{customdata}<extra></extra>",
-    ))
-    _rect(fig, 0, 7, -0.6, n - 0.4, NAVY)              # 파일철 등
-    fig.update_layout(barcornerradius=6)
-    return _frame(fig, 62 * n, [0, 100], [-0.6, n - 0.4])
+    fig = go.Figure()
+    ys = [n - 1 - i for i in range(n)]                       # 위에서 아래로
+    lengths = [80 + 2 * i for i in range(n)]
+    lengths[current] += 10
+    for i, y in enumerate(ys):
+        color = ORANGE if i == current else (NAVY if i % 2 == 0 else NAVY_2)
+        fig.add_shape(type="path", path=_tab_path(10, lengths[i], y - 0.4, y + 0.4, 0.1, 6),
+                      fillcolor=color, line=dict(color=PAPER, width=1.5), layer="below")
+        fig.add_annotation(x=17, y=y, text=labels[i], showarrow=False, xanchor="left",
+                           font=dict(family=FONT, size=15, color=NAVY if i == current else "white"))
+    # 클릭용 투명 막대 (탭 자리와 같은 위치)
+    fig.add_trace(go.Bar(y=ys, x=lengths, base=[10] * n, orientation="h", width=0.8,
+                         marker=dict(color="rgba(0,0,0,0.001)"), customdata=labels,
+                         hovertemplate="Open %{customdata}<extra></extra>"))
+    _rect(fig, 0, 11, -0.6, n - 0.4, NAVY)                   # 파일철 등
+    for k in range(1, 4):                                    # 등에 겹친 종이 줄
+        fig.add_shape(type="line", x0=2.5 * k, x1=2.5 * k, y0=-0.5, y1=n - 0.5,
+                      line=dict(color=NAVY_3, width=1))
+    return _frame(fig, 66 * n, [0, 100], [-0.6, n - 0.4])
 
 
 # ------------------------------------------------------------
