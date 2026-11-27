@@ -2,7 +2,7 @@
 # design.py  (Project 3 - Streamlit, 담당: 김지우)
 # ------------------------------------------------------------
 # 앱의 "그림" 부분만 모은 파일. 전부 plotly 로 그린다 (HTML/CSS/JS 없음).
-#   1) door()        : 인트로 - 마트 유리 자동문이 양쪽으로 열리는 장면 (한 장면 = 한 그림)
+#   1) door()        : 인트로 - 마트 유리 자동문이 양쪽으로 열리는 장면 (진열대에 상품 이모지)
 #   2) index_tabs()  : 왼쪽 인덱스 탭 = 페이지 이동 메뉴 (탭을 누르면 이동)
 #   3) barcode()     : 영수증 바코드. 누르면 빨간 스캔선이 가운데로 그어진다
 #   4) 영수증 글자 도우미 (line, center)
@@ -47,43 +47,62 @@ def _rect(fig, x0, x1, y0, y1, color, line=None, layer="above", opacity=1):
 # ------------------------------------------------------------
 # 1) 자동문
 # ------------------------------------------------------------
+# 진열대 3칸: (선반 이름, 상품 이모지 6개) — 우리 프로젝트 데이터와 연결
+SHELVES = [
+    ("SHOES · PCA", "👟👠🥾🩴👞🧦"),
+    ("HOME · REVIEWS", "🍳☕️🛏️🧺🕯️🧴"),
+    ("GROCERY · NEW FINDS", "🍎🥛🍞🧀🥫🧃"),
+]
+
+
 @lru_cache(maxsize=None)
 def door(opened):
     """opened: 문이 열린 정도 0~1. 0이면 닫힘, 1이면 활짝 열림.
-    가운데(x=50)에서 왼쪽 문은 왼쪽으로, 오른쪽 문은 오른쪽으로 벽 뒤로 밀려 들어간다."""
+    화면에는 문틀(x 25~75)만 보이고, 문짝 두 개는 가운데에서 양옆 화면 밖으로 밀려난다."""
     fig = go.Figure()
-    # 매장 안 (문 뒤에 보이는 진열대)
-    _rect(fig, 25, 75, 4, 56, "#FFFFFF", layer="below")
-    shelf_colors = [ORANGE, NAVY_3, "#8A96A3", NAVY_2, ORANGE, "#8A96A3"]
-    for row, y in enumerate((14, 28, 42)):
-        _rect(fig, 29, 71, y - 1, y, EDGE, layer="below")                 # 선반 판
-        for k in range(6):                                                # 선반 위 상품 상자
-            x = 30.5 + k * 6.8
-            _rect(fig, x, x + 5, y, y + 6 + (k + row) % 3, shelf_colors[(k + row) % 6], layer="below")
+    _rect(fig, 25, 75, 4, 56, "#FFFFFF", layer="below")                    # 매장 안
+    xs, ys, texts = [], [], []
+    for row, (name, items) in enumerate(SHELVES):
+        y = 44 - row * 15                                                  # 위 칸부터
+        _rect(fig, 27, 73, y - 1.2, y, EDGE, layer="below")                # 선반 판
+        fig.add_annotation(x=50, y=y - 3.2, text=name, showarrow=False,    # 선반 이름표
+                           font=dict(family=FONT, size=11, color=NAVY_3))
+        for k, item in enumerate(_split(items)):
+            xs.append(29.5 + k * 8.2)
+            ys.append(y + 4.5)
+            texts.append(item)
+    # 상품(이모지)은 글자 그래프로 놓는다. 문짝(layer="above")이 그 위를 덮는다.
+    fig.add_trace(go.Scatter(x=xs, y=ys, mode="text", text=texts,
+                             textfont=dict(size=30), hoverinfo="skip"))
     # 문짝 2개 (유리) : 열린 만큼 바깥으로 이동
-    shift = 25 * opened
+    shift = 26 * opened
     for x0, x1, handle in ((25 - shift, 50 - shift, 47.5 - shift), (50 + shift, 75 + shift, 52.5 + shift)):
-        _rect(fig, x0, x1, 4, 56, GLASS, line=NAVY_3, opacity=0.9)
+        _rect(fig, x0, x1, 4, 56, GLASS, line=NAVY_3, opacity=0.92)
         fig.add_shape(type="line", x0=handle, x1=handle, y0=24, y1=36,
                       line=dict(color=NAVY, width=4))
-    # 벽 (밀려 들어간 문을 가린다)
-    _rect(fig, 0, 25, 0, 60, "#DCDCD6")
-    _rect(fig, 75, 100, 0, 60, "#DCDCD6")
-    # 문틀 + 간판 + 센서 불빛
-    fig.add_shape(type="rect", x0=25, x1=75, y0=4, y1=56, line=dict(color=NAVY, width=3), layer="above")
-    _rect(fig, 10, 90, 58, 74, NAVY)
-    _rect(fig, 10, 90, 57, 58.5, ORANGE)
+    # 간판 + 센서 불빛 + 바닥 글씨
+    _rect(fig, 25, 75, 58, 72, NAVY)
+    _rect(fig, 25, 75, 56.5, 58, ORANGE)
     fig.add_annotation(x=50, y=66, showarrow=False, text="<b>CART TO CHART MART</b>",
-                       font=dict(family=FONT, size=24, color="white"))
-    sensor = ORANGE if opened > 0 else "#8A96A3"
-    fig.add_shape(type="circle", x0=48.8, x1=51.2, y0=59.5, y1=61.5 + 0.5,
-                  fillcolor=sensor, line=dict(width=0))
-    fig.add_annotation(x=50, y=1.5, showarrow=False,
+                       font=dict(family=FONT, size=26, color="white"))
+    fig.add_shape(type="circle", x0=49, x1=51, y0=59.3, y1=61.3,
+                  fillcolor=ORANGE if opened > 0 else "#8A96A3", line=dict(width=0))
+    fig.add_annotation(x=50, y=1.8, showarrow=False,
                        text="AUTOMATIC DOOR" if opened < 1 else "<b>WELCOME · COME ON IN</b>",
                        font=dict(family=FONT, size=13, color=NAVY_3 if opened < 1 else ORANGE))
-    # 바닥
-    _rect(fig, 0, 100, -2, 0, NAVY_3)
-    return _frame(fig, 380, [0, 100], [-2, 75])
+    _rect(fig, 25, 75, -1, 0.3, NAVY_3)                                    # 바닥
+    return _frame(fig, 460, [25, 75], [-1, 72])
+
+
+def _split(items):
+    """이모지 중 두 글자짜리(예: 🛏️ = 침대+변형기호)를 한 개로 묶어 나눈다."""
+    out = []
+    for ch in items:
+        if ch == "\ufe0f" and out:
+            out[-1] += ch
+        else:
+            out.append(ch)
+    return out
 
 
 # ------------------------------------------------------------
