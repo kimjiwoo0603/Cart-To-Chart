@@ -98,7 +98,7 @@ def cart_nav(current):
     st.session_state.visited.add(current)
     seen = st.session_state.visited
     with st.sidebar:
-        st.markdown("### My cart")
+        st.markdown("### :orange[My cart]")
         st.caption("CART TO CHART MART · PROJECT 3")
         for key, name, _, icon in ITEMS:
             mark = icon if key == current else (
@@ -111,7 +111,7 @@ def cart_nav(current):
 
 def page_header(no, section, title, question, owners):
     """페이지 머리말: 통로 번호 + 제목 + 질문 + 담당자. 가격표(한 줄 결론) 자리를 돌려준다."""
-    st.caption(f"AISLE {no}  /  {section}")
+    st.badge(f"AISLE {no}  ·  {section}", icon=":material/shopping_cart:", color="orange")
     st.title(title)
     st.markdown(f"##### {question}")
     st.caption("SHELF STAFF  ·  " + "  ·  ".join(o.upper() for o in owners))
@@ -149,12 +149,12 @@ def page_entrance():
         return                     # 입장 전에는 문만 보여 준다
 
     cart_nav("Entrance")
-    st.caption("AISLE 00  /  ENTRANCE")
-    st.title("Cart To Chart Mart")
+    st.badge("AISLE 00  ·  ENTRANCE", icon=":material/storefront:", color="orange")
+    st.title("Cart To :orange[Chart] Mart")
     st.markdown("##### We shop through what people **buy**, **search** and **say** online, "
                 "and check out with charts.")
 
-    st.subheader("Pick an item to walk into its aisle")
+    st.subheader("Pick an item to walk into its aisle", divider="orange")
     for col, (key, name, text, icon) in zip(st.columns(4), ITEMS[1:]):
         with col:
             item_card(key, name, text, icon)
@@ -162,10 +162,10 @@ def page_entrance():
     st.write("")
     left, right = st.columns([2, 3], gap="large")
     with left:
-        st.subheader("Today's receipt")
+        st.subheader("Today's receipt", divider="orange")
         st.code("\n".join(today_receipt()), language=None)
     with right:
-        st.subheader("Today's specials")
+        st.subheader("Today's specials", divider="orange")
         s1, s2 = st.columns(2)
         with s1.container(border=True):
             st.metric("Reviews on our shelves", f"{TOTAL_REVIEWS:,}",
@@ -185,7 +185,7 @@ def page_entrance():
             fig.update_layout(margin=dict(l=10, r=10, t=20, b=10), height=260)
             st.plotly_chart(fig, width="stretch")
 
-    st.subheader("How to shop here")
+    st.subheader("How to shop here", divider="orange")
     h1, h2, h3 = st.columns(3)
     h1.info("**Open your cart** at the left: every section is one item.", icon=":material/shopping_cart:")
     h2.info("**Read the price tag**: every section starts with its answer.", icon=":material/sell:")
@@ -203,14 +203,14 @@ def page_pca():
                       ["Jeong Seeun", "An Seoyeon"])
     price_tag(tag, "(main finding, e.g. how many components are enough)")
 
-    st.markdown("**How a photo goes through the till**")
+    st.subheader("How a photo goes through the till", divider="orange")
     a, b, c = st.columns(3)
     with a.container(border=True):
-        st.markdown("**STEP 1 · Scan the photo**  \nA 64 x 64 grayscale shoe photo.")
+        st.markdown("**:orange[STEP 1]** · **Scan the photo**  \nA 64 x 64 grayscale shoe photo.")
     with b.container(border=True):
-        st.markdown("**STEP 2 · 4,096 numbers**  \nEvery pixel becomes one number in a row.")
+        st.markdown("**:orange[STEP 2]** · **4,096 numbers**  \nEvery pixel becomes one number in a row.")
     with c.container(border=True):
-        st.markdown("**STEP 3 · A few PC scores**  \nPCA keeps the directions where shoes differ most.")
+        st.markdown("**:orange[STEP 3]** · **A few PC scores**  \nPCA keeps the directions where shoes differ most.")
 
     left, right = st.columns([1, 2])
     with left.container(border=True):
@@ -221,7 +221,7 @@ def page_pca():
         st.markdown("**Result**")
         st.info("PCA results will appear here (read from a precomputed file).", icon=":material/hourglass_top:")
 
-    st.markdown("**Shelf labels · key terms**")
+    st.subheader("Shelf labels · key terms", divider="orange")
     t1, t2, t3 = st.columns(3)
     t1.container(border=True).markdown("**Eigenshoe**  \n(to be written)")
     t2.container(border=True).markdown("**PC1 / PC2**  \n(to be written)")
@@ -282,7 +282,7 @@ def page_data1():
         lines += ["-" * 24, line("TOTAL", f"{totals.sum():,}", 24)]
         st.code("\n".join(lines), language=None)
 
-    st.markdown("**What did we find?**")
+    st.subheader("What did we find?", divider="orange")
     st.container(border=True).write("(Findings and insights will be written here.)")
     footer()
 
@@ -323,19 +323,19 @@ def page_ai():
             st.markdown("**Ethics statement**")
             st.write("(Statement)")
             st.caption("Signed: " + " · ".join(MEMBERS))
-        st.markdown("**AI vs. us, section by section**")
+        st.markdown("**:orange[AI vs. us]** · section by section")
         st.dataframe(pd.DataFrame({"Section": ["01 PCA", "02 Data 1", "03 Data 2", "04 AI"],
                                    "What AI did": [""] * 4, "What we did": [""] * 4}),
                      hide_index=True, width="stretch")
     with right:   # 팀 영수증 (기여는 문장으로만, 비율 숫자 없음)
-        st.markdown("**Team receipt · who did what**")
+        st.markdown("**:orange[Team receipt]** · who did what")
         lines = [center("CART TO CHART MART"), center("TEAM RECEIPT"), DASH]
         for name in MEMBERS:
             lines += [name.upper(), "    (what this member did)", ""]
         lines += [DASH, center("THANK YOU FOR SHOPPING!")]
         st.code("\n".join(lines), language=None)
 
-    st.markdown("**Reflections**")
+    st.subheader("Reflections", divider="orange")
     cols = st.columns(len(MEMBERS))
     for col, name in zip(cols, MEMBERS):
         with col.container(border=True, height="stretch"):
