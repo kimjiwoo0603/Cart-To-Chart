@@ -17,9 +17,21 @@ baseRadius = "small"
 borderColor = "#D5D5D1"
 showWidgetBorder = true
 chartCategoricalColors = ["#232F3E", "#FF9900", "#8A96A3", "#146EB4", "#000000", "#C7511F"]
+linkColor = "#C45500"                  # 링크 = 진한 주황
+codeBackgroundColor = "#FFFFFF"        # 영수증 = 흰 종이 (회색 바탕 위에서 영수증처럼 보이게)
+codeTextColor = "#232F3E"
+orangeColor = "#E47911"                # :orange[글자], 배지, 제목 밑줄
+orangeBackgroundColor = "#FFE8C2"
+yellowColor = "#8A4B00"                # 가격표(st.warning) = 주황빛 라벨
+yellowBackgroundColor = "#FFF1D6"
+blueColor = "#232F3E"                  # 안내 상자(st.info) = 남색 계열
+blueBackgroundColor = "#E3E8EE"
+dataframeHeaderBackgroundColor = "#FFE8C2"
 
 [theme.sidebar]
-backgroundColor = "#E9E9E6"           # 왼쪽 = 파일철 표지 (연한 회색)
-secondaryBackgroundColor = "#DCDCD6"
-textColor = "#232F3E"
-borderColor = "#C9C9C3"
+backgroundColor = "#232F3E"           # 왼쪽 = 아마존 남색 매장 간판 색
+secondaryBackgroundColor = "#37475A"  # 지금 페이지 줄
+textColor = "#FFFFFF"
+borderColor = "#4A5B70"
+linkColor = "#FF9900"
+codeBackgroundColor = "#37475A"
