@@ -1,6 +1,7 @@
 """A. Google Trends 수집 (안서연)
 
-기준 키워드 blanket + 키워드 최대 4개를 한 묶음으로 받아
+기준 키워드 blanket + 키워드 최대 4개를 한 묶음으로 받고(품목 간 수준 비교용),
+키워드마다 단독으로도 받아(자기 스케일, spike·YoY용)
 data/raw/google_trends/<keyword>_<받은날짜>.csv 로 원본 그대로 저장한다.
 
 - 조회 조건 고정: 미국, 2018-01-01 ~ 2022-12-31, 카테고리 전체, 웹 검색 (주 단위로 나옴)
@@ -11,8 +12,9 @@ data/raw/google_trends/<keyword>_<받은날짜>.csv 로 원본 그대로 저장�
   같은 요청을 직접 보내고 응답의 formattedValue("<1" 그대로)를 저장한다.
 
 사용법 (저장소 루트에서)
-    python -m src.collect.google_trends                    # 오늘 날짜로 모든 묶음 받기
-    python -m src.collect.google_trends --bundles 2 3      # 일부 묶음만
+    python -m src.collect.google_trends                    # 오늘 날짜로 묶음·단독 전부 받기
+    python -m src.collect.google_trends --bundles          # 묶음만 (--bundles 2 3 처럼 일부도 가능)
+    python -m src.collect.google_trends --singles          # 단독만 (--singles "jigsaw puzzle" 처럼 일부도 가능)
     python -m src.collect.google_trends --import multiTimeline.csv --date 2026-10-02
                                                            # 수동 다운로드 파일을 규칙에 맞는 이름으로 복사
 """
@@ -49,6 +51,9 @@ BUNDLES: dict[int, list[str]] = {
     2: ["baking", "weighted blanket", "tumbler"],
     3: ["air purifier", "air fryer"],
 }
+# 단독 수집: 키워드마다 혼자 받아 자기 스케일(0~100)로 해상도를 최대로 한다.
+# 묶음 1에서 toilet paper의 2020-03 최고치 때문에 다른 키워드가 0~5로 눌려서 추가 (2026-10-06)
+SINGLES: list[str] = [ANCHOR] + [k for b in sorted(BUNDLES) for k in BUNDLES[b]]
 
 DATE_IN_NAME = re.compile(r"_(\d{4}-\d{2}-\d{2})\.csv$")
 TIME_HEADERS = {"week", "day", "month", "time", "date"}
@@ -64,13 +69,16 @@ def bundle_keywords(bundle: int) -> list[str]:
     return [ANCHOR] + BUNDLES[bundle]
 
 
-def identify_bundle(keywords) -> int:
-    """키워드 목록(순서 무관)이 어느 묶음인지 찾는다."""
+def identify_query(keywords) -> tuple[str, int | str]:
+    """키워드 목록(순서 무관)이 어느 조회인지 찾는다.
+    묶음이면 ("bundle", 번호), 단독이면 ("single", 키워드)."""
     kw_set = {k.strip().lower() for k in keywords}
     for b in BUNDLES:
         if kw_set == set(bundle_keywords(b)):
-            return b
-    raise ValueError(f"정의된 묶음과 키워드가 맞지 않음: {sorted(kw_set)}")
+            return "bundle", b
+    if len(kw_set) == 1 and next(iter(kw_set)) in SINGLES:
+        return "single", next(iter(kw_set))
+    raise ValueError(f"정의된 묶음·단독 키워드와 맞지 않음: {sorted(kw_set)}")
 
 
 def raw_filename(keywords: list[str], fetched: dt.date) -> str:
@@ -185,20 +193,21 @@ def fetch_bundle(keywords: list[str]) -> pd.DataFrame:
     raise RuntimeError("unreachable")
 
 
-def collect(bundles: list[int], raw_dir: Path = RAW_DIR,
+def collect(bundles: list[int], singles: list[str], raw_dir: Path = RAW_DIR,
             fetched: dt.date | None = None) -> list[Path]:
     fetched = fetched or dt.date.today()
     raw_dir.mkdir(parents=True, exist_ok=True)
+    queries = ([(f"묶음 {b}", bundle_keywords(b)) for b in bundles]
+               + [(f"단독 {k}", [k]) for k in singles])
     saved = []
-    for n, b in enumerate(bundles):
-        keywords = bundle_keywords(b)
+    for label, keywords in queries:
         path = raw_dir / raw_filename(keywords, fetched)
         if path.exists():
-            print(f"묶음 {b}: 이미 있음, 건너뜀 ({path.name})")
+            print(f"{label}: 이미 있음, 건너뜀 ({path.name})")
             continue
-        if n > 0:
+        if saved:
             time.sleep(random.uniform(*BETWEEN_BUNDLES))
-        print(f"묶음 {b}: {keywords} 받는 중")
+        print(f"{label}: {keywords} 받는 중")
         df = fetch_bundle(keywords)
         write_trends_csv(df, path)
         print(f"  저장 {path.name} ({len(df)}주, {df['week'].iloc[0]} ~ {df['week'].iloc[-1]})")
@@ -209,21 +218,24 @@ def collect(bundles: list[int], raw_dir: Path = RAW_DIR,
 def import_manual(src: Path, fetched: dt.date, raw_dir: Path = RAW_DIR) -> Path:
     """수동 다운로드 CSV를 검사한 뒤 규칙에 맞는 이름으로 그대로 복사한다."""
     df = read_trends_csv(src)
-    b = identify_bundle(df.columns[1:])
-    dest = raw_dir / raw_filename(bundle_keywords(b), fetched)
+    kind, key = identify_query(df.columns[1:])
+    keywords = bundle_keywords(key) if kind == "bundle" else [key]
+    dest = raw_dir / raw_filename(keywords, fetched)
     if dest.exists():
         raise FileExistsError(f"이미 있음: {dest}")
     raw_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(src, dest)
-    print(f"묶음 {b}: {src} -> {dest.name} ({len(df)}주)")
+    print(f"{'묶음' if kind == 'bundle' else '단독'} {key}: {src} -> {dest.name} ({len(df)}주)")
     return dest
 
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--bundles", type=int, nargs="+", choices=sorted(BUNDLES),
-                   default=sorted(BUNDLES))
+    p.add_argument("--bundles", type=int, nargs="*", choices=sorted(BUNDLES),
+                   help="받을 묶음 번호 (값 없이 쓰면 전부)")
+    p.add_argument("--singles", nargs="*", choices=SINGLES, metavar="KEYWORD",
+                   help="단독으로 받을 키워드 (값 없이 쓰면 전부)")
     p.add_argument("--import", dest="import_path", type=Path,
                    help="수동으로 내려받은 CSV 경로")
     p.add_argument("--date", type=dt.date.fromisoformat,
@@ -234,7 +246,12 @@ def main() -> None:
     if args.import_path:
         import_manual(args.import_path, args.date or dt.date.today(), args.raw_dir)
     else:
-        collect(args.bundles, args.raw_dir, args.date)
+        # 둘 다 안 쓰면 묶음·단독 전부, 하나만 쓰면 그것만
+        if args.bundles is None and args.singles is None:
+            args.bundles, args.singles = [], []
+        bundles = (args.bundles or sorted(BUNDLES)) if args.bundles is not None else []
+        singles = (args.singles or SINGLES) if args.singles is not None else []
+        collect(bundles, singles, args.raw_dir, args.date)
 
 
 if __name__ == "__main__":
