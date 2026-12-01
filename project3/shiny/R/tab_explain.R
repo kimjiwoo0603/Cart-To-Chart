@@ -17,45 +17,60 @@
 library(ggplot2) # Step 3 score map
 
 explain_ui <- function() {
+  # 레이아웃(김지우): 6단계를 한 줄로 길게 내리지 않고, 단계 성격에 맞게 배치
+  #   Step 1-2  : 카드 두 장 나란히 (평균 -> 차이)
+  #   Step 3    : 큰 카드 한 장 (점수 지도, 전체화면 가능)
+  #   Step 4    : 카드 안 탭 (eigenshoe 그림 / 분산 비율)
+  #   Step 5-6  : 카드 두 장 나란히 (점수 -> 복원)
+  #   Why K=34  : 왼쪽 숫자 상자 + 오른쪽 그래프
+  # 출력 ID와 설명 문장은 그대로 (내용 담당: 안서연)
   tabPanel("Explain PCA",
-    p("For the photo chosen in Shoe Search, show how PCA finds the match."),
-    h4("Step 1. Average shoe"),         plotOutput("explain_mean", height = 200),
-    h4("Step 2. Photo − average"),
-    helpText("PCA works on how a photo differs from the average shoe.",
-             "Red = brighter than average, blue = darker than average, white = same."),
-    plotOutput("explain_diff", height = 220),
-    
-    h4("Step 3. Score map"),            
-    helpText("Every catalogue shoe placed by its PC1 and PC2 scores, coloured by category.",
-             "The gold circle is the photo chosen in Shoe Search."),
-    plotOutput("explain_map", height = 420),
-    
-    h4("Step 4. Eigenshoes"),           
-    helpText("Each PC is a 64x64 'shoe pattern'. Red pixels get brighter and blue pixels",
-             "get darker when a photo's score on that PC is high.",
-             "The % is how much of the shoe-to-shoe difference that PC explains."),
-    plotOutput("explain_eigen", height = 380),
-    plotOutput("explain_scree", height = 260),
-    
-    h4("Step 5. Scores"),               
-    helpText("How much of each eigenshoe is in this photo. These K numbers replace the",
-             "4,096 pixels and are what Shoe Search compares to find the closest shoes.",
-             "Red = positive score, blue = negative score."),
-    plotOutput("explain_scores", height = 260),
-    
-    h4("Step 6. Rebuild"),              
-    helpText("Average shoe + scores × eigenshoes, using only the first K PCs.",
-             "More PCs = closer to the original. The % is how much of the catalogue's",
-             "shoe-to-shoe difference those K PCs explain. ★ = K chosen in Shoe Search."),
-    plotOutput("explain_rebuild", height = 220),
-    
-    h4("More. Why k = 34?"),  # K별 정확도 곡선 (pca$k_accuracy)
-    helpText("We searched every catalogue shoe against the other 1,999 (leaving itself out)",
-             "and counted how often the predicted category was right, for each K.",
-             "Too few PCs miss shape details; too many add pixel noise to the distance.",
-             "Gold line = K chosen in Shoe Search, dashed line = best K."),
-    plotOutput("explain_kacc", height = 360),
-    strong(textOutput("explain_kacc_text"))
+    tab_intro("Question: for the photo chosen in Shoe Search, how does PCA turn 4,096 pixels into a few scores and find the match?",
+              "Follow Steps 1 to 6 from left to right, top to bottom."),
+
+    layout_columns(col_widths = c(5, 7),
+      plot_card("Step 1. Average shoe", plotOutput("explain_mean", height = 220),
+        footer = "The pixel-by-pixel mean of all catalogue photos."),
+      plot_card("Step 2. Photo - average", plotOutput("explain_diff", height = 220),
+        footer = paste("PCA works on how a photo differs from the average shoe.",
+                       "Red = brighter than average, blue = darker than average, white = same."))
+    ),
+
+    plot_card("Step 3. Score map", plotOutput("explain_map", height = 420),
+      footer = paste("Every catalogue shoe placed by its PC1 and PC2 scores, coloured by category.",
+                     "The gold circle is the photo chosen in Shoe Search.")),
+
+    navset_card_tab(title = "Step 4. Eigenshoes", full_screen = TRUE,
+      nav_panel("Eigenshoes", plotOutput("explain_eigen", height = 380)),
+      nav_panel("Variance explained", plotOutput("explain_scree", height = 300)),
+      footer = paste("Each PC is a 64x64 'shoe pattern'. Red pixels get brighter and blue pixels",
+                     "get darker when a photo's score on that PC is high.",
+                     "The % is how much of the shoe-to-shoe difference that PC explains.")
+    ),
+
+    layout_columns(col_widths = c(6, 6),
+      plot_card("Step 5. Scores", plotOutput("explain_scores", height = 260),
+        footer = paste("How much of each eigenshoe is in this photo. These K numbers replace the",
+                       "4,096 pixels and are what Shoe Search compares to find the closest shoes.",
+                       "Red = positive score, blue = negative score.")),
+      plot_card("Step 6. Rebuild", plotOutput("explain_rebuild", height = 260),
+        footer = paste("Average shoe + scores x eigenshoes, using only the first K PCs.",
+                       "More PCs = closer to the original. The % is how much of the catalogue's",
+                       "shoe-to-shoe difference those K PCs explain. Star = K chosen in Shoe Search."))
+    ),
+
+    # K별 정확도 곡선 (pca$k_accuracy)
+    layout_columns(col_widths = c(3, 9),
+      value_box("Accuracy at chosen K", textOutput("explain_kacc_pct"),
+        p(textOutput("explain_kacc_text")),
+        showcase = icon("bullseye"),
+        theme = value_box_theme(bg = "#FF9900", fg = "#232F3E")),
+      plot_card("Accuracy by K", plotOutput("explain_kacc", height = 360),
+        footer = paste("We searched every catalogue shoe against the other 1,999 (leaving itself out)",
+                       "and counted how often the predicted category was right, for each K.",
+                       "Too few PCs miss shape details; too many add pixel noise to the distance.",
+                       "Gold line = K chosen in Shoe Search, dashed line = best K."))
+    )
   )
 }
 
@@ -222,6 +237,12 @@ explain_server <- function(input, output, session, pca, selected) {
   })
   
   # 지금 고른 K에서의 정확도를 한 줄로
+  # 숫자 상자용: 고른 K의 정확도만 크게 (김지우 추가)
+  output$explain_kacc_pct <- renderText({
+    a <- eu$majority[eu$K == selected$K()]
+    if (length(a) == 0) "-" else paste0(round(a * 100, 1), "%")
+  })
+
   output$explain_kacc_text <- renderText({
     K <- selected$K()
     req(K)

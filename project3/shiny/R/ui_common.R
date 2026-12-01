@@ -34,6 +34,13 @@ ctc_theme <- bs_theme(
     .navbar bslib-input-dark-mode { --text-1: #FFFFFF; color: #FFFFFF; }
     .navbar .navbar-brand .brand-accent { color: #FF9900; }
     .tab-intro { border-left: 5px solid #FF9900; }
+    .hero { background: linear-gradient(120deg, #232F3E 0%, #2F4157 100%); color: #FFFFFF; }
+    .hero h1 { font-weight: 800; margin-bottom: .25rem; }
+    .hero .lead { color: rgba(255,255,255,.8); }
+    .hero .aisle { display: inline-block; border: 1px solid rgba(255,153,0,.6); color: #FF9900;
+                   border-radius: 999px; padding: .15rem .7rem; margin: .2rem .3rem 0 0; font-size: .85rem; }
+    .shoe-tile { text-align: center; font-size: .85rem; }
+    .shoe-tile img { width: 100%; max-width: 140px; border-radius: .5rem; background: #FFFFFF; }
     .tab-intro .intro-q { font-weight: 600; margin-bottom: .25rem; }
     .btn-primary { color: #232F3E; font-weight: 600; }
     .shiny-notification { border-left: 5px solid #FF9900; }
@@ -46,8 +53,26 @@ ctc_theme <- bs_theme(
     [data-bs-theme='dark'] .accordion-button:not(.collapsed) { color: #FF9900; background-color: rgba(255,153,0,.08); }
   ")
 
-# 상단바 왼쪽 제목: Cart To Chart (Chart 만 오렌지)
-ctc_title <- tags$span("Cart To ", tags$span(class = "brand-accent", "Chart"))
+# ---- 카트 로고 (그림 파일 없이 SVG 도형으로 직접 그림) ----------
+# 손잡이 + 바구니 + 바퀴 2개, 바구니 안에 막대그래프 3개 = "Cart To Chart"
+# size: 높이(px). 색은 오렌지 테두리 + 막대는 글자색을 따라감(currentColor)
+ctc_logo <- function(size = 28) {
+  tags$svg(viewBox = "0 0 64 48", height = size, width = size * 64 / 48,
+    style = "vertical-align: middle; margin-right: .45rem;",
+    tags$path(d = "M2 6 H10 L17 32 H52", fill = "none", stroke = "#FF9900",
+              `stroke-width` = 4, `stroke-linecap` = "round", `stroke-linejoin` = "round"),
+    tags$path(d = "M12 12 H58 L52 28 H16 Z", fill = "none", stroke = "#FF9900",
+              `stroke-width` = 4, `stroke-linejoin` = "round"),
+    tags$rect(x = 22, y = 20, width = 6, height = 8,  fill = "currentColor"),
+    tags$rect(x = 32, y = 14, width = 6, height = 14, fill = "currentColor"),
+    tags$rect(x = 42, y = 17, width = 6, height = 11, fill = "currentColor"),
+    tags$circle(cx = 22, cy = 41, r = 4, fill = "#FF9900"),
+    tags$circle(cx = 47, cy = 41, r = 4, fill = "#FF9900")
+  )
+}
+
+# 상단바 왼쪽 제목: 카트 로고 + Cart To Chart (Chart 만 오렌지)
+ctc_title <- tags$span(ctc_logo(26), "Cart To ", tags$span(class = "brand-accent", "Chart"))
 
 # ---- 2. 탭 맨 위 소개 카드 ------------------------------------
 # question: 이 탭이 묻는 질문 / answer: 한 줄 결론(정해지기 전이면 비워도 됨)

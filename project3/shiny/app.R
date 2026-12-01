@@ -19,7 +19,7 @@ library(magick)
 pca <- load_pca("data/pca.rds")
 
 # page_navbar: 상단바에 탭을 나열하는 bslib 페이지
-#   nav_menu  = 상단바의 드롭다운 메뉴 (PCA 아래에 탭 3개)
+#   navset_pill = PCA 탭 안의 단계 버튼 (Shoe Search -> Explain PCA -> Our Shoes)
 #   nav_spacer = 이후 항목을 오른쪽 끝으로 밀기
 ui <- page_navbar(
   title = ctc_title,              # 앱 제목 = 팀 이름 Cart To Chart
@@ -28,10 +28,13 @@ ui <- page_navbar(
   theme = ctc_theme,              # R/ui_common.R
   fillable = FALSE,
   home_ui(pca),                   # 김지우     R/tab_home.R
-  nav_menu("PCA",
-    search_ui(),                  # 정세은     R/tab_search.R
-    explain_ui(),                 # 안서연     R/tab_explain.R
-    ourshoes_ui()                 # 김지우     R/tab_ourshoes.R
+  # PCA: 상단바 탭 하나 + 안에서 알약(pill) 모양 단계 버튼으로 이동
+  nav_panel("PCA", icon = icon("shoe-prints"),
+    navset_pill(id = "pca_nav",
+      search_ui(),                # 정세은     R/tab_search.R
+      explain_ui(),               # 안서연     R/tab_explain.R
+      ourshoes_ui()               # 김지우     R/tab_ourshoes.R
+    )
   ),
   data1_ui(),                     # 남지원     R/tab_data1.R
   data2_ui(),                     # 김다빈     R/tab_data2.R
@@ -43,7 +46,7 @@ ui <- page_navbar(
 server <- function(input, output, session) {
   # 처음 접속하면 사용법 안내창을 한 번 띄운다 (닫기 버튼으로 닫음)
   showModal(modalDialog(
-    title = "Welcome to Cart To Chart",
+    title = tagList(ctc_logo(30), "Welcome to Cart To Chart"),
     tags$ol(
       tags$li("PCA: pick a shoe photo and see how 34 numbers find look-alike shoes."),
       tags$li("Data 1 / Data 2: explore Amazon review data and what we learned."),
