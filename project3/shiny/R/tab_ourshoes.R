@@ -3,6 +3,7 @@
 # ------------------------------------------------------------
 # input ID는 모두 ourshoes_ 로 시작
 # 사진 위치: data/our_shoes/이름_카테고리_번호.jpg  (예: Jiwoo_Sandals_1.jpg)
+#   화면: 왼쪽 신발장(사람마다 선반 한 칸)에서 신발을 누르면 오른쪽에 검색 결과
 #   카테고리는 Boots, Sandals, Shoes, Slippers 중 하나 (shoes_meta.csv와 같은 철자)
 #   사진을 넣거나 빼면 앱을 다시 켤 때 자동으로 반영됨
 #
@@ -15,27 +16,28 @@
 ourshoes_ui <- function() {
   tabPanel("Our Shoes",
     tab_intro("Question: can our app recognize real shoes it has never seen?",
-              "Our own photos are converted to 64 x 64 grayscale like an upload, then searched in the catalogue."),
-    # toolbar: 신발 고르기 + K 를 위에 가로 한 줄로 (R/ui_common.R)
-    toolbar(col_widths = c(6, 6),
-      uiOutput("ourshoes_pick"),
-      sliderInput("ourshoes_K",
-        info_label("Number of PCs (K)", "Separate from Shoe Search. Default 34 = the same value."),
-        1, 100, 34)
-      # K는 이 탭 안에 따로 둠 (Shoe Search 탭과 상관없이 작동). 기본 34 = Shoe Search와 같은 값
-    ),
-    uiOutput("ourshoes_pred"),           # 예측 결과 상자
-    layout_columns(col_widths = c(5, 7),
-      card(card_header("Best match"), uiOutput("ourshoes_best")),
-      navset_card_tab(title = "Top 5",
-        nav_panel("Photos", uiOutput("ourshoes_top5_img")),
-        nav_panel("Table", tableOutput("ourshoes_top5"))
+              "Click a shoe in our shoe cabinet. Its photo is converted to 64 x 64 grayscale and searched in the catalogue."),
+    layout_columns(col_widths = c(6, 6),
+      # 왼쪽: 신발장 (사람마다 선반 한 칸, 신발을 누르면 그 신발로 검색)
+      card(full_screen = TRUE,
+        card_header("Our shoe cabinet"),
+        uiOutput("ourshoes_gallery")
+      ),
+      # 오른쪽: K + 결과
+      div(
+        toolbar(col_widths = 12,
+          sliderInput("ourshoes_K",
+            info_label("Number of PCs (K)", "Separate from Shoe Search. Default 34 = the same value."),
+            1, 100, 34)
+          # K는 이 탭 안에 따로 둠 (Shoe Search 탭과 상관없이 작동). 기본 34 = Shoe Search와 같은 값
+        ),
+        uiOutput("ourshoes_pred"),           # 예측 결과 한 줄 띠
+        card(card_header("Best match"), uiOutput("ourshoes_best")),
+        navset_card_tab(title = "Top 5",
+          nav_panel("Photos", uiOutput("ourshoes_top5_img")),
+          nav_panel("Table", tableOutput("ourshoes_top5"))
+        )
       )
-    ),
-    # 갤러리: 팀원 사진 전체 (결과 아래에, 작은 타일로 자동 줄바꿈)
-    card(full_screen = TRUE,
-      card_header("All our shoes (team photos)"),
-      uiOutput("ourshoes_gallery")
     )
   )
 }
@@ -64,27 +66,29 @@ ourshoes_server <- function(input, output, session, pca) {
   addResourcePath("shoes", "data/shoes")
   if (!is.null(info)) addResourcePath("our_shoes", "data/our_shoes")
 
-  # (1) 갤러리: 사람마다 한 줄
+  # (1) 지금 고른 신발 (처음엔 첫 번째 사진). 신발장에서 누르면 바뀜
+  picked <- reactiveVal(if (is.null(info)) NULL else info$file[1])
+  observeEvent(input$ourshoes_click, picked(input$ourshoes_click))
+
+  # (2) 신발장: 사람마다 선반 한 칸 = 왼쪽 이름표 + 신발들
+  #   신발을 누르면 브라우저가 input$ourshoes_click 에 파일 이름을 보냄 (Shiny.setInputValue)
   output$ourshoes_gallery <- renderUI({
     if (is.null(info)) return(p("data/our_shoes/ 에 사진을 넣어 주세요."))
-    # layout_column_wrap: 타일 최소 너비 130px, 화면이 넓으면 한 줄에 더 많이
-    do.call(layout_column_wrap, c(list(width = "100px", fill = FALSE),
-      lapply(seq_len(nrow(info)), function(i)
-        ourshoes_card(file.path("our_shoes", info$file[i]),
-                      paste(info$name[i], "-", info$category[i])))))
-  })
-
-  # (2) 신발 고르는 위젯
-  output$ourshoes_pick <- renderUI({
-    req(info)
-    selectInput("ourshoes_file", "Choose one of our shoes",
-                setNames(info$file, paste(info$name, info$category, sep = " - ")))
+    lapply(split(info, info$name), function(d)
+      div(class = "shelf",
+        div(class = "plate", d$name[1]),
+        lapply(seq_len(nrow(d)), function(i)
+          div(class = paste("shoe-slot", if (identical(d$file[i], picked())) "picked"),
+              onclick = sprintf("Shiny.setInputValue('ourshoes_click', '%s', {priority: 'event'})", d$file[i]),
+              title = "Click to search with this shoe",
+              img(src = file.path("our_shoes", d$file[i])),
+              div(class = "cat", d$category[i])))))
   })
 
   # 고른 사진으로 검색 (search_shoe는 R/pca_helpers.R)
   result <- reactive({
-    req(info, input$ourshoes_file)
-    row <- info[info$file == input$ourshoes_file, ]
+    req(info, picked())
+    row <- info[info$file == picked(), ]
     x <- prepare_upload(file.path("data/our_shoes", row$file))
     search_shoe(x, pca, input$ourshoes_K, true_category = row$category)
   })
@@ -94,7 +98,7 @@ ourshoes_server <- function(input, output, session, pca) {
     r <- result()
     m <- r$matches[1, ]
     layout_columns(col_widths = c(6, 6),
-        ourshoes_card(file.path("our_shoes", input$ourshoes_file), "Our shoe"),
+        ourshoes_card(file.path("our_shoes", picked()), "Our shoe"),
         ourshoes_card(sprintf("shoes/%04d.png", m$id),
                       paste0("id ", m$id, " - ", m$category)))
   })
@@ -112,7 +116,7 @@ ourshoes_server <- function(input, output, session, pca) {
   # 예측(top 5 중 가장 많은 카테고리)과 정답 여부
   output$ourshoes_pred <- renderUI({
     r <- result()
-    truth <- info$category[info$file == input$ourshoes_file]
+    truth <- info$category[info$file == picked()]
     # 한 줄 띠: 맞으면 왼쪽 오렌지 줄, 틀리면 회색 줄 (R/ui_common.R)
     result_strip("Prediction", r$prediction, paste("Truth:", truth),
       if (r$correct) "Correct" else "Wrong", ok = r$correct)
