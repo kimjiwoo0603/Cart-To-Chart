@@ -188,14 +188,29 @@ data1_ui <- function() {
                     selectInput("data1_llm_product", NULL, choices = d1_choices, selected = "BAKING_PAN", width = "300px"),
                     plotOutput("data1_llm_plot", height = 300),
                     footer = "The LLM also finds the cause phrase of each emotion. With 100 reviews per bar, only large changes are significant (baking pan Joy 87% -> 72%, p = .014)."),
-          terms_box(c(
-            "Negative review" = "A review the classifier gives more than 50% chance of being a 1-2 star review, judged from its words only.",
-            "TF-IDF" = "Turns each review into word scores: frequent in this review, rare in others = high score.",
-            "F1" = "Balance of precision (how many flagged reviews are really negative) and recall (how many negative reviews we caught). 1 = perfect.",
-            "AUC" = "Chance that a random negative review gets a higher score than a random positive one. 0.5 = guessing, 1 = perfect.",
-            "Odds ratio" = "How much the odds of a negative review were multiplied in 2020, beyond the change in blankets and cups. 1 = no extra change.",
-            "Holm correction" = "We test many products at once, so p-values are adjusted upward to avoid lucky findings.",
-            "z (search shock)" = "How many standard deviations the search index rose above the same weeks of earlier years."
+          # 용어 설명: 쉬운 설명 + 그림(www/terms, build/build_term_images.R 로 만듦)
+          terms_box(list(
+            "Negative review" = term(
+              c("A review that our classifier judges as likely to be a 1-2 star review, using only its words.",
+                "It learned which words go with low stars from 2018 reviews, where the star rating gives the answer.",
+                "If the chance is above 50%, we count the review as negative."),
+              img = "terms/classifier_flow.png"),
+            "TF-IDF" = paste("A way to turn text into numbers. A word gets a high score in a review when it appears often",
+                             "in that review but rarely in other reviews, so common words like 'the' count for little."),
+            "F1" = paste("A single accuracy score for finding negative reviews. It balances two questions: of the reviews",
+                         "we flagged, how many were really negative, and of the really negative ones, how many we found.",
+                         "0 = useless, 1 = perfect."),
+            "AUC" = paste("Pick one negative and one positive review at random. AUC is the chance that the model",
+                          "gives the negative one the higher score. 0.5 = coin flip, 1 = always right."),
+            "Odds ratio" = term(
+              c("Odds compare negative reviews to the rest: 25 negative out of 100 gives odds 25 / 75 = 0.33.",
+                "The odds ratio divides the odds after by the odds before. 1 means no change, above 1 means more negative.",
+                "In our regression the 'before' is the same weeks one year earlier, and the change in blankets and cups is subtracted out."),
+              img = "terms/odds_ratio.png"),
+            "Holm correction" = paste("When we test many products at once, a few small p-values can appear by luck.",
+                                      "Holm makes each p-value stricter depending on how many tests we ran."),
+            "z (search shock)" = paste("How unusual a week's search interest was: the number of standard deviations",
+                                       "above the same weeks of earlier years. Larger z = bigger surprise jump.")
           ))
         )
       )

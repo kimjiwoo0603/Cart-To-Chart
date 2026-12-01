@@ -41,6 +41,8 @@ if (mode == "copy") {
   # 코드: app.R + R 폴더 (저장소에서)
   file.copy(file.path(REPO_DIR, "app.R"), NEW_DIR, overwrite = TRUE)
   file.copy(file.path(REPO_DIR, "R"), NEW_DIR, recursive = TRUE, overwrite = TRUE)
+  # 그림: www 폴더 (용어 설명 그림 www/terms/*.png)
+  file.copy(file.path(REPO_DIR, "www"), NEW_DIR, recursive = TRUE, overwrite = TRUE)
   # 데이터: 저장소에 있는 것 (our_shoes, weekly_reviews.csv, Data 2 파일 등)
   repo_data <- setdiff(list.files(file.path(REPO_DIR, "data")), ".gitkeep")
   file.copy(file.path(REPO_DIR, "data", repo_data), file.path(NEW_DIR, "data"), recursive = TRUE, overwrite = TRUE)
