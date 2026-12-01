@@ -5,6 +5,10 @@ data/*
 !data/our_shoes/
 # Data 1용 주간 리뷰 요약(작은 파일, P2와 동일)
 !data/weekly_reviews.csv
+# Explain PCA 6단계 카테고리별 정확도 (build/build_category_accuracy.R 결과, 작은 파일)
+!data/category_accuracy.csv
+# Explain PCA 3단계 PC1 vs 사진 밝기 (build/build_photo_brightness.R 결과, 작은 파일)
+!data/photo_brightness.csv
 *.rds
 
 # R / RStudio
