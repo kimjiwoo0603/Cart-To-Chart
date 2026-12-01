@@ -13,6 +13,7 @@
 # reconstruct(x, pca, K)   (5. Rebuild)
 # pca$k_accuracy           (6. Why K = 34?)
 # data/category_accuracy.csv  6. 카테고리별 정확도 (build/build_category_accuracy.R 로 미리 계산)
+# data/photo_brightness.csv   3. PC1 vs 사진 밝기 (build/build_photo_brightness.R 로 미리 계산)
 # vec_to_matrix(v)         64x64 행렬로 바꿔서 그림
 #
 # P3에서 추가 (안서연): 처음 보는 사람도 이해하도록 "의미와 용어"
@@ -193,6 +194,12 @@ explain_ui <- function() {
             paste("For PC1 and PC2 the left and right shoes look like different kinds of shoes (a tall light boot vs",
                   "a dark slipper; a flat shoe vs an ankle boot). For PC4 to PC6 the change is small and local,",
                   "which matches their small % of explained difference."))),
+        # PC1 과 사진 밝기 (data/photo_brightness.csv, build/build_photo_brightness.R 로 미리 계산)
+        plot_card("Is PC1 just brightness?", plotOutput("explain_bright", height = 360),
+          footer = explain_note(
+            paste("Each dot is one catalogue photo: its brightness (the mean of its 4,096 pixels, 0 = black, 255 = white)",
+                  "against its PC1 score, coloured by category. The black line is the straight-line fit."),
+            textOutput("explain_bright_text", container = span))),
         plot_card("How much each PC explains", plotOutput("explain_scree", height = 240),
           footer = explain_note(
             "Bars: the % of the shoe-to-shoe difference each PC explains. Line: the running total.",
@@ -404,6 +411,54 @@ explain_server <- function(input, output, session, pca, selected) {
     plot_shoe(clip(pca$mean - 2 * s * r), "Low score (-2 sd)")
     plot_shoe(pca$mean, "Average shoe")
     plot_shoe(clip(pca$mean + 2 * s * r), "High score (+2 sd)")
+  })
+
+  # 3. Eigenshoes: PC1 score vs 사진 밝기
+  # 밝기는 사진을 다 읽어야 해서 미리 계산한 CSV 를 앱을 켤 때 한 번만 읽음 (없으면 안내 문구)
+  bright_path <- "data/photo_brightness.csv"
+  bright <- if (file.exists(bright_path)) read.csv(bright_path) else NULL
+  if (!is.null(bright)) {
+    bright_df <- data.frame(brightness = bright$brightness[match(pca$meta$id, bright$id)],
+                            PC1 = pca$scores[, 1], category = pca$meta$category)
+    bt <- cor.test(bright_df$PC1, bright_df$brightness)          # Pearson 상관 + 95% 신뢰구간
+    r_within <- sapply(split(bright_df, bright_df$category),     # 카테고리 안에서의 상관
+                       function(d) cor(d$PC1, d$brightness))
+    # PC1 방향과 "모든 픽셀에 같은 가중치 = 순수 밝기 방향"의 cos 유사도 (둘 다 길이 1)
+    cos_b <- sum(pca$rotation[, 1] * rep(1 / sqrt(4096), 4096))
+  }
+
+  output$explain_bright <- renderPlot({
+    validate(need(!is.null(bright),
+      "data/photo_brightness.csv is missing. Run build/build_photo_brightness.R first."))
+    ggplot(bright_df, aes(x = brightness, y = PC1)) +
+      geom_point(aes(color = category), alpha = 0.5, size = 1.5) +
+      geom_smooth(method = "lm", formula = y ~ x, se = FALSE, color = "black", linewidth = 1) +
+      scale_color_manual(values = c(Boots = "#1b9e77", Sandals = "#d95f02",   # 2. Score map 과 같은 색
+                                    Shoes = "#7570b3", Slippers = "#e7298a")) +
+      labs(x = "Photo brightness (mean of 4,096 pixels)", y = "PC1 score", color = "Category",
+           title = paste0("PC1 score vs photo brightness (r = ", sprintf("%.2f", bt$estimate), ")")) +
+      theme_minimal(base_size = 14)
+  })
+
+  output$explain_bright_text <- renderText({
+    req(bright)
+    paste0(
+      "PC1 follows brightness very closely: r = ", sprintf("%.2f", bt$estimate),
+      " (95% CI ", sprintf("%.2f", bt$conf.int[1]), " to ", sprintf("%.2f", bt$conf.int[2]), "),",
+      " so brightness alone explains ", round(100 * bt$estimate^2), "% of the PC1 scores.",
+      # 카테고리 안 상관: 소수 둘째 자리에서 모두 같으면 값 하나만, 다르면 범위로
+      if (sprintf("%.2f", min(r_within)) == sprintf("%.2f", max(r_within)))
+        paste0(" It holds inside every category too (r = ", sprintf("%.2f", min(r_within)), " in each),")
+      else
+        paste0(" It holds inside every category too (r = ", sprintf("%.2f", min(r_within)), " to ", sprintf("%.2f", max(r_within)), "),"),
+      " so it is not just because some categories are darker. But PC1 is not only brightness.",
+      " As a direction, PC1 only partly overlaps with pure brightness (the same weight on every pixel):",
+      " their cosine similarity is ", sprintf("%.2f", cos_b), ", negative because a high PC1 means a darker shoe,",
+      " and its size means the two directions are about ", round(acos(abs(cos_b)) * 180 / pi), " degrees apart.",
+      " PC1 ignores the white background and puts its weight on the shoe body.",
+      " The rest of PC1 is shape, which is why boots sit below the line: at the same brightness,",
+      " a thin, tall boot gets a lower PC1 than a low, wide shoe."
+    )
   })
 
   output$explain_pc_text <- renderText({
