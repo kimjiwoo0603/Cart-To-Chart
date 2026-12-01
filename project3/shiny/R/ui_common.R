@@ -1,0 +1,88 @@
+# ============================================================
+# ui_common.R  (담당: 김지우 - 공통 디자인)
+# ------------------------------------------------------------
+# 모든 탭이 같이 쓰는 디자인 재료를 모아 둔 파일.
+#   ctc_theme      앱 전체 색·글꼴 (bslib 테마)
+#   tab_intro()    탭 맨 위 "질문 + 한 줄 답" 카드
+#   info_label()   입력 이름 옆 ⓘ 표시 + 마우스 올리면 설명(tooltip)
+#   plot_card()    그래프 하나를 카드로 감싸기 (전체화면 버튼 포함)
+#   terms_box()    접었다 펴는 용어 설명(accordion)
+# bslib 는 shiny 를 설치하면 같이 설치되는 패키지라 따로 설치할 필요 없음.
+# ============================================================
+
+library(bslib)
+
+# ---- 1. 테마 -------------------------------------------------
+# primary = 버튼·강조색(오렌지), secondary = 네이비. 상단바 색은 아래 CSS 규칙에서 지정.
+# 글꼴은 Google Fonts 의 Inter 를 링크로만 불러온다(local = FALSE: 서버에 내려받지 않음).
+ctc_theme <- bs_theme(
+  version   = 5,
+  primary   = "#FF9900",
+  secondary = "#232F3E",
+  base_font    = font_collection(font_google("Inter", local = FALSE), "system-ui", "sans-serif"),
+  heading_font = font_collection(font_google("Inter", local = FALSE), "system-ui", "sans-serif"),
+  "border-radius" = "0.6rem"
+) |>
+  # 밝은 모드 = 연한 회색 배경, 다크 모드 = 짙은 네이비 배경 + 오렌지 포인트
+  bs_add_rules("
+    [data-bs-theme='light'] body { background-color: #F5F5F3; }
+    :root { --bslib-navbar-default-bg: #232F3E; --bslib-navbar-inverse-bg: #232F3E; }
+    [data-bs-theme] .navbar.navbar-default, [data-bs-theme] .navbar { background-color: #232F3E !important; }
+    .navbar .navbar-brand { color: #FFFFFF !important; font-weight: 700; letter-spacing: .02em; }
+    .navbar .nav-link { color: rgba(255,255,255,.75) !important; }
+    .navbar .nav-link:hover, .navbar .nav-link.active, .navbar .nav-link.show { color: #FF9900 !important; }
+    .navbar bslib-input-dark-mode { --text-1: #FFFFFF; color: #FFFFFF; }
+    .navbar .navbar-brand .brand-accent { color: #FF9900; }
+    .tab-intro { border-left: 5px solid #FF9900; }
+    .tab-intro .intro-q { font-weight: 600; margin-bottom: .25rem; }
+    .btn-primary { color: #232F3E; font-weight: 600; }
+    .shiny-notification { border-left: 5px solid #FF9900; }
+    /* 다크 모드: 배경은 네이비 계열, 카드 제목과 사이드바 제목에 오렌지 포인트 */
+    [data-bs-theme='dark'] body { background-color: #161D26; }
+    [data-bs-theme='dark'] .card, [data-bs-theme='dark'] .bslib-sidebar-layout > .sidebar { background-color: #1F2A37; }
+    [data-bs-theme='dark'] .bslib-value-box.default { background-color: #1F2A37 !important; }
+    [data-bs-theme='dark'] .card-header, [data-bs-theme='dark'] .sidebar-title { color: #FF9900; }
+    [data-bs-theme='dark'] .accordion-item, [data-bs-theme='dark'] .accordion-button { background-color: #1F2A37; }
+    [data-bs-theme='dark'] .accordion-button:not(.collapsed) { color: #FF9900; background-color: rgba(255,153,0,.08); }
+  ")
+
+# 상단바 왼쪽 제목: Cart To Chart (Chart 만 오렌지)
+ctc_title <- tags$span("Cart To ", tags$span(class = "brand-accent", "Chart"))
+
+# ---- 2. 탭 맨 위 소개 카드 ------------------------------------
+# question: 이 탭이 묻는 질문 / answer: 한 줄 결론(정해지기 전이면 비워도 됨)
+tab_intro <- function(question, answer = NULL) {
+  card(class = "tab-intro",
+    card_body(
+      p(class = "intro-q", question),
+      if (!is.null(answer)) p(class = "text-body-secondary mb-0", answer)
+    )
+  )
+}
+
+# ---- 3. 입력 이름 + ⓘ 설명 -------------------------------------
+# 예) sliderInput("search_K", info_label("Number of PCs (K)", "설명"), ...)
+info_label <- function(label, help) {
+  tooltip(span(label, icon("circle-info", class = "text-body-secondary")), help)
+}
+
+# ---- 4. 그래프 카드 ------------------------------------------
+# full_screen = TRUE 이면 카드 오른쪽 아래에 확대 버튼이 생긴다 (시연 때 크게 보기)
+plot_card <- function(title, ..., footer = NULL) {
+  card(full_screen = TRUE,
+    card_header(title),
+    card_body(...),
+    if (!is.null(footer)) card_footer(footer)
+  )
+}
+
+# ---- 5. 용어 설명 (접었다 펴기) ---------------------------------
+# terms: c("용어" = "설명", ...) 형태. 처음에는 모두 접혀 있다.
+terms_box <- function(terms, title = "Key terms") {
+  card(
+    card_header(title),
+    # 용어마다 패널 하나씩 만든 뒤 do.call 로 accordion() 에 한꺼번에 넣는다
+    do.call(accordion, c(list(open = FALSE),
+      unname(Map(function(t, d) accordion_panel(t, p(d)), names(terms), terms))))
+  )
+}
