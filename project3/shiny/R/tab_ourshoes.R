@@ -16,27 +16,26 @@ ourshoes_ui <- function() {
   tabPanel("Our Shoes",
     tab_intro("Question: can our app recognize real shoes it has never seen?",
               "Our own photos are converted to 64 x 64 grayscale like an upload, then searched in the catalogue."),
-    # 갤러리: 카드 안에서 사진 타일이 화면 너비에 맞게 자동 줄바꿈
-    card(full_screen = TRUE,
-      card_header(icon("users"), "Our shoes (team photos)"),
-      uiOutput("ourshoes_gallery")
+    # toolbar: 신발 고르기 + K 를 위에 가로 한 줄로 (R/ui_common.R)
+    toolbar(col_widths = c(6, 6),
+      uiOutput("ourshoes_pick"),
+      sliderInput("ourshoes_K",
+        info_label("Number of PCs (K)", "Separate from Shoe Search. Default 34 = the same value."),
+        1, 100, 34)
+      # K는 이 탭 안에 따로 둠 (Shoe Search 탭과 상관없이 작동). 기본 34 = Shoe Search와 같은 값
     ),
-    layout_sidebar(
-      sidebar = sidebar(title = "Pick one of our shoes",
-        uiOutput("ourshoes_pick"),
-        sliderInput("ourshoes_K",
-          info_label("Number of PCs (K)", "Separate from Shoe Search. Default 34 = the same value."),
-          1, 100, 34)
-        # K는 이 탭 안에 따로 둠 (Shoe Search 탭과 상관없이 작동). 기본 34 = Shoe Search와 같은 값
-      ),
-      uiOutput("ourshoes_pred"),           # 예측 결과 숫자 상자
-      layout_columns(col_widths = c(5, 7),
-        card(card_header("Best match"), uiOutput("ourshoes_best")),
-        navset_card_tab(title = "Top 5",
-          nav_panel("Photos", uiOutput("ourshoes_top5_img")),
-          nav_panel("Table", tableOutput("ourshoes_top5"))
-        )
+    uiOutput("ourshoes_pred"),           # 예측 결과 상자
+    layout_columns(col_widths = c(5, 7),
+      card(card_header("Best match"), uiOutput("ourshoes_best")),
+      navset_card_tab(title = "Top 5",
+        nav_panel("Photos", uiOutput("ourshoes_top5_img")),
+        nav_panel("Table", tableOutput("ourshoes_top5"))
       )
+    ),
+    # 갤러리: 팀원 사진 전체 (결과 아래에, 작은 타일로 자동 줄바꿈)
+    card(full_screen = TRUE,
+      card_header("All our shoes (team photos)"),
+      uiOutput("ourshoes_gallery")
     )
   )
 }
@@ -69,7 +68,7 @@ ourshoes_server <- function(input, output, session, pca) {
   output$ourshoes_gallery <- renderUI({
     if (is.null(info)) return(p("data/our_shoes/ 에 사진을 넣어 주세요."))
     # layout_column_wrap: 타일 최소 너비 130px, 화면이 넓으면 한 줄에 더 많이
-    do.call(layout_column_wrap, c(list(width = "130px", fill = FALSE),
+    do.call(layout_column_wrap, c(list(width = "100px", fill = FALSE),
       lapply(seq_len(nrow(info)), function(i)
         ourshoes_card(file.path("our_shoes", info$file[i]),
                       paste(info$name[i], "-", info$category[i])))))
@@ -78,7 +77,7 @@ ourshoes_server <- function(input, output, session, pca) {
   # (2) 신발 고르는 위젯
   output$ourshoes_pick <- renderUI({
     req(info)
-    selectInput("ourshoes_file", "Choose a shoe",
+    selectInput("ourshoes_file", "Choose one of our shoes",
                 setNames(info$file, paste(info$name, info$category, sep = " - ")))
   })
 
@@ -114,11 +113,8 @@ ourshoes_server <- function(input, output, session, pca) {
   output$ourshoes_pred <- renderUI({
     r <- result()
     truth <- info$category[info$file == input$ourshoes_file]
-    # 맞으면 오렌지, 틀리면 네이비 상자
-    value_box(paste("Prediction | truth:", truth), r$prediction,
-      p(if (r$correct) "Correct: top-5 vote matches our label" else "Wrong: top-5 vote differs from our label"),
-      showcase = icon(if (r$correct) "circle-check" else "circle-xmark"),
-      theme = if (r$correct) value_box_theme(bg = "#FF9900", fg = "#232F3E")
-              else value_box_theme(bg = "#232F3E", fg = "#FFFFFF"))
+    # 한 줄 띠: 맞으면 왼쪽 오렌지 줄, 틀리면 회색 줄 (R/ui_common.R)
+    result_strip("Prediction", r$prediction, paste("Truth:", truth),
+      if (r$correct) "Correct" else "Wrong", ok = r$correct)
   })
 }
