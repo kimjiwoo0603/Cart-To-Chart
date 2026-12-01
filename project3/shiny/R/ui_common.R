@@ -63,7 +63,7 @@ ctc_theme <- bs_theme(
       gap: 1.4rem; flex-wrap: wrap; padding: .8rem 1.2rem; }
     .result-strip .card-body > * { margin: 0; }
     .result-strip .label { opacity: .7; }
-    .result-strip .big { font-size: 1.8rem; font-weight: 700; }
+    .result-strip .big { font-size: 1.6rem; font-weight: 700; }
     .result-strip .note { opacity: .85; }
     /* 포인트 상자: 왼쪽 오렌지 줄 하나 */
     .accent { border-left: 4px solid #FF9900 !important; }
