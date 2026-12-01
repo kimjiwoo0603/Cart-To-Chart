@@ -1,0 +1,11 @@
+# 신발 사진은 공유 금지 + 데이터는 git에 안 올림 (폴더만 유지)
+data/*
+!data/.gitkeep
+# 우리 팀 신발 사진(Our Shoes 탭)은 공유해도 되는 우리 사진이라 올림
+!data/our_shoes/
+
+# R / RStudio
+.Rhistory
+.RData
+.Rproj.user/
+rsconnect/
