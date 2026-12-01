@@ -32,6 +32,9 @@ d1_perf     <- d1_read("eot_clf_perf.csv")           # 측정기 성능
 d1_words    <- d1_read("eot_clf_words.csv")          # 분류기가 고른 단어
 d1_llm      <- d1_read("eot_rates.csv")              # LLM 감정 비율 (11번)
 d1_model    <- d1_read("eot_clf_model.csv")          # 분류기 전체: 단어 73,550개의 idf, 계수 (+ 첫 줄 절편)
+d1_star_perf <- d1_read("eot_star_perf.csv")        # 별점 예측 성능 (시험 20%)
+d1_star_mae    <- round(d1_star_perf$value[d1_star_perf$metric == "star_mae"], 2)
+d1_star_within <- round(100 * d1_star_perf$value[d1_star_perf$metric == "star_within1"])
 d1_nrc      <- d1_read("eot_nrc_emotion.csv")        # NRC 감정 사전 (Mohammad & Turney): 단어 4,463개 x Plutchik 8감정
 
 # 이름표: 코드 이름 -> 화면 이름
@@ -57,21 +60,25 @@ d1_windows <- d1_windows |>
 #   1) 소문자로 바꾸고 두 글자 이상 단어로 자르기 (sklearn 기본 규칙과 같음)
 #   2) 한 단어 + 붙어 있는 두 단어 묶음
 #   3) 학습 때 본 단어만 남기고 TF-IDF = (1 + log 횟수) x idf, 길이 1로 맞추기
-#   4) 확률 = 1 / (1 + exp(-(절편 + 합(TF-IDF x 계수))))
-# 반환: 부정일 확률 + 단어별 기여(TF-IDF x 계수, +면 부정 쪽, -면 긍정 쪽)
-d1_intercept <- d1_model$coef[1]
-d1_model     <- d1_model[-1, ]
+#   4) 부정 확률 = 1 / (1 + exp(-(절편 + 합(TF-IDF x 계수))))
+#   5) 예상 별점 = 절편 + 합(TF-IDF x 별점 계수)  (같은 단어로 학습한 릿지 회귀, 1~5로 자름)
+# 반환: 부정일 확률 p, 예상 별점 star, 단어별 기여(TF-IDF x 계수, +면 부정 쪽, -면 긍정 쪽)
+d1_intercept      <- d1_model$coef[1]
+d1_intercept_star <- d1_model$coef_star[1]
+d1_model          <- d1_model[-1, ]
 d1_score <- function(text) {
   low   <- tolower(text)
   tok   <- regmatches(low, gregexpr("\\b\\w\\w+\\b", low, perl = TRUE))[[1]]
   grams <- c(tok, if (length(tok) > 1) paste(head(tok, -1), tail(tok, -1)))
   tf    <- table(grams)
   hit   <- d1_model[d1_model$term %in% names(tf), ]
-  if (nrow(hit) == 0) return(list(p = plogis(d1_intercept), words = hit))
+  if (nrow(hit) == 0) return(list(p = plogis(d1_intercept), star = d1_intercept_star, words = hit))
   w <- (1 + log(as.numeric(tf[hit$term]))) * hit$idf
   w <- w / sqrt(sum(w^2))
   hit$contrib <- w * hit$coef
-  list(p = plogis(d1_intercept + sum(hit$contrib)), words = hit[order(-abs(hit$contrib)), ])
+  list(p = plogis(d1_intercept + sum(hit$contrib)),
+       star = min(5, max(1, d1_intercept_star + sum(w * hit$coef_star))),
+       words = hit[order(-abs(hit$contrib)), ])
 }
 
 # ---- 직접 쓴 리뷰의 감정 (NRC 감정 사전) -----------------------
@@ -167,11 +174,17 @@ data1_ui <- function() {
       # ---- 0. Your guess: 답을 보기 전에 먼저 맞혀 보기 ----
       #   선택지에는 품목 그룹을 안 적음 (힌트가 되니까). 고르면 아래에 정답 그래프가 열림
       nav_panel("Your guess",
-        tab_intro("Before you look: in spring 2020, Google searches for these six products suddenly jumped.",
-                  "Which product's Amazon reviews do you think got MORE negative during its 4-week search spike? Pick one."),
-        card(card_body(
-          radioButtons("data1_guess", NULL, choices = setNames(names(d1_names), d1_names),
-                       selected = character(0), inline = TRUE))),
+        tab_intro("Quiz: in spring 2020 (COVID-19 lockdown), Google searches for these six products suddenly jumped.",
+                  "Look at the clue, then guess."),
+        layout_columns(col_widths = c(7, 5),
+          plot_card("Clue: how much did Google searches jump?",
+                    plotOutput("data1_clue", height = 300),
+                    footer = "Biggest weekly jump in spring 2020, compared with the same weeks of 2016-2019 (z = standard deviations above normal)."),
+          card(class = "accent", card_header("Question"),
+            card_body(
+              p(class = "step-text", strong("Which product's Amazon reviews got MORE negative during its search spike?")),
+              radioButtons("data1_guess", NULL, choices = setNames(names(d1_names), d1_names), selected = character(0))))
+        ),
         uiOutput("data1_guess_result")
       ),
 
@@ -255,8 +268,8 @@ data1_ui <- function() {
       # ---- 5. Try it yourself: 직접 리뷰를 써서 분류기에 넣어 보기 ----
       #   버튼을 눌렀을 때만 계산 (eventReactive)
       nav_panel("Try it yourself",
-        tab_intro("Write a review and see which feelings it carries.",
-                  "An emotion dictionary finds the feeling words (the same 8 emotions as our LLM analysis). Our star-rating classifier gives a second opinion."),
+        tab_intro("Write a review and see which feelings it carries, and how many stars it would get.",
+                  "An emotion dictionary finds the feeling words (the same 8 emotions as our LLM analysis). Our models, trained on 2018 reviews, guess the stars."),
         layout_columns(col_widths = c(4, 8),
           card(card_header("Your review"),
             textAreaInput("data1_text", NULL, rows = 6, width = "100%", value = d1_examples[["Complaint"]]),
@@ -273,10 +286,11 @@ data1_ui <- function() {
               plot_card("Emotions in your words (NRC dictionary)",
                         plotOutput("data1_try_emotions", height = 340),
                         footer = "Orange = negative emotions. Words right after 'not', 'never', 'don't' are skipped."),
-              plot_card("Second opinion: star-rating classifier",
+              plot_card("How many stars would this person give?",
                         uiOutput("data1_try_star"),
-                        plotOutput("data1_try_words", height = 230),
-                        footer = "Learned from 51,680 star-rated 2018 reviews. Orange words push towards 1-2 stars."))
+                        plotOutput("data1_try_words", height = 200),
+                        footer = paste0("Learned from 55,099 star-rated 2018 reviews. On held-out reviews the guess is off by ",
+                                        d1_star_mae, " stars on average, within 1 star ", d1_star_within, "% of the time.")))
           )
         )
       ),
@@ -355,6 +369,15 @@ data1_server <- function(input, output, session) {
       actionButton("data1_guess_next", "See the full story", icon = icon("arrow-right"), class = "btn-primary")
     )
   })
+  output$data1_clue <- renderPlot({
+    ggplot(d1_windows, aes(x = max_z, y = reorder(d1_names[product_type], max_z))) +
+      geom_col(width = .6, fill = "#9AA3AD") +
+      geom_text(aes(label = paste0("z = ", round(max_z))), hjust = -.15, size = 5,
+                color = if (is_dark()) "#E5E5E5" else "#222222") +
+      scale_x_continuous(expand = expansion(mult = c(0, .2))) +
+      labs(x = "Search jump (z)", y = NULL) +
+      d1_theme(is_dark())
+  }, bg = "transparent")
   output$data1_guess_plot <- renderPlot({
     d <- d1_phases |>
       filter(phase == "spike4") |>
@@ -388,7 +411,9 @@ data1_server <- function(input, output, session) {
     e <- try_emotion()
     top <- as.character(e$emotions$emotion[e$emotions$n == max(e$emotions$n)])   # 가장 많이 나온 감정 (동점이면 여러 개)
     top <- if (max(e$emotions$n) == 0) "No clear feeling" else
-      if (length(top) > 3) "Mixed feelings" else paste(tools::toTitleCase(top), collapse = " + ")
+      if (length(top) <= 3) paste(tools::toTitleCase(top), collapse = " + ") else
+      if (all(top %in% c("anger", "disgust", "fear", "sadness"))) "Negative feelings" else
+      if (!any(top %in% c("anger", "disgust", "fear", "sadness"))) "Positive feelings" else "Mixed feelings"
     words <- function(x) if (length(x) == 0) "none" else paste(unique(x), collapse = ", ")
     result_strip("Main feeling", top,
                  paste0("Negative words: ", words(e$neg)),
@@ -409,11 +434,21 @@ data1_server <- function(input, output, session) {
       d1_theme(is_dark())
   }, bg = "transparent")
   # 보조 의견: 분류기가 본 1~2점 리뷰 확률
+  # 별 5개 그림 + 예상 별점 + 긍정/부정 비율 막대
+  #   별: 회색 별 5개 위에 오렌지 별 5개를 겹치고, 오렌지 쪽을 (별점/5) 만큼만 보이게 자름 (CSS)
+  # 막대 칸이 좁으면 글자를 줄임: 30% 이상 "Positive 70%", 10% 이상 "8%" 만, 그보다 작으면 없음
+  d1_tone_label <- function(name, x) if (x >= 30) paste0(name, " ", x, "%") else if (x >= 10) paste0(x, "%")
   output$data1_try_star <- renderUI({
     r <- try_result()
-    pct <- if (r$p < .01) "< 1%" else if (r$p > .99) "> 99%" else paste0(round(100 * r$p), "%")
-    div(class = "d1-big", span(class = "text-body-secondary", "Chance of a 1-2 star review"),
-        span(class = if (r$p > .5) "accent-text" else "", pct))
+    neg <- round(100 * r$p)
+    tagList(
+      div(class = "d1-stars-row",
+          div(class = "d1-stars", span("\u2605\u2605\u2605\u2605\u2605"),
+              span(class = "on", style = paste0("width:", 100 * r$star / 5, "%"), "\u2605\u2605\u2605\u2605\u2605")),
+          span(class = "d1-big", sprintf("%.1f", r$star), span(class = "d1-of", " / 5"))),
+      div(class = "d1-tone",
+          div(class = "pos", style = paste0("width:", 100 - neg, "%"), d1_tone_label("Positive", 100 - neg)),
+          div(class = "neg", style = paste0("width:", neg, "%"), d1_tone_label("Negative", neg))))
   })
   output$data1_try_words <- renderPlot({
     w <- head(try_result()$words, 6)
