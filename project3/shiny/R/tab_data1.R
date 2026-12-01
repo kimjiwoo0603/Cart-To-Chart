@@ -95,6 +95,40 @@ d1_theme <- function(dark) {
 }
 
 
+# ---- Overview 카드 도우미 ----
+# 그룹 하나의 결론 카드: 품목, 1년 전 -> 2020 부정 비율, 언제, 무엇에 + 작은 주별 그래프
+d1_story_card <- function(group, product, before, after, when, about, plot_id, accent) {
+  card(class = if (accent) "accent" else "muted-accent",
+    card_header(group),
+    card_body(
+      div(class = "d1-big", span(class = "text-body-secondary", product, " negative reviews  "),
+          before, span(class = "d1-arrow", " -> "), span(class = "accent-text", after)),
+      div(class = "d1-tags",
+          span(class = "d1-tag", strong("When "), when),
+          span(class = "d1-tag", strong("About "), about)),
+      plotOutput(plot_id, height = 170),
+      p(class = "small text-body-secondary mb-0", "Dark band = search spike (4 weeks), light band = 5-16 weeks after.")))
+}
+# 방법 한 단계: 아이콘 + 굵은 한 줄 + 작은 한 줄
+d1_step <- function(icon_name, title, note) {
+  div(class = "d1-step", icon(icon_name), div(strong(title), div(class = "small text-body-secondary", note)))
+}
+# 작은 주별 그래프: 2019(회색) vs 2020(오렌지), 급증 4주 = 진한 띠, 급증 후 5~16주 = 옅은 띠
+d1_mini_plot <- function(pt, dark) {
+  d  <- d1_weekly |> filter(product_type == pt, year %in% c("2019", "2020"))
+  w  <- d1_windows[d1_windows$product_type == pt, ]
+  x1 <- as.numeric(format(w$spike_start, "%j"))
+  ggplot(d, aes(day, neg_rate4 * 100, color = year)) +
+    annotate("rect", xmin = x1, xmax = x1 + 27, ymin = -Inf, ymax = Inf, fill = "#FF9900", alpha = .22) +
+    annotate("rect", xmin = x1 + 28, xmax = x1 + 111, ymin = -Inf, ymax = Inf, fill = "#FF9900", alpha = .08) +
+    geom_line(linewidth = 1, na.rm = TRUE) +
+    scale_color_manual(values = d1_col, name = NULL) +
+    scale_x_continuous(breaks = c(1, 91, 182, 274), labels = c("Jan", "Apr", "Jul", "Oct")) +
+    labs(x = NULL, y = "% negative") +
+    d1_theme(dark) + theme(legend.position = "right", text = element_text(size = 12))
+}
+
+
 # ---------------- 화면 (UI) ----------------
 data1_ui <- function() {
   nav_panel("Data 1",
@@ -111,44 +145,25 @@ data1_ui <- function() {
         uiOutput("data1_guess_result")
       ),
 
-      # ---- 1. Overview: 질문, 답, 흐름 ----
+      # ---- 1. Overview: 한눈에 보는 결론 (두 그룹 비교 카드 2개 + 방법 4단계 한 줄) ----
       nav_panel("Overview",
-        tab_intro(
-          "Question: When Google searches for a product suddenly spike, do its Amazon reviews get more negative? When, and about what?",
-          "Answer: Yes, but not where the search shock is biggest. Stay-home hobby goods got product complaints right away; stockpile goods got buying complaints months later."
+        tab_intro("When Google searches for a product spike, do its reviews turn negative?",
+                  "Yes, but not where the search spike is biggest. The timing and the target differ."),
+        layout_columns(col_widths = c(6, 6),
+          d1_story_card("Stay-home hobby goods", "Puzzles", "25%", "36%",
+                        "Right away", "The product: missing pieces, poor quality",
+                        "data1_mini_hobby", accent = TRUE),
+          d1_story_card("Stockpile goods", "Toilet paper", "33%", "46%",
+                        "5-16 weeks later", "Buying: out of stock, late delivery, substitute brands",
+                        "data1_mini_stock", accent = FALSE)
         ),
-        layout_columns(col_widths = c(3, 3, 3, 3),
-          value_box("Reviews analysed", "553,604", "6 products, Jul 2018 - Dec 2021"),
-          value_box("Search shock, toilet paper", "z = 53", "the biggest spike, spring 2020"),
-          value_box("Extra negative odds, hobby goods", "1.40x", "during the 4-week spike, p = .001"),
-          value_box("Negative-review classifier", "F1 0.84", "vs VADER 0.56 and LLM 0.55")
-        ),
-        card(
-          card_header("How we got here"),
-          layout_columns(col_widths = c(3, 3, 3, 3),
-            div(h6("1. Find the spike"), p(class = "small",
-              "Google Trends: for each product, the 4 weeks in spring 2020 when searches jumped most above the same weeks of earlier years.")),
-            div(h6("2. Compare with last year"), p(class = "small",
-              "Reviews in those weeks vs exactly 52 weeks earlier, so the usual spring pattern cancels out.")),
-            div(h6("3. Read every review"), p(class = "small",
-              "A classifier trained on 2018 star ratings labels each review negative or not. An LLM reads 1,200 reviews in depth.")),
-            div(h6("4. Test"), p(class = "small",
-              "Fisher's exact test with Holm correction per product, and logistic regression with blankets and cups as the baseline."))
-          )
-        ),
-        card(class = "accent",
-          card_header("What did we learn"),
-          tags$ol(
-            tags$li(strong("Search shock size is not complaint size. "),
-                    "Toilet paper had the biggest search spike, but its reviews were no more negative during the spike."),
-            tags$li(strong("Hobby goods complain about the product, immediately. "),
-                    "Puzzles 25% -> 36% negative, baking pans 13% -> 22%. Puzzle reviews saying pieces were missing more than doubled."),
-            tags$li(strong("Stockpile goods complain about buying, later. "),
-                    "5-16 weeks after the spike, toilet paper 33% -> 46%: out of stock, late delivery, and substitute brands (78% negative)."),
-            tags$li(strong("It happened again. "),
-                    "In the smaller winter 2020 spike, hobby goods again rose more than blankets and cups (odds 1.20x, p = .017).")
-          )
-        )
+        card(card_body(class = "d1-steps",
+          d1_step("magnifying-glass-chart", "Find each product's search spike", "Google Trends, spring 2020"),
+          d1_step("calendar-days", "Compare with the same weeks", "52 weeks earlier"),
+          d1_step("robot", "Classify 553,604 reviews", "classifier F1 0.84"),
+          d1_step("square-check", "Test", "Holm correction, regression"),
+          d1_step("rotate", "Check again", "winter 2020: same pattern")
+        ))
       ),
 
       # ---- 2. Weekly trend: 핵심 그래프 ----
@@ -339,6 +354,10 @@ data1_server <- function(input, output, session) {
       labs(x = "Push towards negative (+) or positive (-)", y = NULL) +
       d1_theme(is_dark())
   }, bg = "transparent")
+
+  # ---- 1. Overview 작은 그래프 ----
+  output$data1_mini_hobby <- renderPlot(d1_mini_plot("PUZZLES", is_dark()), bg = "transparent")
+  output$data1_mini_stock <- renderPlot(d1_mini_plot("TOILET_PAPER", is_dark()), bg = "transparent")
 
   # ---- 2. Weekly trend ----
   # 고른 품목(또는 전체)의 주별 데이터: 입력이 바뀔 때만 다시 거른다

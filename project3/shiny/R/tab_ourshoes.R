@@ -18,13 +18,13 @@ ourshoes_ui <- function() {
     tab_intro("Question: can our app recognize real shoes it has never seen?",
               "Click a shoe in our shoe cabinet. Its photo is converted to 64 x 64 grayscale and searched in the catalogue."),
     layout_columns(col_widths = c(6, 6),
-      # 왼쪽: 원목 신발장 (사람마다 선반 한 칸, 신발을 누르면 그 신발로 검색)
+      # 왼쪽: 신발장 (사람마다 선반 한 칸, 신발을 누르면 그 신발로 검색)
       #   문 두 짝은 선반 위에 겹쳐 그린 판. 탭을 열 때마다 CSS 애니메이션으로 양쪽으로 열림 (R/ui_common.R)
       #   문은 uiOutput 밖에 둬서 신발을 눌러 선반을 다시 그릴 때는 문이 다시 닫히지 않음
       card(full_screen = TRUE,
         card_header("Our shoe cabinet"),
         div(class = "cabinet",
-          div(class = "cabinet-inside", uiOutput("ourshoes_gallery")),
+          uiOutput("ourshoes_gallery"),
           div(class = "door left"), div(class = "door right"))
       ),
       # 오른쪽: K + 결과
@@ -85,7 +85,8 @@ ourshoes_server <- function(input, output, session, pca) {
           div(class = paste("shoe-slot", if (identical(d$file[i], picked())) "picked"),
               onclick = sprintf("Shiny.setInputValue('ourshoes_click', '%s', {priority: 'event'})", d$file[i]),
               title = "Click to search with this shoe",
-              img(src = file.path("our_shoes", d$file[i])),
+              # 신발장에는 배경을 지운 PNG (www/our_shoes_cut). 검색에는 원본 사진을 씀
+              img(src = file.path("our_shoes_cut", sub("\\.[^.]+$", ".png", d$file[i]))),
               div(class = "cat", d$category[i])))))
   })
 
