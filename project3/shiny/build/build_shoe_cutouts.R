@@ -16,6 +16,9 @@ for (f in list.files("data/our_shoes", pattern = "\\.(jpe?g|png)$", ignore.case 
   img <- image_read(file.path("data/our_shoes", f)) |> image_scale("400x")   # 화면용이라 작게
   img <- image_border(img, "white", "2x2")             # 가장자리를 흰색으로 이어 줌 (모서리가 막혀도 한 번에 칠해지게)
   img <- image_fill(img, "none", point = "+0+0", fuzz = 2)
+  # 테두리에 남는 흰 띠 없애기: 투명도(알파) 경계를 2픽셀 안쪽으로 줄이고 살짝 흐리게
+  mask <- image_channel(img, "alpha") |> image_morphology("Erode", "Disk:2") |> image_blur(0, 0.8)
+  img <- image_composite(img, mask, operator = "CopyOpacity")
   img <- image_trim(img)                                # 투명한 테두리 잘라내기
   image_write(img, file.path("www/our_shoes_cut", sub("\\.[^.]+$", ".png", f)), format = "png")
 }
