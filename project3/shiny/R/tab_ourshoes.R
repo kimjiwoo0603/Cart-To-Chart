@@ -18,10 +18,14 @@ ourshoes_ui <- function() {
     tab_intro("Question: can our app recognize real shoes it has never seen?",
               "Click a shoe in our shoe cabinet. Its photo is converted to 64 x 64 grayscale and searched in the catalogue."),
     layout_columns(col_widths = c(6, 6),
-      # 왼쪽: 신발장 (사람마다 선반 한 칸, 신발을 누르면 그 신발로 검색)
+      # 왼쪽: 원목 신발장 (사람마다 선반 한 칸, 신발을 누르면 그 신발로 검색)
+      #   문 두 짝은 선반 위에 겹쳐 그린 판. 탭을 열 때마다 CSS 애니메이션으로 양쪽으로 열림 (R/ui_common.R)
+      #   문은 uiOutput 밖에 둬서 신발을 눌러 선반을 다시 그릴 때는 문이 다시 닫히지 않음
       card(full_screen = TRUE,
         card_header("Our shoe cabinet"),
-        uiOutput("ourshoes_gallery")
+        div(class = "cabinet",
+          div(class = "cabinet-inside", uiOutput("ourshoes_gallery")),
+          div(class = "door left"), div(class = "door right"))
       ),
       # 오른쪽: K + 결과
       div(
@@ -70,7 +74,7 @@ ourshoes_server <- function(input, output, session, pca) {
   picked <- reactiveVal(if (is.null(info)) NULL else info$file[1])
   observeEvent(input$ourshoes_click, picked(input$ourshoes_click))
 
-  # (2) 신발장: 사람마다 선반 한 칸 = 왼쪽 이름표 + 신발들
+  # (2) 신발장 선반: 사람마다 한 칸 = 왼쪽 이름표 + 신발들
   #   신발을 누르면 브라우저가 input$ourshoes_click 에 파일 이름을 보냄 (Shiny.setInputValue)
   output$ourshoes_gallery <- renderUI({
     if (is.null(info)) return(p("data/our_shoes/ 에 사진을 넣어 주세요."))

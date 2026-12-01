@@ -9,8 +9,9 @@
 #   12: VADER 감성 사전, 급증 구간 리뷰 21,666건
 #   13: 별점으로 학습한 부정 글 분류기, 리뷰 553,604건 (주 측정기)
 # input/output ID는 모두 data1_ 로 시작
-# 화면 구성 (밑줄 탭 5개):
-#   Overview / Weekly trend / Before·During·After / Why / How we measured
+# 화면 구성 (밑줄 탭 7개):
+#   Your guess / Overview / Weekly trend / Before·During·After / Why / Try it yourself / How we measured
+#   Your guess, Try it yourself = 사용자 참여형 (먼저 맞혀 보기, 직접 리뷰 써 보기)
 # ============================================================
 
 library(dplyr)
@@ -30,6 +31,7 @@ d1_quotes   <- d1_read("eot_vader_quotes.csv")       # 실제 리뷰 인용문
 d1_perf     <- d1_read("eot_clf_perf.csv")           # 측정기 성능
 d1_words    <- d1_read("eot_clf_words.csv")          # 분류기가 고른 단어
 d1_llm      <- d1_read("eot_rates.csv")              # LLM 감정 비율 (11번)
+d1_model    <- d1_read("eot_clf_model.csv")          # 분류기 전체: 단어 73,550개의 idf, 계수 (+ 첫 줄 절편)
 
 # 이름표: 코드 이름 -> 화면 이름
 d1_names <- c(TOILET_PAPER = "Toilet paper", SURFACE_CLEANING_WIPE = "Wipes",
@@ -48,6 +50,28 @@ d1_weekly <- d1_weekly |>
          day  = as.numeric(format(week, "%j")))
 d1_windows <- d1_windows |>
   mutate(spike_start = as.Date(spike_start), spike_end = as.Date(spike_end))
+
+# ---- 직접 쓴 리뷰 점수 매기기 (Try it yourself) ----------------
+# 노트북 13 의 TF-IDF + 로지스틱 회귀를 R 로 그대로 계산 (sklearn 결과와 소수점 4자리까지 같음 확인)
+#   1) 소문자로 바꾸고 두 글자 이상 단어로 자르기 (sklearn 기본 규칙과 같음)
+#   2) 한 단어 + 붙어 있는 두 단어 묶음
+#   3) 학습 때 본 단어만 남기고 TF-IDF = (1 + log 횟수) x idf, 길이 1로 맞추기
+#   4) 확률 = 1 / (1 + exp(-(절편 + 합(TF-IDF x 계수))))
+# 반환: 부정일 확률 + 단어별 기여(TF-IDF x 계수, +면 부정 쪽, -면 긍정 쪽)
+d1_intercept <- d1_model$coef[1]
+d1_model     <- d1_model[-1, ]
+d1_score <- function(text) {
+  low   <- tolower(text)
+  tok   <- regmatches(low, gregexpr("\\b\\w\\w+\\b", low, perl = TRUE))[[1]]
+  grams <- c(tok, if (length(tok) > 1) paste(head(tok, -1), tail(tok, -1)))
+  tf    <- table(grams)
+  hit   <- d1_model[d1_model$term %in% names(tf), ]
+  if (nrow(hit) == 0) return(list(p = plogis(d1_intercept), words = hit))
+  w <- (1 + log(as.numeric(tf[hit$term]))) * hit$idf
+  w <- w / sqrt(sum(w^2))
+  hit$contrib <- w * hit$coef
+  list(p = plogis(d1_intercept + sum(hit$contrib)), words = hit[order(-abs(hit$contrib)), ])
+}
 
 # 구간 이름 (화면용)
 d1_phase_names <- c(pre8 = "8 weeks before", spike4 = "Spike (4 weeks)",
@@ -75,6 +99,17 @@ d1_theme <- function(dark) {
 data1_ui <- function() {
   nav_panel("Data 1",
     navset_underline(id = "data1_nav",
+
+      # ---- 0. Your guess: 답을 보기 전에 먼저 맞혀 보기 ----
+      #   선택지에는 품목 그룹을 안 적음 (힌트가 되니까). 고르면 아래에 정답 그래프가 열림
+      nav_panel("Your guess",
+        tab_intro("Before you look: in spring 2020, Google searches for these six products suddenly jumped.",
+                  "Which product's Amazon reviews do you think got MORE negative during its 4-week search spike? Pick one."),
+        card(card_body(
+          radioButtons("data1_guess", NULL, choices = setNames(names(d1_names), d1_names),
+                       selected = character(0), inline = TRUE))),
+        uiOutput("data1_guess_result")
+      ),
 
       # ---- 1. Overview: 질문, 답, 흐름 ----
       nav_panel("Overview",
@@ -172,6 +207,27 @@ data1_ui <- function() {
       ),
 
       # ---- 5. How we measured: 성능, 단어, LLM ----
+      # ---- 5. Try it yourself: 직접 리뷰를 써서 분류기에 넣어 보기 ----
+      #   버튼을 눌렀을 때만 계산 (eventReactive)
+      nav_panel("Try it yourself",
+        tab_intro("Write a review and see what our classifier thinks.",
+                  "It reads only the words, using what it learned from 51,680 star-rated reviews in 2018."),
+        layout_columns(col_widths = c(5, 7),
+          card(card_header("Your review"),
+            textAreaInput("data1_text", NULL, rows = 6, width = "100%",
+              value = "The puzzle arrived fast but two pieces were missing. Really disappointed."),
+            actionButton("data1_score", "Read my review", icon = icon("magnifying-glass"), class = "btn-primary"),
+            p(class = "small text-body-secondary mt-3",
+              "Try changing one word, for example 'disappointed' to 'happy', and press the button again.")),
+          div(
+            uiOutput("data1_try_strip"),
+            plot_card("Words that moved the score",
+                      plotOutput("data1_try_words", height = 340),
+                      footer = "Orange bars push towards a 1-2 star review, grey bars push away. Words the classifier never saw in training are ignored.")
+          )
+        )
+      ),
+
       nav_panel("How we measured",
         tab_intro("Can we trust the negative-review labels?",
                   "We compared three measures against reviews that two team members labelled by hand, and used the most accurate one."),
@@ -223,6 +279,66 @@ data1_ui <- function() {
 data1_server <- function(input, output, session) {
 
   is_dark <- reactive(isTRUE(input$dark_mode == "dark"))
+
+  # ---- 0. Your guess ----
+  # 고른 품목 그룹에 따라 설명을 바꾸고, 급증 4주 동안의 부정 글 비율 변화 그래프를 보여 줌
+  output$data1_guess_result <- renderUI({
+    req(input$data1_guess)
+    g <- input$data1_guess
+    msg <- switch(d1_group[[g]],
+      "Stay-home hobby" = "Right! Puzzles and baking pans, the goods people used at home every day, got more negative right away.",
+      "Stockpile" = paste("It looks like the obvious answer: toilet paper had by far the biggest search spike.",
+                          "But stockpile goods were not significantly more negative during the spike. Their complaints came 5-16 weeks later, about stock and delivery."),
+      "Steady" = paste("Blankets and cups changed only a little. Everyone was slightly more negative in spring 2020,",
+                       "so we use these two as the baseline."))
+    tagList(
+      result_strip("You picked", d1_names[[g]],
+                   if (d1_group[[g]] == "Stay-home hobby") "Correct" else "Not quite",
+                   ok = d1_group[[g]] == "Stay-home hobby"),
+      p(class = "step-text", msg),
+      plot_card("Change in negative reviews during each product's search spike",
+                plotOutput("data1_guess_plot", height = 360),
+                footer = "2020 spike weeks minus the same weeks one year earlier. * = significant after Holm correction."),
+      actionButton("data1_guess_next", "See the full story", icon = icon("arrow-right"), class = "btn-primary")
+    )
+  })
+  output$data1_guess_plot <- renderPlot({
+    d <- d1_phases |>
+      filter(phase == "spike4") |>
+      mutate(name = d1_names[product_type],
+             mine = product_type == input$data1_guess,
+             star = ifelse(holm_p < .05, "*", ""))
+    ggplot(d, aes(x = 100 * diff, y = reorder(name, diff), fill = mine)) +
+      geom_col(width = .6) +
+      geom_text(aes(label = paste0("+", round(100 * diff, 1), " pts", star)), hjust = -.1, size = 5,
+                color = if (is_dark()) "#E5E5E5" else "#222222") +
+      scale_fill_manual(values = c(`TRUE` = "#FF9900", `FALSE` = "#6B6B6B"), guide = "none") +
+      scale_x_continuous(expand = expansion(mult = c(0, .25))) +
+      labs(x = "Change in negative reviews (percentage points)", y = NULL) +
+      d1_theme(is_dark())
+  }, bg = "transparent")
+  observeEvent(input$data1_guess_next, nav_select("data1_nav", "Overview"))
+
+  # ---- 5. Try it yourself ----
+  try_result <- eventReactive(input$data1_score, d1_score(input$data1_text), ignoreNULL = FALSE)
+  output$data1_try_strip <- renderUI({
+    r <- try_result()
+    neg <- r$p > .5
+    pct <- if (r$p < .01) "< 1%" else if (r$p > .99) "> 99%" else paste0(round(100 * r$p), "%")
+    result_strip("Chance of a 1-2 star review", pct,
+                 if (neg) "Counted as a negative review" else "Not counted as negative",
+                 paste(nrow(r$words), "known words and word pairs used"), ok = neg)
+  })
+  output$data1_try_words <- renderPlot({
+    w <- head(try_result()$words, 12)
+    validate(need(nrow(w) > 0, "None of these words were seen in training. Try a longer review."))
+    ggplot(w, aes(x = contrib, y = reorder(term, contrib), fill = contrib > 0)) +
+      geom_col(width = .6) +
+      geom_vline(xintercept = 0, color = "#888888") +
+      scale_fill_manual(values = c(`TRUE` = "#FF9900", `FALSE` = "#6B6B6B"), guide = "none") +
+      labs(x = "Push towards negative (+) or positive (-)", y = NULL) +
+      d1_theme(is_dark())
+  }, bg = "transparent")
 
   # ---- 2. Weekly trend ----
   # 고른 품목(또는 전체)의 주별 데이터: 입력이 바뀔 때만 다시 거른다
