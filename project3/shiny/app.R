@@ -36,7 +36,7 @@ ui <- page_navbar(
       ourshoes_ui()               # 김지우     R/tab_ourshoes.R
     )
   ),
-  data1_ui(),                     # 남지원     R/tab_data1.R
+  data1_ui(),                     # 김지우     R/tab_data1.R (리뷰 감정·불만 분석)
   data2_ui(),                     # 김다빈     R/tab_data2.R
   ai_ui(),                        # 김지우     R/tab_ai.R
   nav_spacer(),

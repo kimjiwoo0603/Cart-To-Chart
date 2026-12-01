@@ -1,236 +1,389 @@
 # ============================================================
-# tab_data1.R  (담당: D 남지원)  - Data 1 탭
+# tab_data1.R  (담당: 김지우)  - Data 1 탭: 리뷰 텍스트 감정·불만 분석
+# ------------------------------------------------------------
+# 질문: 구글 검색이 갑자기 몰린 품목은 리뷰에서 불만이 늘었나? 언제, 무엇에?
+# 데이터: Amazon Reviews 2023 (6개 품목, 2018-07 ~ 2021-12, 리뷰 553,604건)
+#         + 서연님 Google Trends 검색 급증 구간 (spikes.csv)
+# 계산은 notebooks/11~13 에서 미리 끝내고, 앱은 결과 CSV만 읽는다 (빠름).
+#   11: LLM(Mistral-7B) 감정·원인 추출 1,200건
+#   12: VADER 감성 사전, 급증 구간 리뷰 21,666건
+#   13: 별점으로 학습한 부정 글 분류기, 리뷰 553,604건 (주 측정기)
 # input/output ID는 모두 data1_ 로 시작
+# 화면 구성 (밑줄 탭 5개):
+#   Overview / Weekly trend / Before·During·After / Why / How we measured
 # ============================================================
 
 library(dplyr)
 library(ggplot2)
 
-# 데이터 읽기 (앱을 켤 때 한 번만)
-data1_reviews <- read.csv("data/weekly_reviews.csv")
-data1_reviews$week <- as.Date(data1_reviews$week)
+# ---- 0. 데이터 읽기 (앱을 켤 때 한 번만) ----------------------
+d1_read <- function(f) read.csv(file.path("data", f), encoding = "UTF-8")
+
+d1_weekly   <- d1_read("eot_weekly.csv")             # 품목 x 주: 부정 글 비율 (4주 이동)
+d1_windows  <- d1_read("eot_windows.csv")            # 품목별 봄 검색 급증 4주
+d1_phases   <- d1_read("eot_phases.csv")             # 급증 전·중·후 구간별 비교
+d1_reg      <- d1_read("eot_phase_regression.csv")   # 구간별 회귀 오즈비
+d1_winter   <- d1_read("eot_winter.csv")             # 2020년 겨울 재확인
+d1_content  <- d1_read("eot_post_content.csv")       # 급증 후 5~16주 리뷰 내용
+d1_complain <- d1_read("eot_complaints.csv")         # 급증 4주 불만 유형 (12번)
+d1_quotes   <- d1_read("eot_vader_quotes.csv")       # 실제 리뷰 인용문
+d1_perf     <- d1_read("eot_clf_perf.csv")           # 측정기 성능
+d1_words    <- d1_read("eot_clf_words.csv")          # 분류기가 고른 단어
+d1_llm      <- d1_read("eot_rates.csv")              # LLM 감정 비율 (11번)
+
+# 이름표: 코드 이름 -> 화면 이름
+d1_names <- c(TOILET_PAPER = "Toilet paper", SURFACE_CLEANING_WIPE = "Wipes",
+              PUZZLES = "Puzzles", BAKING_PAN = "Baking pan",
+              BLANKET = "Blanket", DRINKING_CUP = "Cup")
+d1_group <- c(TOILET_PAPER = "Stockpile", SURFACE_CLEANING_WIPE = "Stockpile",
+              PUZZLES = "Stay-home hobby", BAKING_PAN = "Stay-home hobby",
+              BLANKET = "Steady", DRINKING_CUP = "Steady")
+# 선택 상자용: 화면 이름 = 코드 이름
+d1_choices <- setNames(names(d1_names), paste0(d1_names, "  (", d1_group, ")"))
+
+# 주별 데이터 정리: 날짜, 연도, 그 해의 몇 번째 날(2019년과 2020년을 같은 x축에 겹치기 위해)
+d1_weekly <- d1_weekly |>
+  mutate(week = as.Date(week),
+         year = format(week, "%Y"),
+         day  = as.numeric(format(week, "%j")))
+d1_windows <- d1_windows |>
+  mutate(spike_start = as.Date(spike_start), spike_end = as.Date(spike_end))
+
+# 구간 이름 (화면용)
+d1_phase_names <- c(pre8 = "8 weeks before", spike4 = "Spike (4 weeks)",
+                    post5_16 = "5-16 weeks after", post17_30 = "17-30 weeks after")
+
+# 색: 2019 = 회색, 2020 = 오렌지 (앱 전체 포인트 색)
+d1_col <- c("2019" = "#9AA3AD", "2020" = "#FF9900")
+
+# ---- ggplot 공통 모양: 다크 모드면 글자를 밝게 --------------------
+# dark: TRUE/FALSE (input$dark_mode 가 "dark" 인지)
+d1_theme <- function(dark) {
+  ink  <- if (dark) "#E5E5E5" else "#222222"
+  grid <- if (dark) "#2A2A2A" else "#E6E6E6"
+  theme_minimal(base_size = 17) +
+    theme(plot.background  = element_rect(fill = "transparent", color = NA),
+          panel.background = element_rect(fill = "transparent", color = NA),
+          text = element_text(color = ink), axis.text = element_text(color = ink),
+          panel.grid.major = element_line(color = grid), panel.grid.minor = element_blank(),
+          legend.position = "top", plot.title.position = "plot",
+          strip.text = element_text(color = ink, face = "bold", hjust = 0))
+}
 
 
 # ---------------- 화면 (UI) ----------------
 data1_ui <- function() {
-  tabPanel("Data 1",
-           tabsetPanel(
-             
-             # 발견 1 <- RQ1
-             tabPanel("Surge timing (RQ1)",
-                      sidebarLayout(
-                        sidebarPanel(
-                          dateRangeInput("data1_f1_base", "Baseline weeks (normal level)",
-                                         start = "2020-02-02", end = "2020-02-23"),
-                          dateRangeInput("data1_f1_period", "Weeks to search for a surge",
-                                         start = "2020-03-01", end = "2020-08-30"),
-                          sliderInput("data1_f1_cut", "Surge if reviews are at least (x baseline)",
-                                      min = 1.1, max = 2, value = 1.3, step = 0.05)
-                        ),
-                        mainPanel(
-                          h4("Question"),
-                          p("When COVID-19 hit in 2020, when did weekly reviews start to surge,",
-                            "when did they peak, and how many weeks did the surge last?"),
-                          h4("Result in numbers"),
-                          h5("Surge start and length"),
-                          tableOutput("data1_f1_surge"),
-                          h5("Peak week"),
-                          tableOutput("data1_f1_peak"),
-                          plotOutput("data1_f1_plot"),
-                          h4("Why it matters"),
-                          p("Only toilet paper and wipes surged (1.42x and 1.49x their February level), both peaking in the week of 8 March 2020.",
-                            "The other four products stayed below their February level, so the surge was product-specific, not a general rise in Amazon reviews."),
-                          h4("How it helps our next analysis"),
-                          p("RQ1 asks how many weeks pass between a search spike and a purchase rise.",
-                            "If we find the onset week the same way in Google Trends and in purchases,",
-                            "we can line up the three onset weeks and read the search -> purchase -> review lag directly.")
-                        )
-                      )
-             ),
-             
-             # 발견 2 <- RQ2
-             tabPanel("Ratings in the surge (RQ2)",
-                      sidebarLayout(
-                        sidebarPanel(
-                          dateRangeInput("data1_f2_period", "Surge weeks",
-                                         start = "2020-03-08", end = "2020-03-29"),
-                          helpText("Compared with the same weeks 52 weeks earlier.")
-                        ),
-                        mainPanel(
-                          h4("Question"),
-                          p("During the COVID-19 surge, how much did the 1-star share change",
-                            "compared with the same weeks a year earlier?"),
-                          h4("Result in numbers"),
-                          tableOutput("data1_f2_table"),
-                          plotOutput("data1_f2_plot"),
-                          h4("Why it matters"),
-                          p("Toilet paper's 1-star share rose by 5.9%p (11.8% -> 17.6%). The three products whose reviews grew most rose by 3.3-5.9%p,",
-                            "while the other three rose by only 1.1-1.6%p. This matches our RQ2 expectation that ratings fall in surge periods,",
-                            "but it is an association during COVID-19, not proof of a cause."),
-                          h4("How it helps our next analysis"),
-                          p("For the emotion analysis in RQ2 (EOT-DETECT), we can sample reviews from the weeks where the 1-star share rose most",
-                            "(toilet paper, mid-March to mid-April 2020) to find what customers complained about: price, stock-outs or quality.")
-                        )
-                      )
-             ),
-             
-             # 발견 3 <- RQ3
-             tabPanel("Shock vs seasonal (RQ3)",
-                      sidebarLayout(
-                        sidebarPanel(
-                          sliderInput("data1_f3_cut", "Shock-driven if reviews grew at least (x times)",
-                                      min = 1, max = 3, value = 1.5, step = 0.1),
-                          sliderInput("data1_f3_years", "Years for seasonality",
-                                      min = 2018, max = 2022, value = c(2018, 2021), sep = ""),
-                          helpText("Shock size uses the surge weeks chosen in the RQ2 tab.",
-                                   "Seasonality = median weekly reviews in Dec-Jan / median in Jun-Sep.")
-                        ),
-                        mainPanel(
-                          h4("Question"),
-                          p("If we split products on two axes (shock size and seasonality),",
-                            "which group does each product fall into, and does the 1-star change differ by group?"),
-                          h4("Result in numbers"),
-                          tableOutput("data1_f3_table"),
-                          h5("Group summary"),
-                          tableOutput("data1_f3_group"),
-                          plotOutput("data1_f3_plot"),
-                          h4("Why it matters"),
-                          p("With the 1.5x cut-off, wipes, toilet paper and puzzles are shock-driven, and their 1-star share rose by 4.6%p on average,",
-                            "against 1.4%p for the seasonal group. Puzzles are high on both axes (1.62x shock, 1.86x seasonality),",
-                            "so they move to the seasonal group if the cut-off is 1.7."),
-                          h4("How it helps our next analysis"),
-                          p("RQ3 compares negative emotion between the two groups. We should check that the result still holds",
-                            "with puzzles moved to the other group or left out, and keep using year-over-year values in RQ1",
-                            "because seasonality is this large.")
-                        )
-                      )
-             )
-             
-           )
+  nav_panel("Data 1",
+    navset_underline(id = "data1_nav",
+
+      # ---- 1. Overview: 질문, 답, 흐름 ----
+      nav_panel("Overview",
+        tab_intro(
+          "Question: When Google searches for a product suddenly spike, do its Amazon reviews get more negative? When, and about what?",
+          "Answer: Yes, but not where the search shock is biggest. Stay-home hobby goods got product complaints right away; stockpile goods got buying complaints months later."
+        ),
+        layout_columns(col_widths = c(3, 3, 3, 3),
+          value_box("Reviews analysed", "553,604", "6 products, Jul 2018 - Dec 2021"),
+          value_box("Search shock, toilet paper", "z = 53", "the biggest spike, spring 2020"),
+          value_box("Extra negative odds, hobby goods", "1.40x", "during the 4-week spike, p = .001"),
+          value_box("Negative-review classifier", "F1 0.84", "vs VADER 0.56 and LLM 0.55")
+        ),
+        card(
+          card_header("How we got here"),
+          layout_columns(col_widths = c(3, 3, 3, 3),
+            div(h6("1. Find the spike"), p(class = "small",
+              "Google Trends: for each product, the 4 weeks in spring 2020 when searches jumped most above the same weeks of earlier years.")),
+            div(h6("2. Compare with last year"), p(class = "small",
+              "Reviews in those weeks vs exactly 52 weeks earlier, so the usual spring pattern cancels out.")),
+            div(h6("3. Read every review"), p(class = "small",
+              "A classifier trained on 2018 star ratings labels each review negative or not. An LLM reads 1,200 reviews in depth.")),
+            div(h6("4. Test"), p(class = "small",
+              "Fisher's exact test with Holm correction per product, and logistic regression with blankets and cups as the baseline."))
+          )
+        ),
+        card(class = "accent",
+          card_header("What did we learn"),
+          tags$ol(
+            tags$li(strong("Search shock size is not complaint size. "),
+                    "Toilet paper had the biggest search spike, but its reviews were no more negative during the spike."),
+            tags$li(strong("Hobby goods complain about the product, immediately. "),
+                    "Puzzles 25% -> 36% negative, baking pans 13% -> 22%. Puzzle reviews saying pieces were missing more than doubled."),
+            tags$li(strong("Stockpile goods complain about buying, later. "),
+                    "5-16 weeks after the spike, toilet paper 33% -> 46%: out of stock, late delivery, and substitute brands (78% negative)."),
+            tags$li(strong("It happened again. "),
+                    "In the smaller winter 2020 spike, hobby goods again rose more than blankets and cups (odds 1.20x, p = .017).")
+          )
+        )
+      ),
+
+      # ---- 2. Weekly trend: 핵심 그래프 ----
+      nav_panel("Weekly trend",
+        tab_intro("Does the 2020 line leave the 2019 line during the search spike (orange band), later, or never?"),
+        toolbar(col_widths = c(5, 4, 3),
+          selectInput("data1_product", info_label("Product", "Stockpile = bought in panic, Stay-home hobby = used for hours at home, Steady = small search change (baseline)."),
+                      choices = d1_choices, selected = "PUZZLES"),
+          radioButtons("data1_measure", info_label("Negative review measured by",
+                       "Classifier = trained on 2018 star ratings (more accurate). VADER = word dictionary (misses many negatives)."),
+                       choices = c("Classifier" = "neg_rate4", "VADER" = "neg_vader_rate4"), inline = TRUE),
+          checkboxInput("data1_all", "Show all 6 products", FALSE)
+        ),
+        uiOutput("data1_strip"),
+        plot_card("Share of negative reviews, 2019 vs 2020 (4-week moving average)",
+                  uiOutput("data1_week_box"),
+                  footer = "Same calendar weeks on the x-axis, so seasonal patterns line up. Orange band = this product's spring 2020 search spike.")
+      ),
+
+      # ---- 3. Before / During / After ----
+      nav_panel("Before · During · After",
+        tab_intro("For each period, how much more negative were 2020 reviews than the same weeks in 2019?"),
+        toolbar(col_widths = c(12),
+          radioButtons("data1_phase", info_label("Period (weeks from the start of each product's spike)",
+                       "8 weeks before checks that the lines were parallel before the spike."),
+                       choices = c(setNames(names(d1_phase_names), d1_phase_names), "Winter 2020 recheck" = "winter"),
+                       selected = "spike4", inline = TRUE)
+        ),
+        layout_columns(col_widths = c(7, 5),
+          plot_card("Negative reviews: 2019 (grey) -> 2020 (orange)",
+                    plotOutput("data1_dumbbell", height = 380),
+                    footer = "* = significant after Holm correction (p < .05). Winter 2020 (Nov-Dec): hobby goods rose 1.20x more than blankets and cups (p = .017)."),
+          plot_card("Extra rise compared with blankets and cups",
+                    plotOutput("data1_or_plot", height = 380),
+                    footer = "Odds ratio from logistic regression with product fixed effects; bars = 95% CI. Above 1 = rose more than the steady baseline. Before the spike the baseline is below 1 because blanket and cup spikes came later (April-May), so their \"before\" weeks were already lockdown.")
+        )
+      ),
+
+      # ---- 4. Why: 무엇에 대한 불만인가 ----
+      nav_panel("Why",
+        tab_intro("What were the extra negative reviews about?"),
+        toolbar(col_widths = c(6, 6),
+          selectInput("data1_why_product", "Product",
+                      choices = d1_choices[c(3, 4, 1, 2)], selected = "PUZZLES"),
+          p(class = "small text-body-secondary mt-2",
+            "Hobby goods: the 4-week spike. Stockpile goods: 5-16 weeks after the spike, when their negativity rose.")
+        ),
+        uiOutput("data1_why_strip"),
+        layout_columns(col_widths = c(7, 5),
+          plot_card("How often reviews mention each topic",
+                    plotOutput("data1_why_plot", height = 360),
+                    footer = "Share of all reviews that match a word list for each topic (e.g. 'missing piece', 'out of stock', 'shipping')."),
+          card(card_header("In their own words (2020 reviews)"),
+               uiOutput("data1_quotes"))
+        )
+      ),
+
+      # ---- 5. How we measured: 성능, 단어, LLM ----
+      nav_panel("How we measured",
+        tab_intro("Can we trust the negative-review labels?",
+                  "We compared three measures against reviews that two team members labelled by hand, and used the most accurate one."),
+        layout_columns(col_widths = c(6, 6),
+          plot_card("Accuracy of each measure",
+                    tableOutput("data1_perf"),
+                    footer = "Hand labels: 48 toilet paper reviews where both labellers agreed. Held-out test: 20% of 2018 reviews, star rating as the answer."),
+          plot_card("Words the classifier relies on (high-dimensional, p > n)",
+                    plotOutput("data1_words", height = 360),
+                    footer = "TF-IDF with 73,550 words and word pairs for 51,680 training reviews, so there are more columns than rows.")
+        ),
+        layout_columns(col_widths = c(7, 5),
+          plot_card("LLM emotions (Mistral-7B, 100 reviews per product and period)",
+                    selectInput("data1_llm_product", NULL, choices = d1_choices, selected = "BAKING_PAN", width = "300px"),
+                    plotOutput("data1_llm_plot", height = 300),
+                    footer = "The LLM also finds the cause phrase of each emotion. With 100 reviews per bar, only large changes are significant (baking pan Joy 87% -> 72%, p = .014)."),
+          terms_box(c(
+            "Negative review" = "A review the classifier gives more than 50% chance of being a 1-2 star review, judged from its words only.",
+            "TF-IDF" = "Turns each review into word scores: frequent in this review, rare in others = high score.",
+            "F1" = "Balance of precision (how many flagged reviews are really negative) and recall (how many negative reviews we caught). 1 = perfect.",
+            "AUC" = "Chance that a random negative review gets a higher score than a random positive one. 0.5 = guessing, 1 = perfect.",
+            "Odds ratio" = "How much the odds of a negative review were multiplied in 2020, beyond the change in blankets and cups. 1 = no extra change.",
+            "Holm correction" = "We test many products at once, so p-values are adjusted upward to avoid lucky findings.",
+            "z (search shock)" = "How many standard deviations the search index rose above the same weeks of earlier years."
+          ))
+        )
+      )
+    )
   )
 }
 
 
 # ---------------- 계산 (server) ----------------
 data1_server <- function(input, output, session) {
-  
-  # 발견 2: Console에서 만든 covid, before, both, result와 같은 계산
-  data1_f2_data <- reactive({
-    start <- input$data1_f2_period[1]
-    end   <- input$data1_f2_period[2]
-    
-    covid <- data1_reviews %>%
-      filter(week >= start, week <= end) %>%
-      group_by(product_type) %>%
-      summarise(reviews_now = sum(review_count),
-                star1_now   = mean(share_1star))
-    
-    before <- data1_reviews %>%
-      filter(week >= start - 364, week <= end - 364) %>%   # 52주(364일) 전
-      group_by(product_type) %>%
-      summarise(reviews_before = sum(review_count),
-                star1_before   = mean(share_1star))
-    
-    left_join(before, covid, by = "product_type") %>%
-      mutate(ratio  = reviews_now / reviews_before,
-             change = (star1_now - star1_before) * 100) %>%
-      arrange(desc(change))
+
+  is_dark <- reactive(isTRUE(input$dark_mode == "dark"))
+
+  # ---- 2. Weekly trend ----
+  # 고른 품목(또는 전체)의 주별 데이터: 입력이 바뀔 때만 다시 거른다
+  week_data <- reactive({
+    pts <- if (isTRUE(input$data1_all)) names(d1_names) else input$data1_product
+    d1_weekly |>
+      filter(product_type %in% pts, year %in% c("2019", "2020")) |>
+      mutate(rate = .data[[input$data1_measure]] * 100,
+             label = factor(d1_names[product_type], levels = d1_names))
   })
-  
-  output$data1_f2_table <- renderTable({
-    data1_f2_data()
+
+  # 6개를 한꺼번에 보면 그래프를 더 높게
+  output$data1_week_box <- renderUI(plotOutput("data1_week_plot", height = if (isTRUE(input$data1_all)) 640 else 430))
+
+  output$data1_week_plot <- renderPlot({
+    d <- week_data()
+    band <- d1_windows |>
+      filter(product_type %in% unique(d$product_type)) |>
+      mutate(label = factor(d1_names[product_type], levels = d1_names),
+             x1 = as.numeric(format(spike_start, "%j")), x2 = as.numeric(format(spike_end, "%j")) + 6)
+    p <- ggplot(d, aes(day, rate, color = year)) +
+      geom_rect(data = band, aes(xmin = x1, xmax = x2, ymin = -Inf, ymax = Inf),
+                inherit.aes = FALSE, fill = "#FF9900", alpha = 0.15) +
+      geom_line(linewidth = 1.1, na.rm = TRUE) +
+      scale_color_manual(values = d1_col, name = NULL) +
+      scale_x_continuous(breaks = c(1, 60, 121, 182, 244, 305),
+                         labels = c("Jan", "Mar", "May", "Jul", "Sep", "Nov")) +
+      labs(x = NULL, y = "Negative reviews (%)") +
+      d1_theme(is_dark())
+    if (isTRUE(input$data1_all)) p <- p + facet_wrap(~label, ncol = 3)
+    p
+  }, bg = "transparent")
+
+  # 한 줄 결과 띠: 급증 4주와 5~16주 뒤의 차이
+  output$data1_strip <- renderUI({
+    req(!isTRUE(input$data1_all))
+    pt <- input$data1_product
+    ph <- d1_phases |> filter(product_type == pt)
+    pct <- function(x) paste0(round(x * 100), "%")
+    s4  <- ph[ph$phase == "spike4", ];  s16 <- ph[ph$phase == "post5_16", ]
+    star <- function(r) if (r$holm_p < 0.05) " (significant)" else " (not significant)"
+    result_strip(d1_names[[pt]],
+                 paste0(pct(s4$neg_base), " -> ", pct(s4$neg_spike)),
+                 paste0("during the spike", star(s4)),
+                 paste0("5-16 weeks after: ", pct(s16$neg_base), " -> ", pct(s16$neg_spike), star(s16)),
+                 ok = s4$holm_p < 0.05 || s16$holm_p < 0.05)
   })
-  
-  output$data1_f2_plot <- renderPlot({
-    ggplot(data1_f2_data(), aes(x = change, y = reorder(product_type, change))) +
-      geom_col(fill = "#B57A23") +
-      labs(x = "Change in 1-star share (%p)", y = NULL) +
-      theme_minimal(base_size = 14)
+
+  # ---- 3. Before / During / After ----
+  # 고른 구간의 품목별 2019 vs 2020 (겨울은 다른 파일)
+  phase_data <- reactive({
+    if (input$data1_phase == "winter") {
+      d <- d1_winter |> transmute(product_type, neg_base, neg_spike, sig = p.adjust(p, "holm") < 0.05)
+    } else {
+      d <- d1_phases |> filter(phase == input$data1_phase) |>
+        transmute(product_type, neg_base, neg_spike, sig = holm_p < 0.05)
+    }
+    d |> mutate(label = factor(paste0(d1_names[product_type], "  ·  ", d1_group[product_type]),
+                               levels = rev(paste0(d1_names, "  ·  ", d1_group))))
   })
-  
-  # 발견 3: Console에서 만든 peak, off, season, f3와 같은 계산
-  data1_f3_data <- reactive({
-    in_years <- data1_reviews %>%
-      mutate(year  = as.numeric(format(week, "%Y")),
-             month = as.numeric(format(week, "%m"))) %>%
-      filter(year >= input$data1_f3_years[1], year <= input$data1_f3_years[2])
-    
-    peak <- in_years %>%
-      filter(month %in% c(12, 1)) %>%
-      group_by(product_type) %>%
-      summarise(peak_median = median(review_count))
-    
-    off <- in_years %>%
-      filter(month %in% 6:9) %>%
-      group_by(product_type) %>%
-      summarise(off_median = median(review_count))
-    
-    season <- left_join(peak, off, by = "product_type") %>%
-      mutate(seasonality = peak_median / off_median)
-    
-    left_join(data1_f2_data(), season, by = "product_type") %>%   # 발견 2의 ratio, change를 가져옴
-      mutate(group = ifelse(ratio >= input$data1_f3_cut, "Shock-driven", "Seasonal")) %>%
-      select(product_type, ratio, seasonality, group, change) %>%
-      arrange(desc(ratio))
+
+  output$data1_dumbbell <- renderPlot({
+    d <- phase_data()
+    ggplot(d, aes(y = label)) +
+      geom_segment(aes(x = neg_base * 100, xend = neg_spike * 100, yend = label), color = "#9AA3AD", linewidth = 1) +
+      geom_point(aes(x = neg_base * 100), color = "#9AA3AD", size = 4) +
+      geom_point(aes(x = neg_spike * 100), color = "#FF9900", size = 4.5) +
+      geom_text(aes(x = pmax(neg_base, neg_spike) * 100 + 1.5, label = ifelse(sig, "*", "")),
+                color = "#FF9900", size = 7, vjust = 0.75) +
+      labs(x = "Negative reviews (%)", y = NULL) +
+      d1_theme(is_dark())
+  }, bg = "transparent")
+
+  output$data1_or_plot <- renderPlot({
+    d <- d1_reg |> filter(term != "spike") |>
+      mutate(group = ifelse(grepl("home_hobby", term), "Stay-home hobby", "Stockpile"),
+             phase_lab = factor(d1_phase_names[phase], levels = d1_phase_names),
+             chosen = phase == input$data1_phase)
+    ggplot(d, aes(x = phase_lab, y = odds_ratio, color = group, alpha = chosen)) +
+      geom_hline(yintercept = 1, linetype = "dashed", color = "#888888") +
+      geom_pointrange(aes(ymin = or_lo, ymax = or_hi), position = position_dodge(width = 0.5), size = 0.8) +
+      scale_color_manual(values = c("Stay-home hobby" = "#FF9900", "Stockpile" = "#9AA3AD"), name = NULL) +
+      scale_alpha_manual(values = c(`TRUE` = 1, `FALSE` = 0.35), guide = "none") +
+      labs(x = NULL, y = "Odds ratio vs blankets and cups") +
+      d1_theme(is_dark()) + theme(axis.text.x = element_text(angle = 20, hjust = 1))
+  }, bg = "transparent")
+
+  # ---- 4. Why ----
+  # 집콕 취미형 = 급증 4주 불만 유형(12번), 사재기형 = 급증 후 5~16주 내용(13번)
+  topic_names <- c(missing_parts = "Missing pieces", defect = "Broken / damaged", sticking = "Sticking",
+                   thin_quality = "Thin / poor quality", price = "Price", stock = "Out of stock",
+                   quality = "Poor quality", delivery = "Delivery", covid = "COVID")
+  why_data <- reactive({
+    pt <- input$data1_why_product
+    if (d1_group[[pt]] == "Stay-home hobby") {
+      d <- d1_complain |> filter(product_type == pt) |>
+        transmute(topic = complaint, `2019` = share_base, `2020` = share_spike, sig = holm_p < 0.05)
+    } else {
+      d <- d1_content |> filter(product_type == pt, content != "new_product_share") |>
+        transmute(topic = content, `2019` = share_base, `2020` = share_spike, sig = holm_p < 0.05)
+    }
+    d |> mutate(topic = topic_names[topic]) |>
+      tidyr_long()
   })
-  
-  output$data1_f3_table <- renderTable({
-    data1_f3_data()
+  # 넓은 표(2019, 2020 열)를 긴 표(year, share)로 바꾸는 작은 함수 (tidyr 없이)
+  tidyr_long <- function(d) {
+    rbind(data.frame(topic = d$topic, year = "2019", share = d$`2019`, sig = d$sig),
+          data.frame(topic = d$topic, year = "2020", share = d$`2020`, sig = d$sig))
+  }
+
+  output$data1_why_plot <- renderPlot({
+    d <- why_data()
+    lab <- d |> filter(year == "2020") |> mutate(txt = ifelse(sig, "*", ""))
+    ggplot(d, aes(x = share * 100, y = reorder(topic, share), fill = year)) +
+      geom_col(position = position_dodge(width = 0.75), width = 0.7) +
+      geom_text(data = lab, aes(label = txt), color = "#FF9900", size = 7, hjust = -0.3, vjust = 0.2,
+                position = position_nudge(y = 0.18)) +
+      scale_fill_manual(values = d1_col, name = NULL) +
+      labs(x = "Share of reviews (%)", y = NULL) +
+      d1_theme(is_dark())
+  }, bg = "transparent")
+
+  output$data1_why_strip <- renderUI({
+    pt <- input$data1_why_product
+    if (pt == "PUZZLES") {
+      r <- d1_complain |> filter(product_type == pt, complaint == "missing_parts")
+      result_strip("Puzzles", paste0(round(r$share_base * 100, 1), "% -> ", round(r$share_spike * 100, 1), "%"),
+                   "of reviews say pieces were missing (more than doubled)")
+    } else if (d1_group[[pt]] == "Stockpile") {
+      r <- d1_content |> filter(product_type == pt, content == "new_product_share")
+      result_strip(d1_names[[pt]], paste0(round(r$share_neg_spike * 100), "% negative"),
+                   paste0("for products first sold after the spike (substitutes), vs ",
+                          round(r$share_neg_base * 100), "% for products sold before"))
+    } else {
+      r <- d1_complain |> filter(product_type == pt, complaint == "defect")
+      result_strip(d1_names[[pt]], paste0(round(r$share_base * 100, 1), "% -> ", round(r$share_spike * 100, 1), "%"),
+                   "of reviews mention broken, rusted or damaged pans")
+    }
   })
-  
-  output$data1_f3_group <- renderTable({
-    data1_f3_data() %>%
-      group_by(group) %>%
-      summarise(products    = n(),
-                mean_ratio  = mean(ratio),
-                mean_change = mean(change))
+
+  output$data1_quotes <- renderUI({
+    q <- d1_quotes |> filter(product_type == input$data1_why_product)
+    tagList(lapply(seq_len(nrow(q)), function(i)
+      tags$blockquote(class = "accent ps-3 mb-3",
+        p(class = "mb-1", paste0("\"", q$text[i], "\"")),
+        p(class = "small text-body-secondary mb-0", paste0(q$rating[i], " stars, ", q$review_date[i])))))
   })
-  
-  output$data1_f3_plot <- renderPlot({
-    ggplot(data1_f3_data(), aes(x = seasonality, y = ratio, color = group)) +
-      geom_hline(yintercept = input$data1_f3_cut, linetype = "dashed") +
-      geom_point(size = 4) +
-      geom_text(aes(label = product_type), vjust = -1, size = 3.5, show.legend = FALSE) +
-      labs(x = "Seasonality (Dec-Jan / Jun-Sep)", y = "Shock size (reviews, x times)", color = NULL) +
-      theme_minimal(base_size = 14)
-  })
-  
-  # 발견 1: Console에서 만든 base, idx, surge, peak와 같은 계산
-  data1_f1_index <- reactive({
-    base <- data1_reviews %>%
-      filter(week >= input$data1_f1_base[1], week <= input$data1_f1_base[2]) %>%
-      group_by(product_type) %>%
-      summarise(baseline = median(review_count))
-    
-    data1_reviews %>%
-      filter(week >= input$data1_f1_period[1], week <= input$data1_f1_period[2]) %>%
-      left_join(base, by = "product_type") %>%
-      mutate(index = review_count / baseline)
-  })
-  
-  output$data1_f1_surge <- renderTable({
-    data1_f1_index() %>%
-      filter(index >= input$data1_f1_cut) %>%
-      group_by(product_type) %>%
-      summarise(onset = format(min(week)),
-                weeks_surge = n())
-  })
-  
-  output$data1_f1_peak <- renderTable({
-    data1_f1_index() %>%
-      group_by(product_type) %>%
-      filter(index == max(index)) %>%
-      ungroup() %>%
-      select(product_type, peak_week = week, peak_index = index) %>%
-      mutate(peak_week = format(peak_week)) %>%
-      arrange(desc(peak_index))
-  })
-  
-  output$data1_f1_plot <- renderPlot({
-    ggplot(data1_f1_index(), aes(x = week, y = index, color = product_type)) +
-      geom_line(linewidth = 1) +
-      geom_hline(yintercept = input$data1_f1_cut, linetype = "dashed") +
-      labs(x = NULL, y = "Weekly reviews / baseline", color = NULL) +
-      theme_minimal(base_size = 14)
-  })
+
+  # ---- 5. How we measured ----
+  output$data1_perf <- renderTable({
+    d1_perf |>
+      mutate(Test = ifelse(grepl("50", test), "Hand labels (48)", "Held-out test (10,496)"),
+             Measure = ifelse(model == "VADER", "VADER", ifelse(grepl("LLM", model), "LLM (Mistral-7B)", "Classifier"))) |>
+      transmute(Test, Measure, Accuracy = accuracy, Precision = precision, Recall = recall, F1 = f1,
+                AUC = ifelse(is.na(auc), "-", sprintf("%.3f", auc)))
+  }, digits = 2, striped = TRUE, width = "100%")
+
+  output$data1_words <- renderPlot({
+    d <- d1_words |>
+      group_by(side) |> slice_max(abs(coef), n = 10) |> ungroup() |>
+      mutate(side = ifelse(coef > 0, "Negative", "Positive"))   # 계수 > 0 = 부정 쪽 단어
+    ggplot(d, aes(x = coef, y = reorder(term, coef), fill = side)) +
+      geom_col(width = 0.7) +
+      scale_fill_manual(values = c(Negative = "#FF9900", Positive = "#9AA3AD"), name = NULL) +
+      labs(x = "Weight in the classifier", y = NULL) +
+      d1_theme(is_dark())
+  }, bg = "transparent")
+
+  output$data1_llm_plot <- renderPlot({
+    d <- d1_llm |> filter(product_type == input$data1_llm_product, emotion != "Negative")
+    d <- rbind(data.frame(emotion = d$emotion, year = "2019", rate = d$rate_base),
+               data.frame(emotion = d$emotion, year = "2020", rate = d$rate_spike))
+    ggplot(d, aes(x = rate * 100, y = reorder(emotion, rate), fill = year)) +
+      geom_col(position = position_dodge(width = 0.75), width = 0.7) +
+      scale_fill_manual(values = d1_col, name = NULL) +
+      labs(x = "Reviews with this emotion (%)", y = NULL) +
+      d1_theme(is_dark())
+  }, bg = "transparent")
 }
