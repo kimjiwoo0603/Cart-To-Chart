@@ -86,6 +86,18 @@ ctc_theme <- bs_theme(
     .term-img { width: 100%; max-width: 820px; border-radius: .5rem; margin: .2rem 0 .9rem; }
     .term-formula { font-size: .9rem; opacity: .75; }
 
+    /* Data 1 Overview: 큰 숫자 + 태그 + 방법 단계 한 줄 */
+    .d1-big { font-size: 2.2rem; font-weight: 700; line-height: 1.1; }
+    .d1-big .text-body-secondary { font-size: .95rem; font-weight: 400; display: block; margin-bottom: .2rem; }
+    .d1-big .d1-arrow { opacity: .5; }
+    .d1-big .accent-text { color: #FF9900; }
+    .d1-tags { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0 .4rem; }
+    .d1-tag { border: 1px solid rgba(128,128,128,.4); border-radius: 999px; padding: .2rem .75rem; font-size: .88rem; }
+    .d1-tag strong { color: #FF9900; font-weight: 600; }
+    .d1-steps { display: flex !important; flex-direction: row !important; flex-wrap: wrap; gap: 1.2rem 2rem; justify-content: space-between; }
+    .d1-step { display: flex; gap: .7rem; align-items: flex-start; }
+    .d1-step > i, .d1-step > svg { color: #FF9900; font-size: 1.3rem; margin-top: .15rem; }
+
     /* Home */
     .home-title { font-size: 3rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; }
     .home-title .accent-text { color: #FF9900; }
@@ -108,25 +120,31 @@ ctc_theme <- bs_theme(
     .aisle-row .q { font-size: .88rem; opacity: .7; }
     .aisle-row .go { color: #FF9900; }
 
-    /* Our Shoes 원목 신발장: 바깥 틀 + 안쪽 벽 + 선반 + 문 두 짝 (문은 탭을 열 때마다 양쪽으로 열림) */
-    .cabinet { position: relative; perspective: 1600px; padding: 16px 16px 26px; border-radius: 6px;
-      background: linear-gradient(180deg, #E8BE84, #D8A562); box-shadow: 0 14px 22px -10px rgba(0,0,0,.6); }
-    .cabinet-inside { background: linear-gradient(180deg, #B98547, #A8743A); padding: 4px 10px 0;
-      box-shadow: inset 0 6px 14px rgba(0,0,0,.35), inset 0 -2px 0 rgba(0,0,0,.2); min-height: 420px; }
-    .cabinet .shelf { border-bottom: 14px solid #E3B677; box-shadow: 0 6px 6px -4px rgba(0,0,0,.45);
-      margin: 0 -10px 0; padding: .9rem 1rem 0; }
-    .cabinet .shelf .plate { color: #3B2A17; border-color: #3B2A17; background: #F4E3C4; }
-    .cabinet .shoe-slot .cat { color: #2B1E10; opacity: .85; font-weight: 600; }
-    .cabinet .door { position: absolute; top: 16px; bottom: 26px; width: calc(50% - 16px); pointer-events: none;
-      background: repeating-linear-gradient(95deg, rgba(255,255,255,.05) 0 3px, rgba(0,0,0,.04) 3px 9px),
-                  linear-gradient(180deg, #EDC58C, #DCA866);
-      border: 1px solid #C08D4E; box-shadow: inset 0 0 0 6px rgba(255,255,255,.08); }
-    .cabinet .door::after { content: ''; position: absolute; top: 18%; width: 8px; height: 70px;
-      border-radius: 4px; background: linear-gradient(90deg, #8E8E8E, #F2F2F2, #9A9A9A); }
-    .cabinet .door.left  { left: 16px;  transform-origin: left center;  animation: door-left 1.4s ease-in-out .3s forwards; }
-    .cabinet .door.right { right: 16px; transform-origin: right center; animation: door-right 1.4s ease-in-out .3s forwards; }
-    .cabinet .door.left::after  { right: 14px; }
-    .cabinet .door.right::after { left: 14px; }
+    /* Our Shoes 신발장: 검정 무광 장 + 칸마다 위에서 비추는 따뜻한 조명 + 얇은 호두나무 선반 + 유리문 두 짝
+       (문은 탭을 열 때마다 양쪽으로 열림. 신발 사진은 배경을 지운 PNG, build/build_shoe_cutouts.R) */
+    .cabinet { position: relative; perspective: 1600px; padding: 10px; border-radius: 12px;
+      background: #121212; border: 1px solid #2C2C2C; box-shadow: 0 24px 40px -18px rgba(0,0,0,.8); }
+    .cabinet .shelf { position: relative; min-height: 160px; margin: 0 0 10px; padding: 2rem 1rem 0;
+      align-items: flex-end; gap: 1.1rem; border-radius: 6px 6px 0 0;
+      background: radial-gradient(ellipse 60% 85% at 50% 0%, rgba(255,196,128,.20), rgba(255,196,128,0) 70%), #1A1A1A;
+      border-bottom: 8px solid #6E4A2C; box-shadow: inset 0 1px 0 rgba(255,214,160,.35), 0 3px 0 #4A301B; }
+    .cabinet .shelf:last-child { margin-bottom: 0; }
+    .cabinet .shelf .plate { position: absolute; top: .55rem; left: .8rem; min-width: 0; padding: 0; border: none;
+      background: none; color: #D9B37C; font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; }
+    .cabinet .shoe-slot img { height: 92px; max-width: 150px; background: none; padding: 0; border-radius: 0;
+      filter: drop-shadow(0 7px 6px rgba(0,0,0,.65)); transition: transform .2s, filter .2s; }
+    .cabinet .shoe-slot:hover img { transform: translateY(-6px) scale(1.04); }
+    .cabinet .shoe-slot.picked img { outline: none; filter: drop-shadow(0 0 10px rgba(255,153,0,.75)); }
+    .cabinet .shoe-slot .cat { color: #9A9A9A; font-size: .7rem; letter-spacing: .06em; margin: .35rem 0 .25rem; }
+    .cabinet .door { position: absolute; top: 10px; bottom: 10px; width: calc(50% - 10px); pointer-events: none;
+      background: linear-gradient(115deg, rgba(255,255,255,.10), rgba(255,255,255,0) 40%), rgba(24,24,24,.82);
+      border: 3px solid #2E2E2E; border-radius: 8px; }
+    .cabinet .door::after { content: ''; position: absolute; top: 40%; width: 4px; height: 90px; border-radius: 2px;
+      background: linear-gradient(180deg, #E6C48F, #9C7A45); }
+    .cabinet .door.left  { left: 10px;  transform-origin: left center;  animation: door-left 1.3s ease-in-out .25s forwards; }
+    .cabinet .door.right { right: 10px; transform-origin: right center; animation: door-right 1.3s ease-in-out .25s forwards; }
+    .cabinet .door.left::after  { right: 12px; }
+    .cabinet .door.right::after { left: 12px; }
     @keyframes door-left  { 80% { opacity: 1; } to { transform: rotateY(-100deg); opacity: 0; } }
     @keyframes door-right { 80% { opacity: 1; } to { transform: rotateY(100deg);  opacity: 0; } }
 
