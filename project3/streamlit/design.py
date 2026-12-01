@@ -136,12 +136,19 @@ def _cart(fig, cx, cy, s, color, width=3.5):
 
 
 @lru_cache(maxsize=None)
-def door():
+def door(mobile=False):
     """밤의 마트 정면 (화면 가득, 문 앞에 레드카펫). 유리문의 PUSH TO OPEN 을 누르면 plotly 애니메이션으로
     1) 센서 불이 켜지고 문 두 짝이 부드럽게 벽 속으로 열리고  2) 불 켜진 매장 안(진열대)으로 확대된다.
     그 아래 Walk in 버튼으로 입장.
     움직임은 브라우저 안에서 plotly 가 처리한다 (서버 왕복 없음, 깜박임 없음).
-    처음 한 번만 만들고 lru_cache 로 재사용한다."""
+    처음 한 번만 만들고 lru_cache 로 재사용한다.
+    mobile=True (휴대폰): 그림 폭이 컴퓨터의 1/4 정도라 글자/이모지가 서로 겹친다
+    -> 글자 크기를 0.3배로 줄이고, 작은 안내 글씨(선반 이름, 부제)는 빼고, 높이도 낮춘다."""
+    S = 0.3 if mobile else 1.0
+
+    def fs(n):                     # 글자 크기: 휴대폰이면 줄이되 7px 보다 작게는 안 함
+        return max(7, round(n * S))
+
     fig = _Fig()
 
     # 매장 안: 따뜻한 벽/바닥, 천장 조명, 진열대 + 상품 이모지
@@ -153,9 +160,9 @@ def door():
     for row, (name, items) in enumerate(SHELVES):
         y = 34 - row * 10.5
         _rect(fig, 30, 70, y - 0.8, y, "#55504A", layer="below")              # 선반 판
-        xs.append(30.6); ys.append(y - 1.9); texts.append(name); sizes.append(11)   # 선반 이름 (왼쪽)
+        xs.append(30.6); ys.append(y - 1.9); texts.append("" if mobile else name); sizes.append(fs(11))   # 선반 이름 (휴대폰은 생략)
         for k, item in enumerate(_split(items)):                              # 상품 이모지 6개
-            xs.append(31.8 + k * 6.65); ys.append(y + 2.3); texts.append(item); sizes.append(36)
+            xs.append(31.8 + k * 6.65); ys.append(y + 2.3); texts.append(item); sizes.append(fs(36))
     fig.add_trace(go.Scatter(x=xs, y=ys, mode="text", text=texts, hoverinfo="skip", textposition="middle right",
                              textfont=dict(family=FONT, size=sizes, color="#BDB5A8")))
 
@@ -180,8 +187,8 @@ def door():
         fig.add_shape(type="rect", x0=x0, x1=x0 + 18, y0=12, y1=38, fillcolor="#1C1C1C",
                       line=dict(color="#3A3A3A", width=3), layer="above")
     _rect(fig, 8, 20, 17, 33, PAPER, line=LINE)                              # 밝은 종이 포스터
-    fig.add_annotation(x=14, y=30.6, text="<b>FRESH DATA</b>", showarrow=False,
-                       font=dict(family=FONT, size=14, color="#111111"))
+    fig.add_annotation(x=14, y=30.6, text="<b>FRESH</b>" if mobile else "<b>FRESH DATA</b>", showarrow=False,
+                       font=dict(family=FONT, size=fs(14), color="#111111"))
     fig.add_shape(type="line", x0=9.5, x1=18.5, y0=22.3, y1=22.3, layer="above",
                   line=dict(color="#9A9A9A", width=1))                       # 그래프 가로축
     fig.add_shape(type="line", x0=9.5, x1=9.5, y0=22.3, y1=28.6, layer="above",
@@ -192,15 +199,16 @@ def door():
     fig.add_shape(type="circle", layer="above", fillcolor="#B36B00", line_width=0,
                   x0=18.1, x1=18.9, y0=27.3, y1=28.5)                        # 마지막 점만 주황
     fig.add_annotation(x=14, y=19.6, text="<b>DAILY</b>", showarrow=False, bordercolor=ORANGE,
-                       borderwidth=1.5, borderpad=3, font=dict(family=FONT, size=12, color="#B36B00"))
+                       borderwidth=1.5, borderpad=3, font=dict(family=FONT, size=fs(12), color="#B36B00"))
     _rect(fig, 80, 92, 17, 33, PAPER, line=LINE)                             # 밝은 종이 차트
     for k, h in enumerate((4, 7, 5, 10, 13)):                                # 작은 막대그래프
         if k == 4:                                                           # 마지막 막대만 주황 테두리
             _rect(fig, 81.6 + k * 2.1, 83.0 + k * 2.1, 19, 19 + h, "rgba(0,0,0,0)", line="#B36B00")
         else:
             _rect(fig, 81.6 + k * 2.1, 83.0 + k * 2.1, 19, 19 + h, "#555555")
-    fig.add_annotation(x=86, y=34.5, text="TODAY'S CHART", showarrow=False,
-                       font=dict(family=FONT, size=10, color=MUTED))
+    if not mobile:
+        fig.add_annotation(x=86, y=34.5, text="TODAY'S CHART", showarrow=False,
+                           font=dict(family=FONT, size=10, color=MUTED))
 
     # 동작 센서 상자 (불은 trace 라서 상자보다 위에 보이도록 상자는 아래층)
     _rect(fig, 46.5, 53.5, 44.4, 45.8, BLACK, layer="below")
@@ -209,13 +217,17 @@ def door():
     _rect(fig, 0, 100, 46, 60, BLACK)
     fig.add_shape(type="line", x0=0, x1=100, y0=46.3, y1=46.3, layer="above",
                   line=dict(color=ORANGE, width=2))
-    _cart(fig, 20.5, 51.3, 1.25, ORANGE)
+    if mobile:
+        _cart(fig, 8, 51.3, 1.25, ORANGE, width=1.5)                         # 휴대폰: 로고를 왼쪽 끝으로
+    else:
+        _cart(fig, 20.5, 51.3, 1.25, ORANGE)
     fig.add_annotation(x=52, y=54.4, showarrow=False,
                        text="<b>CART TO CHART MART</b>",
-                       font=dict(family=FONT, size=46, color=TEXT))
-    fig.add_annotation(x=52, y=49.4, showarrow=False,
-                       text="OPEN DAILY  ·  STATISTICAL GOODS  ·  EWHA",
-                       font=dict(family=FONT, size=13, color=MUTED))
+                       font=dict(family=FONT, size=fs(46), color=TEXT))
+    if not mobile:
+        fig.add_annotation(x=52, y=49.4, showarrow=False,
+                           text="OPEN DAILY  ·  STATISTICAL GOODS  ·  EWHA",
+                           font=dict(family=FONT, size=13, color=MUTED))
 
     # 인도 + 레드카펫 (문 앞에서 화면 아래로 넓어지는 사다리꼴 = 앞으로 뻗은 느낌)
     _rect(fig, 0, 100, -10, 4, "#121212")
@@ -234,14 +246,16 @@ def door():
 
     # 애니메이션: 장면 2개 (open = 문 열림, inside = 불 켜진 매장 안으로 확대)
     moving = list(range(1, 8))
-    fig = _frame(fig, 680, *FULL)                    # 높이 680px: 노트북 화면을 꽉 채우고 아래 WALK IN 버튼까지 한 화면에
+    # 높이: 컴퓨터 680px (노트북 화면을 꽉 채우고 아래 WALK IN 버튼까지 한 화면에), 휴대폰 300px (가로 비율 맞춤)
+    fig = _frame(fig, 300 if mobile else 680, *FULL)
     fig.frames = [go.Frame(name="open", data=_moving(True), traces=moving),
                   go.Frame(name="inside", layout=dict(xaxis=dict(range=INNER[0]),
                                                       yaxis=dict(range=INNER[1])))]
     fig.update_layout(updatemenus=[dict(            # PUSH TO OPEN: 검정 버튼 + 주황 테두리/글자
         type="buttons", showactive=False, x=0.5, y=0.16, xanchor="center", yanchor="middle",
         bgcolor=BLACK, bordercolor=ORANGE, borderwidth=1.5,
-        font=dict(family=FONT, size=15, color=ORANGE), pad=dict(l=14, r=14, t=6, b=6),
+        font=dict(family=FONT, size=fs(15), color=ORANGE),
+        pad=dict(l=4, r=4, t=2, b=2) if mobile else dict(l=14, r=14, t=6, b=6),
         buttons=[dict(label="<b>PUSH TO OPEN</b>", method="animate",
                       args=[["open", "inside"], dict(frame=dict(duration=1300, redraw=False),
                                                      transition=dict(duration=1200, easing="cubic-in-out"),
