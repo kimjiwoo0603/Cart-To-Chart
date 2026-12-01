@@ -7,6 +7,8 @@
 #   info_label()   입력 이름 옆 ⓘ 표시 + 마우스 올리면 설명(tooltip)
 #   plot_card()    그래프 하나를 카드로 감싸기 (전체화면 버튼 포함)
 #   terms_box()    접었다 펴는 용어 설명(accordion)
+#   term()         용어 하나 = 쉬운 설명 + 그림 + 수식 (terms_box 안에 넣음)
+#   barcode()      Home 통로 줄 오른쪽 바코드 그림 (마우스 올리면 빨간 스캔선)
 # bslib 는 shiny 를 설치하면 같이 설치되는 패키지라 따로 설치할 필요 없음.
 # ============================================================
 
@@ -77,6 +79,12 @@ ctc_theme <- bs_theme(
     .toolbar .card-body { padding: .8rem 1rem .2rem; }
     .toolbar .form-group, .toolbar .shiny-input-container { margin-bottom: .6rem; }
     .toolbar .btn { margin-top: 1.9rem; }
+    /* 입력 막대 안의 드롭다운 목록이 카드 밖으로 펼쳐져도 잘리지 않게 */
+    .toolbar, .toolbar .card-body { overflow: visible !important; }
+
+    /* 용어 설명: 쉬운 설명 -> 그림 -> 수식(작게) */
+    .term-img { width: 100%; max-width: 820px; border-radius: .5rem; margin: .2rem 0 .9rem; }
+    .term-formula { font-size: .9rem; opacity: .75; }
 
     /* Home */
     .home-title { font-size: 3rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; }
@@ -87,10 +95,18 @@ ctc_theme <- bs_theme(
     .aisle-row { display: flex; align-items: center; gap: 1rem; padding: .9rem .4rem;
       border-bottom: 1px solid rgba(128,128,128,.25); text-decoration: none !important; color: inherit !important; }
     .aisle-row:hover { background: rgba(255,153,0,.06); }
+    /* shiny 새 버전은 actionLink 글자를 span.action-label 로 한 번 감쌈 -> 그 안의 것들도 한 줄로 */
+    .aisle-row .action-label { display: contents; }
+    /* 통로 줄 오른쪽 바코드: 마우스를 올리면 빨간 스캔선이 위아래로 지나감 (CSS만 사용) */
+    .aisle-row .barcode { position: relative; margin-left: auto; color: inherit; opacity: .8; }
+    .aisle-row .barcode::after { content: ''; position: absolute; left: -4px; right: -4px; top: 50%;
+      height: 2px; background: #FF3B30; box-shadow: 0 0 6px #FF3B30; opacity: 0; }
+    .aisle-row:hover .barcode::after { opacity: 1; animation: scan .9s ease-in-out infinite alternate; }
+    @keyframes scan { from { top: 5%; } to { top: 90%; } }
     .aisle-row .no { font-size: 1.4rem; font-weight: 700; color: #FF9900; width: 2.5rem; }
     .aisle-row .ttl { font-weight: 600; }
     .aisle-row .q { font-size: .88rem; opacity: .7; }
-    .aisle-row .go { margin-left: auto; color: #FF9900; }
+    .aisle-row .go { color: #FF9900; }
 
     /* Our Shoes 신발장: 선반(아래 두꺼운 판) + 이름표 + 신발 */
     .shelf { display: flex; align-items: flex-end; gap: .7rem; padding: .8rem .6rem 0; margin-bottom: 1.1rem;
@@ -165,9 +181,35 @@ terms_box <- function(terms, title = "Key terms") {
   card(
     card_header(title),
     # 용어마다 패널 하나씩 만든 뒤 do.call 로 accordion() 에 한꺼번에 넣는다
+    # 설명이 글자 하나면 p() 로 감싸고, term() 으로 만든 것(글+그림+수식)이면 그대로 넣는다
     do.call(accordion, c(list(open = FALSE),
-      unname(Map(function(t, d) accordion_panel(t, p(d)), names(terms), terms))))
+      unname(Map(function(t, d) accordion_panel(t, if (is.character(d)) p(d) else d),
+                 names(terms), terms))))
   )
+}
+
+# 용어 하나: 쉬운 설명(문단 여러 개 가능) + 그림(www/ 안 파일, 선택) + 수식(선택)
+# 예) term(c("첫 문단", "둘째 문단"), img = "terms/pca_axes.png", formula = "\\[ ... \\]")
+term <- function(text, img = NULL, formula = NULL) {
+  tagList(
+    lapply(text, p),
+    if (!is.null(img)) tags$img(src = img, class = "term-img", alt = ""),
+    if (!is.null(formula)) div(class = "term-formula", formula)
+  )
+}
+
+# 바코드 그림 (SVG 막대). 막대 굵기를 seed 로 정해서 통로마다 다른 모양
+# 색은 글자색을 따라감(currentColor) -> 다크/라이트 모드 모두 보임
+barcode <- function(seed, width = 70, height = 30) {
+  w <- c(1, 2, 1, 3, 1, 1, 2, 1, 3, 2, 1, 1, 2, 3, 1, 2, 1)
+  w <- w[(seq_along(w) + seed) %% length(w) + 1]      # 통로마다 순서를 조금 바꿈
+  x <- cumsum(c(0, head(w, -1) + 1.5))                # 막대 시작 위치 (막대 사이 1.5 간격)
+  # svg 에는 CSS 스캔선(::after)을 못 붙여서 span 으로 한 번 감쌈
+  span(class = "barcode",
+    tags$svg(viewBox = paste(0, 0, max(x + w), 30), width = width, height = height,
+             preserveAspectRatio = "none", style = "display: block;",
+             lapply(seq_along(w), function(i) tags$rect(x = x[i], y = 0, width = w[i], height = 30,
+                                                        fill = "currentColor"))))
 }
 
 # ---- 6. 단계 이동 버튼 ([Previous] / [Next]) -------------------

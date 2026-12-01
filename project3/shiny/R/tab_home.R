@@ -10,13 +10,15 @@
 home_ui <- function(pca) {
   # 숫자는 앱을 켤 때 이미 계산된 값(pca.rds, weekly_reviews.csv)에서 바로 가져온다
   acc34 <- with(pca$k_accuracy, majority[K == 34 & method == "euclidean"])
-  n_weeks <- length(unique(data1_reviews$week))
+  n_weeks <- length(unique(read.csv("data/weekly_reviews.csv")$week))
 
-  # 통로(aisle) 한 줄: 번호 + 제목 + 질문 + 화살표. 줄 전체가 버튼(actionLink)
+  # 통로(aisle) 한 줄: 번호 + 제목 + 질문 + 바코드 + 화살표. 줄 전체가 버튼(actionLink)
+  #   바코드에 마우스를 올리면 빨간 스캔선이 지나감 (ui_common.R 의 barcode() + CSS)
   aisle <- function(no, title, question, link_id) {
     actionLink(link_id, class = "aisle-row", label = tagList(
       span(class = "no", no),
       div(div(class = "ttl", title), div(class = "q", question)),
+      barcode(as.integer(no)),
       span(class = "go", icon("arrow-right"))))
   }
   # 큰 숫자 + 짧은 오렌지 밑줄 + 설명
@@ -40,38 +42,46 @@ home_ui <- function(pca) {
       card(
         card_header("Aisles"),
         aisle("01", "PCA", "How can 34 numbers describe a shoe photo and find look-alikes?", "home_go_pca"),
-        aisle("02", "Data 1", "How did Amazon reviews and ratings change when COVID-19 hit?", "home_go_data1"),
+        aisle("02", "Data 1", "When searches for a product spiked in 2020, did its reviews turn more negative, and why?", "home_go_data1"),
         aisle("03", "Data 2", "What can we learn from a dataset we had not used before?", "home_go_data2"),
         aisle("04", "AI", "What did AI do, what did we do, and what did we learn?", "home_go_ai")
       )
     ),
-    # 용어 설명 (안서연 수정): 짧은 설명 + 대표 수식 1개
+    # 용어 설명 (안서연 작성, 김지우 보완): 쉬운 설명 -> 그림 -> 대표 수식 1개 순서
+    #   그림은 build/build_term_images.R 로 한 번 만든 www/terms/*.png (앱이 켜질 때 다시 그리지 않음)
     #   수식은 MathJax(LaTeX). withMathJax() 는 Explain PCA 탭(R/tab_explain.R)에 있고 페이지 전체에 적용됨
     #   R 문자열이라 LaTeX 의 \ 는 \\ 로 씀. 기호: x = 사진, x̄ = 평균 신발, v_j = j번째 PC 방향, λ_j = 그 분산
-    terms_box(c(
-      "PCA (principal component analysis)" = paste(
-        "What is a principal component? A new axis along which the shoe photos differ the most.",
-        "PCA swaps 4,096 pixels for a few such axes. Each PC is a weighted sum of the pixels:",
-        "\\[ \\text{PC}_j = v_{1j} x_1 + v_{2j} x_2 + \\dots + v_{4096,j}\\, x_{4096} \\]"),
-      "PC / eigenshoe" = paste(
-        "The direction of one PC (an eigenvector), drawn as a 64 x 64 picture. It shows which pixels change together.",
-        "\\[ S\\, v_j = \\lambda_j\\, v_j \\]"),
-      "Score" = paste(
-        "Where a photo sits on one PC. Each photo becomes K scores instead of 4,096 pixels.",
-        "\\[ z_j = \\langle x - \\bar{x},\\, v_j \\rangle \\]"),
-      "Weight (loading)" = paste(
-        "How much one pixel counts in one PC (red = positive, blue = negative in an eigenshoe).",
-        "The weights of one PC are scaled so their squares add up to 1:",
-        "\\[ \\sum_{k=1}^{4096} v_{kj}^2 = 1 \\]"),
-      "Variance explained" = paste(
-        "The share of the shoe-to-shoe difference that one PC captures. PC1 explains the most.",
-        "\\[ \\frac{\\lambda_j}{\\sum_k \\lambda_k} \\]"),
-      "Reconstruction" = paste(
-        "Rebuilding a photo from its first K scores. More PCs = closer to the original.",
-        "\\[ \\hat{x} = \\bar{x} + \\sum_{j=1}^{K} z_j\\, v_j \\]"),
-      "K" = paste(
-        "How many PCs we keep. Small K = blurry summary, large K = more detail but also more noise. We use K = 34.",
-        "\\[ x \\in \\mathbb{R}^{4096} \\;\\to\\; z \\in \\mathbb{R}^{K} \\]")
+    terms_box(list(
+      "PCA (principal component analysis)" = term(
+        c(paste("A way to describe data that has many numbers per item with only a few new numbers.",
+                "PCA finds the direction in which the items differ the most (PC1), then the next biggest",
+                "direction at a right angle to it (PC2), and so on."),
+          paste("Keeping only the first few directions keeps most of the differences and drops the rest.",
+                "In this app every shoe photo has 4,096 pixel values, and we keep 34 PCs.")),
+        img = "terms/pca_axes.png",
+        formula = "\\[ \\text{PC}_j = v_{1j} x_1 + v_{2j} x_2 + \\dots + v_{4096,j}\\, x_{4096} \\]"),
+      "PC / eigenshoe" = term(
+        c("A PC is one of those directions. Because our items are photos, a direction is itself a 64 x 64 picture, so we can draw it.",
+          "That picture is an eigenshoe. Red pixels and blue pixels move in opposite directions.",
+          "Every shoe is the average shoe plus a little of each eigenshoe."),
+        img = "terms/shoe_recipe.png",
+        formula = "\\[ S\\, v_j = \\lambda_j\\, v_j \\]"),
+      "Score vs weight" = term(
+        c("Weight (loading): how much one pixel counts in one PC. Each PC has 4,096 weights, one per pixel. The eigenshoe picture shows them.",
+          "Score: where one photo sits along one PC. Each photo gets one score per PC, so 34 scores instead of 4,096 pixels.",
+          "In short, weights describe the PC, and scores describe the photo."),
+        img = "terms/score_weight.png",
+        formula = "\\[ z_j = \\langle x - \\bar{x},\\, v_j \\rangle, \\qquad \\sum_{k=1}^{4096} v_{kj}^2 = 1 \\]"),
+      "Variance explained" = term(
+        c("How much of the total difference between items one PC captures, as a share.",
+          "PC1 always captures the most. Here PC1 alone captures 30% and the first 34 PCs capture 82%."),
+        formula = "\\[ \\frac{\\lambda_j}{\\sum_k \\lambda_k} \\]"),
+      "Reconstruction and K" = term(
+        c("Reconstruction: rebuilding a photo from only its first K scores.",
+          "K is how many PCs we keep. Small K gives a blurry outline, larger K adds detail but also noise.",
+          "We use K = 34 because it gave the best shoe-type accuracy in leave-one-out tests."),
+        img = "terms/k_rebuild.png",
+        formula = "\\[ \\hat{x} = \\bar{x} + \\sum_{j=1}^{K} z_j\\, v_j \\]")
     ))
   )
 }
