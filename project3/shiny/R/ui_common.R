@@ -63,7 +63,7 @@ ctc_theme <- bs_theme(
       gap: 1.4rem; flex-wrap: wrap; padding: .8rem 1.2rem; }
     .result-strip .card-body > * { margin: 0; }
     .result-strip .label { opacity: .7; }
-    .result-strip .big { font-size: 1.8rem; font-weight: 700; }
+    .result-strip .big { font-size: 1.6rem; font-weight: 700; }
     .result-strip .note { opacity: .85; }
     /* 포인트 상자: 왼쪽 오렌지 줄 하나 */
     .accent { border-left: 4px solid #FF9900 !important; }
@@ -91,6 +91,19 @@ ctc_theme <- bs_theme(
     .aisle-row .ttl { font-weight: 600; }
     .aisle-row .q { font-size: .88rem; opacity: .7; }
     .aisle-row .go { margin-left: auto; color: #FF9900; }
+
+    /* Our Shoes 신발장: 선반(아래 두꺼운 판) + 이름표 + 신발 */
+    .shelf { display: flex; align-items: flex-end; gap: .7rem; padding: .8rem .6rem 0; margin-bottom: 1.1rem;
+      border-bottom: 10px solid #3A3A3A; box-shadow: 0 8px 8px -6px rgba(0,0,0,.7); min-height: 120px; }
+    [data-bs-theme='light'] .shelf { border-bottom-color: #CFC8BC; box-shadow: 0 8px 8px -6px rgba(0,0,0,.15); }
+    .shelf .plate { align-self: center; min-width: 70px; text-align: center; font-size: .8rem; font-weight: 600;
+      color: #FF9900; border: 1px solid #FF9900; border-radius: .3rem; padding: .15rem .4rem; }
+    .shoe-slot { cursor: pointer; text-align: center; }
+    .shoe-slot img { height: 80px; width: auto; max-width: 110px; background: #FFFFFF; border-radius: .4rem;
+      padding: 2px; transition: transform .15s; }
+    .shoe-slot:hover img { transform: translateY(-5px); }
+    .shoe-slot.picked img { outline: 3px solid #FF9900; outline-offset: 2px; }
+    .shoe-slot .cat { font-size: .75rem; opacity: .7; margin: .2rem 0 .3rem; }
 
     /* 사진 타일, 단계 설명 */
     .shoe-tile { text-align: center; font-size: .85rem; }

@@ -68,10 +68,10 @@ explain_end_meaning <- list(
 #   R 문자열 안이라 LaTeX 의 \ 는 \\ 로 두 번 쓴다. \[ ... \] = 가운데 줄 수식, \( ... \) = 문장 속 수식
 #   표기: n = 2,000 (카탈로그 사진 수), p = 4,096 (픽셀 수), x_i = i번째 사진 벡터, v_j = j번째 eigenvector
 #   build/build_pca.R 의 prcomp(X, center = TRUE, scale. = FALSE) 와 pca_helpers.R 의 get_scores(), reconstruct() 와 같은 식
+#   (김지우) 화면이 길어지지 않게 처음엔 접어 두고, 누르면 펼쳐짐 (accordion)
 explain_math <- function(...) {
-  card(class = "muted-accent",
-    card_header("The math"),
-    card_body(...))
+  accordion(open = FALSE, class = "mb-3",
+    accordion_panel("The math (click to open)", icon = icon("square-root-variable"), ...))
 }
 
 explain_ui <- function() {
@@ -542,6 +542,8 @@ explain_server <- function(input, output, session, pca, selected) {
       annotate("text", x = best$K, y = best$majority * 100,
                label = paste0("  best K = ", best$K, " (", round(best$majority * 100, 1), "%)"),
                hjust = 0, vjust = -0.8, size = 4.5) +
+      # (김지우) 기본 청록색 대신 앱 색: 유클리드(우리 기본) = 주황, 코사인 = 회색
+      scale_color_manual(values = c(euclidean = "#FF9900", cosine = "gray50")) +
       labs(x = "K (number of PCs)", y = "Accuracy (%)",
            color = "Distance", linetype = "Prediction rule",
            title = "Category accuracy by K (leave-one-out on the catalogue)") +
