@@ -80,8 +80,10 @@ SHELVES = [
 ]
 WALL = CARD            # 건물 외벽 (밤의 검정 매장)
 INSIDE = "#2E2822"     # 매장 안 (따뜻한 조명색, 바깥보다 밝게)
-FULL = ([0, 100], [0, 60])          # 처음 보이는 범위 (가로 100 : 세로 60)
-INNER = ([27.5, 72.5], [12, 39])    # 문이 열린 뒤 확대되는 범위 (진열대 3칸이 다 보이게, 같은 비율)
+FULL = ([0, 100], [-10, 60])        # 처음 보이는 범위 (가로 100 : 세로 70, 아래쪽 -10~4 는 레드카펫 깔린 인도)
+INNER = ([27.5, 72.5], [9, 40.5])   # 문이 열린 뒤 확대되는 범위 (진열대 3칸이 다 보이게, 같은 비율)
+CARPET = "#A3171C"     # 레드카펫 (지우님 요청으로 여기에만 빨강)
+GOLD = "#C9A66B"       # 카펫 테두리, 차단봉
 
 
 def _split(items):
@@ -135,7 +137,7 @@ def _cart(fig, cx, cy, s, color, width=3.5):
 
 @lru_cache(maxsize=None)
 def door():
-    """밤의 마트 정면 (화면 가득). 매트 위 PUSH TO OPEN 을 누르면 plotly 애니메이션으로
+    """밤의 마트 정면 (화면 가득, 문 앞에 레드카펫). 유리문의 PUSH TO OPEN 을 누르면 plotly 애니메이션으로
     1) 센서 불이 켜지고 문 두 짝이 부드럽게 벽 속으로 열리고  2) 불 켜진 매장 안(진열대)으로 확대된다.
     그 아래 Walk in 버튼으로 입장.
     움직임은 브라우저 안에서 plotly 가 처리한다 (서버 왕복 없음, 깜박임 없음).
@@ -178,9 +180,18 @@ def door():
         fig.add_shape(type="rect", x0=x0, x1=x0 + 18, y0=12, y1=38, fillcolor="#1C1C1C",
                       line=dict(color="#3A3A3A", width=3), layer="above")
     _rect(fig, 8, 20, 17, 33, PAPER, line=LINE)                              # 밝은 종이 포스터
-    fig.add_annotation(x=14, y=29.5, text="<b>FRESH<br>DATA</b>", showarrow=False,
-                       font=dict(family=FONT, size=15, color="#111111"))
-    fig.add_annotation(x=14, y=21.5, text="<b>DAILY</b>", showarrow=False, bordercolor=ORANGE,
+    fig.add_annotation(x=14, y=30.6, text="<b>FRESH DATA</b>", showarrow=False,
+                       font=dict(family=FONT, size=14, color="#111111"))
+    fig.add_shape(type="line", x0=9.5, x1=18.5, y0=22.3, y1=22.3, layer="above",
+                  line=dict(color="#9A9A9A", width=1))                       # 그래프 가로축
+    fig.add_shape(type="line", x0=9.5, x1=9.5, y0=22.3, y1=28.6, layer="above",
+                  line=dict(color="#9A9A9A", width=1))                       # 그래프 세로축
+    trend = [(9.5, 23.4), (11.3, 24.6), (13.1, 24.0), (14.9, 26.0), (16.7, 25.3), (18.5, 27.9)]
+    fig.add_shape(type="path", layer="above", line=dict(color="#111111", width=2.5),
+                  path="M " + " L ".join(f"{x},{y}" for x, y in trend))     # 꺾은선 그래프
+    fig.add_shape(type="circle", layer="above", fillcolor="#B36B00", line_width=0,
+                  x0=18.1, x1=18.9, y0=27.3, y1=28.5)                        # 마지막 점만 주황
+    fig.add_annotation(x=14, y=19.6, text="<b>DAILY</b>", showarrow=False, bordercolor=ORANGE,
                        borderwidth=1.5, borderpad=3, font=dict(family=FONT, size=12, color="#B36B00"))
     _rect(fig, 80, 92, 17, 33, PAPER, line=LINE)                             # 밝은 종이 차트
     for k, h in enumerate((4, 7, 5, 10, 13)):                                # 작은 막대그래프
@@ -206,18 +217,29 @@ def door():
                        text="OPEN DAILY  ·  STATISTICAL GOODS  ·  EWHA",
                        font=dict(family=FONT, size=13, color=MUTED))
 
-    # 인도 + 환영 매트
-    _rect(fig, 0, 100, 0, 4, "#121212")
-    _rect(fig, 38, 62, 0.7, 3.4, BLACK, line=LINE)
+    # 인도 + 레드카펫 (문 앞에서 화면 아래로 넓어지는 사다리꼴 = 앞으로 뻗은 느낌)
+    _rect(fig, 0, 100, -10, 4, "#121212")
+    fig.add_shape(type="path", layer="above", fillcolor=CARPET, line=dict(color=GOLD, width=2),
+                  path="M 42,4 L 58,4 L 69,-10 L 31,-10 Z")
+    for side in (-1, 1):                                                     # 양쪽 금색 차단봉 + 줄
+        posts = [(50 + side * (8 + (4 - y) * 11 / 14 + 2.5), y) for y in (1, -6)]
+        for px_, py_ in posts:
+            fig.add_shape(type="line", x0=px_, x1=px_, y0=py_, y1=py_ + 4.5, layer="above",
+                          line=dict(color=GOLD, width=4))
+            fig.add_shape(type="circle", layer="above", fillcolor=GOLD, line_width=0,
+                          x0=px_ - 0.5, x1=px_ + 0.5, y0=py_ + 4.2, y1=py_ + 5.4)
+        (x0, y0), (x1, y1) = posts
+        fig.add_shape(type="path", layer="above", line=dict(color="#7A1013", width=4),
+                      path=f"M {x0},{y0 + 4} Q {(x0 + x1) / 2},{(y0 + y1) / 2 + 1.5} {x1},{y1 + 4}")
 
     # 애니메이션: 장면 2개 (open = 문 열림, inside = 불 켜진 매장 안으로 확대)
     moving = list(range(1, 8))
-    fig = _frame(fig, 600, *FULL)
+    fig = _frame(fig, 680, *FULL)                    # 높이 680px: 노트북 화면을 꽉 채우고 아래 WALK IN 버튼까지 한 화면에
     fig.frames = [go.Frame(name="open", data=_moving(True), traces=moving),
                   go.Frame(name="inside", layout=dict(xaxis=dict(range=INNER[0]),
                                                       yaxis=dict(range=INNER[1])))]
     fig.update_layout(updatemenus=[dict(            # PUSH TO OPEN: 검정 버튼 + 주황 테두리/글자
-        type="buttons", showactive=False, x=0.5, y=0.035, xanchor="center", yanchor="middle",
+        type="buttons", showactive=False, x=0.5, y=0.16, xanchor="center", yanchor="middle",
         bgcolor=BLACK, bordercolor=ORANGE, borderwidth=1.5,
         font=dict(family=FONT, size=15, color=ORANGE), pad=dict(l=14, r=14, t=6, b=6),
         buttons=[dict(label="<b>PUSH TO OPEN</b>", method="animate",
