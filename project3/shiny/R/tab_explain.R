@@ -1,68 +1,273 @@
 # ============================================================
 # tab_explain.R  (담당: B 안서연)  - Explain PCA 탭
 # ------------------------------------------------------------
-# input ID는 모두 explain_ 로 시작
+# input/output ID는 모두 explain_ 로 시작
 #
 # selected$x()  Shoe Search에서 고른 사진 (4,096 벡터)
 # selected$K()  Shoe Search의 K
-# pca$mean      평균 신발 (Step 1)
-# pca$rotation  eigenshoe, 열 하나 = PC 하나 (Step 4)
-# pca$scores    카탈로그 점수, pca$meta$category 로 색칠 (Step 3)
-# pca$var_ratio PC별 분산 비율 (Step 4)
-# get_scores(x, pca, K)    (Step 5)
-# reconstruct(x, pca, K)   (Step 6)
+# pca$mean      평균 신발                                   (1. Average)
+# pca$scores    카탈로그 점수, pca$meta$category 로 색칠      (2. Score map)
+# pca$rotation  eigenvector, 열 하나 = PC 하나 = eigenshoe   (3. Eigenshoes)
+# pca$var_ratio PC별 분산 설명 비율                          (3. Eigenshoes, 5. Rebuild)
+# get_scores(x, pca, K)    (4. Scores)
+# reconstruct(x, pca, K)   (5. Rebuild)
+# pca$k_accuracy           (6. Why K = 34?)
+# data/category_accuracy.csv  6. 카테고리별 정확도 (build/build_category_accuracy.R 로 미리 계산)
 # vec_to_matrix(v)         64x64 행렬로 바꿔서 그림
+#
+# P3에서 추가 (안서연): 처음 보는 사람도 이해하도록 "의미와 용어"
+#   - 단계마다 수식 카드 ("The math", MathJax). withMathJax() 는 이 탭에 있고 Home 탭 용어 박스의 수식도 이것으로 그려짐
+#   - 6. Why K = 34?: 카테고리별 정확도 곡선
+#   - 그래프마다 카드 아래 "What does this graph show?" 한두 줄 (plot_card footer)
+#   - 2. Score map: PC1/PC2 양 끝의 실제 카탈로그 사진 + 해석
+#   - 3. Eigenshoes: eigenvector 정의, PC 하나를 골라 "평균 - 2sd / 평균 / 평균 + 2sd" 로 변화 보기 + 해석
+# 해석 문장의 근거: 그림을 직접 보고, 카테고리별 평균 점수와 간단한 특징(밝기, 어두운 면적, 높이)과의
+#   상관을 확인함 (PC1 vs 밝기 r = -0.94, PC2 vs 높이 r = 0.75). PC4~6은 상관이 모두 0.2 이하라 이름을 붙이지 않음.
 # ============================================================
 
-library(ggplot2) # Step 3 score map
+library(ggplot2) # 2. Score map, 6. K 정확도 곡선
+
+# 카드 아래 설명 ("What does this graph show?")
+#   shows: 그래프가 무엇을 보여주는지 (읽는 법)
+#   means: 그래프에서 보이는 것 = 해석 (숫자는 pca.rds 로 확인한 값)
+# 제목 다음 줄부터 설명이 나오도록 div 로 나눔
+explain_note <- function(shows, means = NULL) {
+  tagList(
+    div(tags$strong("What does this graph show?")),
+    div(shows),
+    if (!is.null(means)) div(class = "mt-2", tags$strong("What we see: "), means)
+  )
+}
+
+# PC별 해석 (3. Eigenshoes 에서 고른 PC 아래에 표시)
+explain_pc_meaning <- c(
+  "PC1 is mostly about how dark and filled the shoe is. A high PC1 means a dark, low, wide shoe such as a slipper or loafer; a low PC1 means a light, thin shoe such as a white tall boot. Its scores follow overall brightness very closely (correlation -0.94), so PC1 is as much about colour as about shape. This is why bright shoes are sometimes mistaken for slippers.",
+  "PC2 is about height. A high PC2 means the shoe covers the ankle or stands on a high heel (ankle boots, wedges, heeled sandals); a low PC2 means a flat, long shoe (ballet flats, moccasins, slides). Boots have the highest average PC2 and slippers the lowest.",
+  "PC3 separates long, low shoes with a dark sole and toe (sneaker-like, high PC3) from shoes whose upper rises at the ankle (low PC3). Shoes score highest on average, boots lowest.",
+  "PC4 to PC6 capture smaller, local details, such as whether the heel area is open or the top of the foot is covered. They explain only a few percent each and do not match one simple feature, so we do not give them a single name.",
+  "PC4 to PC6 capture smaller, local details, such as whether the heel area is open or the top of the foot is covered. They explain only a few percent each and do not match one simple feature, so we do not give them a single name.",
+  "PC4 to PC6 capture smaller, local details, such as whether the heel area is open or the top of the foot is covered. They explain only a few percent each and do not match one simple feature, so we do not give them a single name."
+)
+
+# 2. Score map 의 양 끝 사진 해석
+#   low/high = 글머리 기호(bullet) 두 줄, note = 그 아래 한 줄 (없으면 NULL)
+explain_end_meaning <- list(
+  PC1 = list(
+    low  = "Low PC1 (top row): light, thin shoes, mostly white tall boots.",
+    high = "High PC1 (bottom row): dark, low, wide shoes, mostly slippers.",
+    note = "PC1 reacts to brightness as much as to shape."),
+  PC2 = list(
+    low  = "Low PC2 (top row): flat, long shoes such as ballet flats and moccasins.",
+    high = "High PC2 (bottom row): shoes that cover the ankle or stand on a high heel, such as ankle boots and wedges.",
+    note = NULL)
+)
+
+# 단계별 수식 카드 ("The math")
+#   수식은 MathJax(LaTeX)로 그린다. explain_ui() 안의 withMathJax() 가 MathJax 를 불러옴
+#   R 문자열 안이라 LaTeX 의 \ 는 \\ 로 두 번 쓴다. \[ ... \] = 가운데 줄 수식, \( ... \) = 문장 속 수식
+#   표기: n = 2,000 (카탈로그 사진 수), p = 4,096 (픽셀 수), x_i = i번째 사진 벡터, v_j = j번째 eigenvector
+#   build/build_pca.R 의 prcomp(X, center = TRUE, scale. = FALSE) 와 pca_helpers.R 의 get_scores(), reconstruct() 와 같은 식
+explain_math <- function(...) {
+  card(class = "muted-accent",
+    card_header("The math"),
+    card_body(...))
+}
 
 explain_ui <- function() {
   # 레이아웃(김지우): 한 화면에 한 단계만. 왼쪽 단계 목록 또는 아래 [Previous]/[Next] 로 이동
-  #   각 단계 = 위 설명 한 단락 + 아래 그래프. 출력 ID와 설명 문장은 그대로 (내용 담당: 안서연)
-  #   이전/다음 버튼의 동작은 R/ui_common.R 의 step_nav_server() (app.R 에서 호출)
+  #   각 단계 = 위 설명 한 단락 + 아래 그래프 카드
+  #   단계 제목은 app.R 의 step_nav_server() 목록과 같아야 함 (바꾸면 app.R 도 같이)
   step <- function(title, text, ...) {
     nav_panel(title, div(class = "step-text", text), ...)
   }
 
   tabPanel("Explain PCA",
+    withMathJax(),   # 수식(LaTeX) 표시용
     tab_intro("Question: for the photo chosen in Shoe Search, how does PCA turn 4,096 pixels into a few scores and find the match?"),
     # navset_pill_list: 왼쪽에 세로 단계 목록, 오른쪽에 내용 (widths = 왼쪽 2칸, 오른쪽 10칸)
     navset_pill_list(id = "explain_steps", widths = c(2, 10), well = FALSE,
       step("1. Average", paste(
-        "The pixel-by-pixel mean of all catalogue photos.",
-        "PCA works on how a photo differs from this average shoe.",
-        "Red = brighter than average, blue = darker than average, white = same."),
-        plotOutput("explain_mean", height = 200),
-        plotOutput("explain_diff", height = 220)),
+        "PCA starts from the average shoe: the pixel-by-pixel mean of all 2,000 catalogue photos.",
+        "Everything after this works on how a photo differs from this average."),
+        explain_math(
+          p("Each photo is a row of 4,096 pixel values \\(x_i = (x_{i1}, \\dots, x_{i,4096})\\), each between 0 (black) and 255 (white).",
+            "The average shoe is the mean of each pixel over the \\(n = 2{,}000\\) catalogue photos:"),
+          "\\[ \\bar{x} = \\frac{1}{n} \\sum_{i=1}^{n} x_i \\]",
+          p("Centering, the first step of PCA, subtracts this average from every photo:"),
+          "\\[ \\tilde{x}_i = x_i - \\bar{x}, \\qquad \\tilde{X} = \\begin{pmatrix} \\tilde{x}_1 \\\\ \\vdots \\\\ \\tilde{x}_n \\end{pmatrix} \\in \\mathbb{R}^{2000 \\times 4096} \\]",
+          p("We do not divide by each pixel's standard deviation, because every pixel already has the same unit (0 to 255).",
+            "The right-hand picture below is \\(x - \\bar{x}\\) for the photo chosen in Shoe Search.")),
+        layout_columns(col_widths = c(4, 8),
+          plot_card("Average shoe", plotOutput("explain_mean", height = 220),
+            footer = explain_note(
+              "Each pixel is the mean brightness of that pixel over the 2,000 catalogue photos (dark = most shoes cover this pixel).",
+              paste("The darkest part is the sole and the lower body, where almost every shoe has something.",
+                    "The faint shape rising at the back comes from boots only, and the outline is blurry because",
+                    "boots, sandals, shoes and slippers are averaged together. No real shoe looks like this."))),
+          plot_card("My photo minus the average", plotOutput("explain_diff", height = 220),
+            footer = explain_note(
+              "Red pixels are brighter than the average shoe, blue pixels are darker, white pixels are the same.",
+              paste("Large coloured areas mean this photo is far from a typical shoe. They usually appear around the ankle",
+                    "(the photo is taller or lower than average) and over the whole body (the photo is darker or lighter",
+                    "than average): the two differences that PC1 and PC2 pick up in the next steps."))))),
       step("2. Score map", paste(
-        "Every catalogue shoe placed by its PC1 and PC2 scores, coloured by category.",
-        "The gold circle is the photo chosen in Shoe Search."),
-        plotOutput("explain_map", height = 420)),
-      step("3. Eigenshoes", paste(
-        "Each PC is a 64x64 'shoe pattern'. Red pixels get brighter and blue pixels",
-        "get darker when a photo's score on that PC is high.",
-        "The % is how much of the shoe-to-shoe difference that PC explains."),
-        plotOutput("explain_eigen", height = 380),
-        plotOutput("explain_scree", height = 240)),
+        "Every catalogue shoe placed by its first two scores. PC1 and PC2 together explain 46% of the",
+        "difference between shoes, so shoes that look alike tend to land close to each other."),
+        explain_math(
+          p("The score of catalogue shoe \\(i\\) on PC \\(j\\) is the inner product (dot product) of the centered photo \\(\\tilde{x}_i\\)",
+            "and the \\(j\\)-th eigenvector \\(v_j\\) (a list of 4,096 loadings, explained in Step 3):",
+            "multiply the two pixel by pixel and add up all 4,096 products."),
+          "\\[ z_{ij} = \\langle \\tilde{x}_i, v_j \\rangle = \\tilde{x}_i^{\\top} v_j = \\sum_{k=1}^{4096} (x_{ik} - \\bar{x}_k)\\, v_{kj} \\]",
+          p("Because \\(\\lVert v_j \\rVert = 1\\), this inner product is the length of the projection of \\(\\tilde{x}_i\\) onto the direction \\(v_j\\):",
+            "how far the photo lies from the average shoe along that PC. It is large and positive when the photo's difference",
+            "from the average looks like the eigenshoe, negative when it looks like the opposite, and close to 0 when they are unrelated."),
+          p("For all shoes and all PCs at once, with \\(V = (v_1, v_2, \\dots)\\):"),
+          "\\[ Z = \\tilde{X} V \\]",
+          p("Each dot on the map is one catalogue shoe drawn at \\((z_{i1}, z_{i2})\\), its scores on PC1 and PC2.")),
+        plot_card("Catalogue on PC1 and PC2", plotOutput("explain_map", height = 420),
+          footer = explain_note(
+            paste("One dot is one catalogue shoe, coloured by category; the gold circle is the photo chosen in Shoe Search.",
+                  "The % on each axis is how much of the shoe-to-shoe difference that PC explains."),
+            paste("Boots stand apart most clearly: they fill the upper part of the map (92% of boots have PC2 above 0),",
+                  "while sandals, shoes and slippers overlap in the lower part. Using only PC1 and PC2 and the nearest",
+                  "category centre, 82% of boots are placed in the right category, against 36% to 43% for the other three.",
+                  "Slippers and shoes lean to the right (high PC1), boots to the left."))),
+        # 양 끝 실제 사진
+        plot_card("What do the ends of PC1 and PC2 look like?",
+          radioButtons("explain_ends_pc", NULL, choices = c("PC1", "PC2"), inline = TRUE),
+          plotOutput("explain_ends", height = 300),
+          uiOutput("explain_ends_text"),
+          footer = explain_note(
+            paste("The 5 catalogue shoes with the lowest score (top row) and the highest score (bottom row) on the chosen PC.",
+                  "The number under each photo is that shoe's score."),
+            paste("The two ends of each PC look clearly different, so each PC is a real visual difference between shoes,",
+                  "not noise. PC1 runs from light, thin shoes to dark, wide ones; PC2 runs from flat shoes to ankle-high ones."))),
+        # 두 그래프를 이어서 해석
+        card(class = "accent",
+          card_header("Putting the two together: why do boots stand apart?"),
+          card_body(
+            p("The ends of PC2 explain it. The highest-PC2 shoes are ankle boots and wedges: shoes whose upper",
+              "rises above the ankle. Boots are the only category that almost always does this, so almost all of them",
+              "get a high PC2 and move up on the score map. Of the 200 shoes with the highest PC2 (top 10%), 158 are boots;",
+              "of the 200 with the lowest PC2, none are boots."),
+            p("PC1 adds a second, weaker push to the left: the lowest-PC1 shoes are white tall boots",
+              "(130 of the 200 lowest-PC1 shoes are boots). So boots sit in the upper-left corner, away from the rest."),
+            p("Sandals, shoes and slippers are all low and flat. They differ in smaller details (open toes, straps,",
+              "a covered heel) that PC1 and PC2 do not capture, so they overlap on the map. Telling them apart needs",
+              "more PCs, which is why Shoe Search uses K = 34 instead of 2.")))),
+      # 두괄식: 질문 + 한 문장 답을 먼저, 그 뒤에 풀어서 설명
+      step("3. Eigenshoes", tagList(
+        tags$strong("What is an eigenshoe? An eigenshoe is an eigenvector of the catalogue photos, drawn as a picture."),
+        br(),
+        paste(
+          "An eigenvector is a list of 4,096 numbers, one per pixel, that points in a direction in which shoe photos differ the most.",
+          "Because it has one number per pixel, it can be put back into a 64x64 grid and shown as a picture: that picture is the eigenshoe.",
+          "Each PC has its own eigenshoe. When a photo's score on a PC is high, the eigenshoe's red pixels get brighter",
+          "and its blue pixels get darker.")),
+        explain_math(
+          p("PCA looks at the covariance matrix of the centered photos, a 4,096 x 4,096 table of how each pair of pixels varies together:"),
+          "\\[ S = \\frac{1}{n-1} \\tilde{X}^{\\top} \\tilde{X} \\]",
+          p("The eigenvectors \\(v_j\\) of \\(S\\) are the eigenshoes, and the eigenvalues \\(\\lambda_j\\) say how much the scores vary along them:"),
+          "\\[ S\\, v_j = \\lambda_j v_j, \\qquad \\lVert v_j \\rVert = 1, \\qquad \\lambda_1 \\ge \\lambda_2 \\ge \\dots \\ge 0 \\]",
+          p("PC1 is the direction with the largest variance of scores; each later PC is the largest-variance direction",
+            "at right angles to all earlier ones:"),
+          "\\[ v_1 = \\arg\\max_{\\lVert v \\rVert = 1} \\operatorname{Var}(\\tilde{X} v), \\qquad v_j^{\\top} v_k = 0 \\ (j \\ne k) \\]",
+          p("The % next to each PC is its share of the total variance, and the pictures in 'What does one PC change?'",
+            "add or subtract two standard deviations \\(\\sqrt{\\lambda_j}\\) of the scores:"),
+          "\\[ \\text{explained}_j = \\frac{\\lambda_j}{\\sum_{k} \\lambda_k}, \\qquad \\bar{x} \\pm 2\\sqrt{\\lambda_j}\\, v_j \\]"),
+        plot_card("The first six eigenshoes", plotOutput("explain_eigen", height = 380),
+          footer = explain_note(
+            paste("Each picture is one eigenvector (its loadings). Red = positive loading, blue = negative, white = close to 0.",
+                  "The % is how much of the shoe-to-shoe difference that PC explains."),
+            paste("PC1 is almost one colour over the whole shoe, so it changes the whole shoe at once (darker or lighter).",
+                  "PC2 has opposite colours at the ankle and at the toe and heel, so it trades height against length.",
+                  "From PC3 on the colours break into smaller patches: later PCs change only parts of the shoe."))),
+        # PC 하나를 골라 평균 신발에 더하고 빼 보기
+        plot_card("What does one PC change?",
+          selectInput("explain_pc", "Pick a PC", choices = paste0("PC", 1:6), width = "200px"),
+          plotOutput("explain_pc_change", height = 230),
+          p(textOutput("explain_pc_text")),
+          footer = explain_note(
+            paste("The average shoe with this eigenshoe subtracted (left) or added (right), at 2 standard deviations",
+                  "of the catalogue's scores. Moving from left to right is what a higher score on this PC looks like."),
+            paste("For PC1 and PC2 the left and right shoes look like different kinds of shoes (a tall light boot vs",
+                  "a dark slipper; a flat shoe vs an ankle boot). For PC4 to PC6 the change is small and local,",
+                  "which matches their small % of explained difference."))),
+        plot_card("How much each PC explains", plotOutput("explain_scree", height = 240),
+          footer = explain_note(
+            "Bars: the % of the shoe-to-shoe difference each PC explains. Line: the running total.",
+            paste("PC1 alone explains 30.3% and PC1 + PC2 46%. From PC12 on, each PC adds less than 1%.",
+                  "The first 10 PCs explain 69%, the first 34 explain 82%, and all 100 stored PCs 90%,",
+                  "so a few dozen scores keep most of the information in 4,096 pixels.")))),
       step("4. Scores", paste(
-        "How much of each eigenshoe is in this photo. These K numbers replace the",
-        "4,096 pixels and are what Shoe Search compares to find the closest shoes.",
-        "Red = positive score, blue = negative score."),
-        plotOutput("explain_scores", height = 280)),
+        "A score says how much of each eigenshoe is in this photo. These K numbers replace the",
+        "4,096 pixels and are what Shoe Search compares to find the closest shoes."),
+        explain_math(
+          p("The photo chosen in Shoe Search, \\(x\\), gets its scores the same way as the catalogue shoes (Step 2): the inner product",
+            "of the centered photo with each eigenvector, using the average and eigenvectors of the catalogue. Only the first \\(K\\) PCs are kept:"),
+          "\\[ z_j = \\langle x - \\bar{x}, v_j \\rangle = (x - \\bar{x})^{\\top} v_j, \\quad j = 1, \\dots, K \\qquad \\Longleftrightarrow \\qquad z = V_K^{\\top} (x - \\bar{x}) \\in \\mathbb{R}^{K} \\]",
+          p("Shoe Search then measures how far the photo is from each catalogue shoe \\(i\\) using these \\(K\\) numbers",
+            "instead of 4,096 pixels (Euclidean distance):"),
+          "\\[ d(x, x_i) = \\lVert z - z_i \\rVert = \\sqrt{\\sum_{j=1}^{K} (z_j - z_{ij})^2} \\]"),
+        plot_card("My photo as K scores", plotOutput("explain_scores", height = 280),
+          footer = explain_note(
+            "One bar per PC. Red = positive score, blue = negative score.",
+            paste("The first few bars are usually the longest, because the first PCs carry the biggest differences",
+                  "between shoes. A long red PC1 bar means a dark, wide shoe; a long red PC2 bar means an ankle-high shoe.",
+                  "Two photos with similar bars are what Shoe Search calls look-alikes.")))),
       step("5. Rebuild", paste(
-        "Average shoe + scores x eigenshoes, using only the first K PCs.",
-        "More PCs = closer to the original. The % is how much of the catalogue's",
-        "shoe-to-shoe difference those K PCs explain. Star = K chosen in Shoe Search."),
-        plotOutput("explain_rebuild", height = 240)),
+        "Reconstruction: average shoe + score x eigenshoe, using only the first K PCs.",
+        "More PCs give a closer copy of the original."),
+        explain_math(
+          p("Reconstruction runs the score formula backwards: start from the average shoe and add each eigenshoe",
+            "times its score, for the first \\(K\\) PCs:"),
+          "\\[ \\hat{x}^{(K)} = \\bar{x} + \\sum_{j=1}^{K} z_j\\, v_j = \\bar{x} + V_K z \\]",
+          p("The % under each picture is the share of the catalogue's variance kept by the first \\(K\\) PCs:"),
+          "\\[ \\frac{\\lambda_1 + \\dots + \\lambda_K}{\\sum_{k} \\lambda_k} \\]",
+          p("With all PCs, \\(\\hat{x}\\) equals the original photo exactly; fewer PCs give a smoother copy.")),
+        plot_card("Rebuilding my photo from K PCs", plotOutput("explain_rebuild", height = 240),
+          footer = explain_note(
+            paste("Left is the original; the others are rebuilt from the first K PCs. The % is how much of the catalogue's",
+                  "shoe-to-shoe difference those K PCs explain. Star = K chosen in Shoe Search."),
+            paste("Already with 5 PCs (60%) the blurry outline usually shows what kind of shoe it is, because the first PCs",
+                  "hold the overall shape and darkness. Going to 34 PCs (82%) sharpens the edges and the darker parts.",
+                  "Even 100 PCs (90%) miss fine texture such as laces and patterns, but those details are not needed",
+                  "to find the category.")))),
       # K별 정확도 곡선 (pca$k_accuracy)
       step("6. Why K = 34?", paste(
         "We searched every catalogue shoe against the other 1,999 (leaving itself out)",
         "and counted how often the predicted category was right, for each K.",
-        "Too few PCs miss shape details; too many add pixel noise to the distance.",
-        "Gold line = K chosen in Shoe Search, dashed line = best K."),
+        "Too few PCs miss shape details; too many add pixel noise to the distance."),
+        explain_math(
+          p("For each \\(K\\), every catalogue shoe \\(i\\) is searched against the other 1,999 shoes. Its predicted category",
+            "\\(\\hat{y}_i^{(K)}\\) is the most common category among its 5 nearest shoes (distance from Step 4).",
+            "Accuracy is the share of shoes whose prediction matches the true category \\(y_i\\):"),
+          "\\[ \\text{Acc}(K) = \\frac{1}{n} \\sum_{i=1}^{n} \\mathbf{1}\\big[\\hat{y}_i^{(K)} = y_i\\big] \\]",
+          p("The best \\(K\\) is the one with the highest accuracy:"),
+          "\\[ K^{*} = \\arg\\max_{K \\in \\{1, \\dots, 100\\}} \\text{Acc}(K) = 34 \\]",
+          p("The accuracy for one category \\(c\\) (Boots, Sandals, Shoes or Slippers) uses only the \\(n_c = 500\\)",
+            "photos of that category. Because every category has 500 photos, \\(\\text{Acc}(K)\\) is the mean of the four:"),
+          "\\[ \\text{Acc}_c(K) = \\frac{1}{n_c} \\sum_{i:\\, y_i = c} \\mathbf{1}\\big[\\hat{y}_i^{(K)} = y_i\\big], \\qquad \\text{Acc}(K) = \\frac{1}{4} \\sum_{c} \\text{Acc}_c(K) \\]"),
         h3(class = "text-primary", textOutput("explain_kacc_pct")),
         p(textOutput("explain_kacc_text")),
-        plotOutput("explain_kacc", height = 340))
+        plot_card("Overall accuracy by K", plotOutput("explain_kacc", height = 340),
+          footer = explain_note(
+            paste("Each line is one way of searching (distance x prediction rule). Gold line = K chosen in Shoe Search,",
+                  "dashed line = the K with the highest accuracy."),
+            paste("With 1 PC the search is right only about 30% of the time, close to guessing among 4 categories (25%).",
+                  "Accuracy climbs quickly to about 69% at K = 10 and peaks at 75.5% at K = 34 (Euclidean, top-5 majority),",
+                  "then drops slightly (73.6% at K = 100). Cosine distance gives almost the same curve (best 75.3% at K = 44),",
+                  "so the number of PCs matters much more than the choice of distance."))),
+        # 카테고리별 정확도 (data/category_accuracy.csv, build/build_category_accuracy.R 로 미리 계산)
+        plot_card("Accuracy by K for each category", plotOutput("explain_cat_acc", height = 340),
+          footer = explain_note(
+            paste("The same search as above (Euclidean distance, top-5 majority), with accuracy counted separately for the",
+                  "500 photos of each category. Gold line = K chosen in Shoe Search, dashed line = the best overall K."),
+            paste("Boots jump from 41% to 81% with only 2 PCs, which matches Step 2: PC2 (does the shoe rise above the ankle?)",
+                  "is enough to pick out boots. The other three categories need many more PCs because they differ in smaller",
+                  "details; at K = 34 shoes and slippers reach about 75% and sandals only 58%. More PCs do not help every",
+                  "category: sandals are best at K = 18 (59%) and fall to 49% at K = 100, while slippers keep improving to 79%.",
+                  "So K = 34 is the best balance across categories, not the best K for each one."))))
     ),
     # 단계 이동 버튼 (내용 바로 아래)
     div(class = "d-flex justify-content-between mb-3",
@@ -71,21 +276,20 @@ explain_ui <- function() {
   )
 }
 
-# 4,096 벡터를 흑백 사진으로 그리는 예시 함수 (다른 Step에서도 재사용)
+# 4,096 벡터를 흑백 사진으로 그리는 함수 (여러 단계에서 재사용)
 plot_shoe <- function(v, main = "") {
   m <- vec_to_matrix(v)
   image(t(m)[, 64:1], col = gray.colors(256, 0, 1), axes = FALSE, asp = 1, main = main)
 }
 
 # 음수/양수가 섞인 벡터를 파랑(-) ~ 흰색(0) ~ 빨강(+)으로 그리는 함수
-# - eigenshoe(Step 4)와 사진 - 평균(Step2)에서 재사용
-# - zlim을 0 기준 대칭(-lim ~+lim)으로 잡아야 흰색이 정확히 0이 됨
+# - eigenshoe(3. Eigenshoes)와 사진 - 평균(1. Average)에서 재사용
+# - zlim을 0 기준 대칭(-lim ~ +lim)으로 잡아야 흰색이 정확히 0이 됨
 # - 그리는 방향(t(m)[, 64:1])은 plot_shoe와 똑같이 맞춤
 # - lim: 색 범위. 안 주면 그 벡터의 최댓값 기준 (eigenshoe)
-#        Step 2에서는 255로 고정해서 사진끼리 색 진하기를 비교할 수 있게 함 
+#        1. Average 에서는 255로 고정해서 사진끼리 색 진하기를 비교할 수 있게 함
 plot_signed <- function(v, main = "", lim = max(abs(v))) {
   m <- vec_to_matrix(v)
-  lim <- max(abs(v))
   if (lim == 0) lim <- 1 # 전부 0이면 zlim 에러 방지
   cols <- colorRampPalette(c("blue", "white", "red"))(255)
   image(t(m)[, 64:1], col = cols, zlim = c(-lim, lim),
@@ -93,12 +297,13 @@ plot_signed <- function(v, main = "", lim = max(abs(v))) {
 }
 
 
-
 explain_server <- function(input, output, session, pca, selected) {
-  output$explain_mean <- renderPlot(plot_shoe(pca$mean, "Average shoe"))
-  
-  # Step 2: 사진 - 평균
-  # 내 사진 / 평균 신발 / 둘의 차이를 나란히
+  output$explain_mean <- renderPlot({
+    par(mar = c(1, 1, 1, 1))
+    plot_shoe(pca$mean)
+  })
+
+  # 1. Average: 내 사진 / 평균 신발 / 둘의 차이를 나란히
   # selected$x()가 바뀌면(사진을 바꾸면) 자동으로 다시 그려짐
   output$explain_diff <- renderPlot({
     x <- selected$x()
@@ -107,10 +312,10 @@ explain_server <- function(input, output, session, pca, selected) {
     par(mfrow = c(1, 3), mar = c(1, 1, 2, 1))
     plot_shoe(x, "My photo")
     plot_shoe(pca$mean, "Average shoe")
-    plot_signed(d, "Photo − average", lim = 255) # 255 고정: 사진끼리 비교 가능
+    plot_signed(d, "Photo - average", lim = 255) # 255 고정: 사진끼리 비교 가능
   })
-  
-  # Step 3: Score map
+
+  # 2. Score map
   # 카탈로그 2,000장의 PC1, PC2 점수는 변하지 않으니 표를 한 번만 만들어 둠
   score_df <- data.frame(
     PC1      = pca$scores[, 1],
@@ -119,13 +324,13 @@ explain_server <- function(input, output, session, pca, selected) {
   )
   pc1_pct <- round(pca$var_ratio[1] * 100, 1)
   pc2_pct <- round(pca$var_ratio[2] * 100, 1)
-  
+
   output$explain_map <- renderPlot({
     x <- selected$x()
     req(x)
     me    <- get_scores(x, pca, 2)               # 내 사진의 PC1, PC2 점수 (숫자 2개)
     me_df <- data.frame(PC1 = me[1], PC2 = me[2])
-    
+
     ggplot(score_df, aes(x = PC1, y = PC2, color = category)) +
       geom_point(alpha = 0.5, size = 1.5) +                       # 카탈로그 2,000장
       geom_point(data = me_df, aes(x = PC1, y = PC2),             # 내 사진
@@ -133,50 +338,48 @@ explain_server <- function(input, output, session, pca, selected) {
                  fill = "gold", color = "black", stroke = 1.5) +
       scale_color_manual(values = c(Boots = "#1b9e77", Sandals = "#d95f02",
                                     Shoes = "#7570b3", Slippers = "#e7298a")) +
-      coord_equal() +      # 가로·세로 눈금 간격을 같게 → 눈에 보이는 거리 = 실제 거리
+      coord_equal() +      # 가로·세로 눈금 간격을 같게 -> 눈에 보이는 거리 = 실제 거리
       labs(x = paste0("PC1 (", pc1_pct, "%)"),
            y = paste0("PC2 (", pc2_pct, "%)"),
            color = "Category",
-           title = "Catalogue on PC1–PC2 (gold = my photo)") +
+           title = "Catalogue on PC1-PC2 (gold = my photo)") +
       theme_minimal(base_size = 14)
   })
-  
-  # Step 5: 내 사진의 K개 점수 
-  # 사진(selected$x())이나 K(selected$K())가 바뀌면 다시 그려짐
-  output$explain_scores <- renderPlot({
-    x <- selected$x()
-    K <- selected$K()
-    req(x, K)
-    z <- get_scores(x, pca, K)                   # 숫자 K개 = 매칭에 쓰는 값
-    cols <- ifelse(z >= 0, "#d6604d", "#4393c3") # 양수 빨강, 음수 파랑 (Step 4 색과 통일)
-    par(mar = c(4, 5, 3, 1))
-    barplot(z, names.arg = 1:K, col = cols, border = NA,
-            las = 2, cex.names = 0.7,
-            xlab = "PC", ylab = "Score",
-            main = paste0("My photo as ", K, " numbers (instead of 4,096 pixels)"))
-    abline(h = 0, col = "gray40")
+
+  # 2. Score map: PC1/PC2 양 끝 실제 사진
+  # 점수가 가장 낮은 5장, 가장 높은 5장. 사진은 앱을 켤 때 한 번만 읽어 둠 (PC 2개 x 10장 = 20장)
+  n_end <- 5
+  ends <- lapply(1:2, function(i) {
+    o   <- order(pca$scores[, i])
+    idx <- c(head(o, n_end), rev(tail(o, n_end)))   # 낮은 5장, 높은 5장(가장 높은 것부터)
+    list(idx   = idx,
+         photo = lapply(pca$meta$id[idx], function(id) read_shoe(sprintf("data/shoes/%04d.png", id))))
   })
-  
-  # Step 6: K별 재구성 
-  # 원본 + K = 5, 10, 34, 100 + 지금 고른 K (겹치면 한 번만)
-  output$explain_rebuild <- renderPlot({
-    x <- selected$x()
-    K <- selected$K()
-    req(x, K)
-    K_max  <- ncol(pca$rotation)                 # 저장된 PC 개수 (100)
-    K_list <- sort(unique(c(5, 10, 34, 100, min(K, K_max))))
-    cum    <- cumsum(pca$var_ratio) * 100        # K개까지의 누적 설명 비율 (%)
-    
-    par(mfrow = c(1, length(K_list) + 1), mar = c(1, 1, 3, 1))
-    plot_shoe(x, "Original")
-    for (k in K_list) {
-      title_k <- paste0("K = ", k, if (k == K) " ★" else "",
-                        "\n", round(cum[k]), "%")
-      plot_shoe(reconstruct(x, pca, k), title_k)
+  names(ends) <- c("PC1", "PC2")
+
+  output$explain_ends <- renderPlot({
+    e <- ends[[input$explain_ends_pc]]
+    i <- match(input$explain_ends_pc, c("PC1", "PC2"))
+    par(mfrow = c(2, n_end), mar = c(2, 0.5, 2, 0.5), oma = c(0, 4, 0, 0))
+    for (j in seq_along(e$idx)) {
+      k <- e$idx[j]
+      plot_shoe(e$photo[[j]], pca$meta$category[k])
+      mtext(round(pca$scores[k, i]), side = 1, line = 0.5, cex = 0.9)
     }
+    mtext(c(paste("High", input$explain_ends_pc), paste("Low", input$explain_ends_pc)),
+          side = 2, outer = TRUE, at = c(0.25, 0.75), line = 1, font = 2)
   })
-  
-  # Step 4: eigenshoes
+
+  # 양 끝 사진 해석: 낮은 쪽/높은 쪽은 글머리 기호, 덧붙일 말은 그 아래 한 줄
+  output$explain_ends_text <- renderUI({
+    m <- explain_end_meaning[[input$explain_ends_pc]]
+    tagList(
+      tags$ul(class = "mb-2", tags$li(m$low), tags$li(m$high)),
+      if (!is.null(m$note)) p(m$note)
+    )
+  })
+
+  # 3. Eigenshoes
   # pca$rotation[, i] = i번째 PC (숫자 4,096개 = 64x64 사진 한 장)
   # 선택한 사진과 상관없으므로 앱을 켤 때 한 번만 그려짐
   output$explain_eigen <- renderPlot({
@@ -186,8 +389,30 @@ explain_server <- function(input, output, session, pca, selected) {
       plot_signed(pca$rotation[, i], paste0("PC", i, " (", pct, "%)"))
     }
   })
-  
-  # Step 4: scree plot (PC별 설명 비율 + 누적) 
+
+  # 3. Eigenshoes: 고른 PC 하나를 평균 신발에 빼고 더하기
+  # 평균 + c x sd x eigenvector. sd = 카탈로그 점수의 표준편차, c = -2, +2
+  # 0~255 밖으로 나가는 값은 잘라서 그림
+  output$explain_pc_change <- renderPlot({
+    i <- match(input$explain_pc, paste0("PC", 1:6))
+    req(i)
+    s <- sd(pca$scores[, i])
+    r <- pca$rotation[, i]
+    clip <- function(v) pmin(pmax(v, 0), 255)
+    par(mfrow = c(1, 4), mar = c(1, 1, 2, 1))
+    plot_signed(r, paste0(input$explain_pc, " eigenshoe"))
+    plot_shoe(clip(pca$mean - 2 * s * r), "Low score (-2 sd)")
+    plot_shoe(pca$mean, "Average shoe")
+    plot_shoe(clip(pca$mean + 2 * s * r), "High score (+2 sd)")
+  })
+
+  output$explain_pc_text <- renderText({
+    i <- match(input$explain_pc, paste0("PC", 1:6))
+    req(i)
+    paste0(input$explain_pc, " (", round(pca$var_ratio[i] * 100, 1), "%): ", explain_pc_meaning[i])
+  })
+
+  # 3. Eigenshoes: scree plot (PC별 설명 비율 + 누적)
   output$explain_scree <- renderPlot({
     n   <- 20
     pct <- pca$var_ratio[1:n] * 100              # PC 하나하나의 %
@@ -201,8 +426,24 @@ explain_server <- function(input, output, session, pca, selected) {
            fill = c("steelblue", NA), border = c("black", NA),
            col = c(NA, "darkorange"), lty = c(NA, 1), pch = c(NA, 19), bty = "n")
   })
-  
-  # More: K별 정확도 곡선 
+
+  # 4. Scores: 내 사진의 K개 점수
+  # 사진(selected$x())이나 K(selected$K())가 바뀌면 다시 그려짐
+  output$explain_scores <- renderPlot({
+    x <- selected$x()
+    K <- selected$K()
+    req(x, K)
+    z <- get_scores(x, pca, K)                   # 숫자 K개 = 매칭에 쓰는 값
+    cols <- ifelse(z >= 0, "#d6604d", "#4393c3") # 양수 빨강, 음수 파랑 (eigenshoe 색과 통일)
+    par(mar = c(4, 5, 3, 1))
+    barplot(z, names.arg = 1:K, col = cols, border = NA,
+            las = 2, cex.names = 0.7,
+            xlab = "PC", ylab = "Score",
+            main = paste0("My photo as ", K, " numbers (instead of 4,096 pixels)"))
+    abline(h = 0, col = "gray40")
+  })
+
+  # 6. Why K = 34?: K별 정확도
   # pca$k_accuracy: K(1~100) x method(거리 방식 2가지)마다
   #   nearest  = 1등 사진 카테고리로 예측했을 때 정확도
   #   majority = top 5 다수결로 예측했을 때 정확도
@@ -215,8 +456,27 @@ explain_server <- function(input, output, session, pca, selected) {
                accuracy = acc$nearest * 100)
   )
   eu   <- acc[acc$method == "euclidean", ]        # 우리 앱 기본: 유클리드 + 다수결
-  best <- eu[which.max(eu$majority), ]            # 정확도가 가장 높은 K (데이터로 찾음)
-  
+  best <- eu[which.max(eu$majority), ]            # 정확도가 가장 높은 K (데이터로 찾음, 지금은 34)
+
+  # 5. Rebuild: K별 재구성
+  # 원본 + K = 5, 10, best K, 100 + 지금 고른 K (겹치면 한 번만)
+  output$explain_rebuild <- renderPlot({
+    x <- selected$x()
+    K <- selected$K()
+    req(x, K)
+    K_max  <- ncol(pca$rotation)                 # 저장된 PC 개수 (100)
+    K_list <- sort(unique(c(5, 10, best$K, K_max, min(K, K_max))))
+    cum    <- cumsum(pca$var_ratio) * 100        # K개까지의 누적 설명 비율 (%)
+
+    par(mfrow = c(1, length(K_list) + 1), mar = c(1, 1, 3, 1))
+    plot_shoe(x, "Original")
+    for (k in K_list) {
+      title_k <- paste0("K = ", k, if (k == K) " ★" else "",
+                        "\n", round(cum[k]), "%")
+      plot_shoe(reconstruct(x, pca, k), title_k)
+    }
+  })
+
   output$explain_kacc <- renderPlot({
     K <- selected$K()
     req(K)
@@ -232,14 +492,37 @@ explain_server <- function(input, output, session, pca, selected) {
            title = "Category accuracy by K (leave-one-out on the catalogue)") +
       theme_minimal(base_size = 14)
   })
-  
-  # 지금 고른 K에서의 정확도를 한 줄로
+
+  # 6. Why K = 34?: 카테고리별 정확도 곡선
+  # data/category_accuracy.csv (K, category, accuracy) 를 앱을 켤 때 한 번만 읽음
+  # 파일이 없으면 앱이 멈추지 않고 그래프 자리에 안내 문구만 보여 줌
+  cat_acc_path <- "data/category_accuracy.csv"
+  cat_acc <- if (file.exists(cat_acc_path)) read.csv(cat_acc_path) else NULL
+
+  output$explain_cat_acc <- renderPlot({
+    validate(need(!is.null(cat_acc),
+      "data/category_accuracy.csv is missing. Run build/build_category_accuracy.R first."))
+    K <- selected$K()
+    req(K)
+    ggplot(cat_acc, aes(x = K, y = accuracy * 100, color = category)) +
+      geom_line(linewidth = 1) +
+      geom_vline(xintercept = best$K, linetype = "dashed", color = "gray30") +
+      geom_vline(xintercept = K, color = "gold3", linewidth = 1.2) +
+      scale_color_manual(values = c(Boots = "#1b9e77", Sandals = "#d95f02",   # 2. Score map 과 같은 색
+                                    Shoes = "#7570b3", Slippers = "#e7298a")) +
+      scale_y_continuous(limits = c(0, 100)) +
+      labs(x = "K (number of PCs)", y = "Accuracy (%)", color = "Category",
+           title = "Category accuracy by K (Euclidean, top-5 majority)") +
+      theme_minimal(base_size = 14)
+  })
+
   # 숫자 상자용: 고른 K의 정확도만 크게 (김지우 추가)
   output$explain_kacc_pct <- renderText({
     a <- eu$majority[eu$K == selected$K()]
     if (length(a) == 0) "-" else paste0(round(a * 100, 1), "%")
   })
 
+  # 지금 고른 K에서의 정확도를 한 줄로
   output$explain_kacc_text <- renderText({
     K <- selected$K()
     req(K)

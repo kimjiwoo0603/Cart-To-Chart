@@ -45,17 +45,33 @@ home_ui <- function(pca) {
         aisle("04", "AI", "What did AI do, what did we do, and what did we learn?", "home_go_ai")
       )
     ),
+    # 용어 설명 (안서연 수정): 짧은 설명 + 대표 수식 1개
+    #   수식은 MathJax(LaTeX). withMathJax() 는 Explain PCA 탭(R/tab_explain.R)에 있고 페이지 전체에 적용됨
+    #   R 문자열이라 LaTeX 의 \ 는 \\ 로 씀. 기호: x = 사진, x̄ = 평균 신발, v_j = j번째 PC 방향, λ_j = 그 분산
     terms_box(c(
-      "PCA (principal component analysis)" =
-        "A way to summarise many correlated numbers (here 4,096 pixels) with a few new axes that keep most of the variation.",
-      "PC / eigenshoe" =
-        "One new axis. Drawn as a 64 x 64 picture, it shows which pixels move together; we call it an eigenshoe.",
-      "Score" =
-        "How much of one eigenshoe a photo contains. Each photo becomes K scores instead of 4,096 pixels.",
-      "Weight (loading)" =
-        "How much one pixel counts in one PC. Scores are weighted sums of pixels using these weights.",
-      "K" =
-        "How many PCs we keep. Small K = blurry summary, large K = more detail but also more noise."
+      "PCA (principal component analysis)" = paste(
+        "What is a principal component? A new axis along which the shoe photos differ the most.",
+        "PCA swaps 4,096 pixels for a few such axes. Each PC is a weighted sum of the pixels:",
+        "\\[ \\text{PC}_j = v_{1j} x_1 + v_{2j} x_2 + \\dots + v_{4096,j}\\, x_{4096} \\]"),
+      "PC / eigenshoe" = paste(
+        "The direction of one PC (an eigenvector), drawn as a 64 x 64 picture. It shows which pixels change together.",
+        "\\[ S\\, v_j = \\lambda_j\\, v_j \\]"),
+      "Score" = paste(
+        "Where a photo sits on one PC. Each photo becomes K scores instead of 4,096 pixels.",
+        "\\[ z_j = \\langle x - \\bar{x},\\, v_j \\rangle \\]"),
+      "Weight (loading)" = paste(
+        "How much one pixel counts in one PC (red = positive, blue = negative in an eigenshoe).",
+        "The weights of one PC are scaled so their squares add up to 1:",
+        "\\[ \\sum_{k=1}^{4096} v_{kj}^2 = 1 \\]"),
+      "Variance explained" = paste(
+        "The share of the shoe-to-shoe difference that one PC captures. PC1 explains the most.",
+        "\\[ \\frac{\\lambda_j}{\\sum_k \\lambda_k} \\]"),
+      "Reconstruction" = paste(
+        "Rebuilding a photo from its first K scores. More PCs = closer to the original.",
+        "\\[ \\hat{x} = \\bar{x} + \\sum_{j=1}^{K} z_j\\, v_j \\]"),
+      "K" = paste(
+        "How many PCs we keep. Small K = blurry summary, large K = more detail but also more noise. We use K = 34.",
+        "\\[ x \\in \\mathbb{R}^{4096} \\;\\to\\; z \\in \\mathbb{R}^{K} \\]")
     ))
   )
 }
