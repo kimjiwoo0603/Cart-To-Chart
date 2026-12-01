@@ -18,7 +18,6 @@ BLACK = "#000000"   # 왼쪽 바, 간판
 BG = "#0B0B0B"      # 앱 바탕
 CARD = "#161616"    # 카드, 벽
 LINE = "#262626"    # 테두리, 줄눈
-GRAY = "#3A3A3A"    # 진열 상품 상자
 MUTED = "#8A8A8A"   # 흐린 글자
 TEXT = "#EDEDED"    # 기본 글자
 ORANGE = "#FF9900"
@@ -73,16 +72,27 @@ def _rect(fig, x0, x1, y0, y1, color, line=None, layer="above", opacity=1):
 # ------------------------------------------------------------
 # 1) 자동문
 # ------------------------------------------------------------
-# 진열대 3칸: (선반 이름, 상품 상자 6개의 높이) — 우리 프로젝트 데이터와 연결. 상품은 이모지 대신 도형 상자
+# 진열대 3칸: (선반 이름, 상품 이모지 6개) — 우리 프로젝트 데이터와 연결
 SHELVES = [
-    ("SHOES · PCA", (4.2, 3.4, 5.0, 3.0, 4.4, 3.8)),
-    ("REVIEWS · DATA 1", (5.2, 4.0, 3.2, 4.8, 3.6, 5.4)),
-    ("NEW FINDS · DATA 2", (3.4, 5.0, 4.2, 3.0, 5.4, 4.0)),
+    ("SHOES · PCA", "👟👠🥾🩴👞🧦"),
+    ("HOME · REVIEWS", "🍳☕️🛏️🧺🕯️🧴"),
+    ("GROCERY · NEW FINDS", "🍎🥛🍞🧀🥫🧃"),
 ]
 WALL = CARD            # 건물 외벽 (밤의 검정 매장)
-INSIDE = "#1F1D1A"     # 매장 안 (따뜻하게 어두운 조명색)
+INSIDE = "#2E2822"     # 매장 안 (따뜻한 조명색, 바깥보다 밝게)
 FULL = ([0, 100], [0, 60])          # 처음 보이는 범위 (가로 100 : 세로 60)
-INNER = ([30, 70], [15, 39])        # 문이 열린 뒤 확대되는 범위 (매장 안, 같은 비율)
+INNER = ([27.5, 72.5], [12, 39])    # 문이 열린 뒤 확대되는 범위 (진열대 3칸이 다 보이게, 같은 비율)
+
+
+def _split(items):
+    """이모지 중 두 글자짜리(예: 🛏️ = 침대+변형기호)를 한 개로 묶어 나눈다."""
+    out = []
+    for ch in items:
+        if ch == "\ufe0f" and out:
+            out[-1] += ch
+        else:
+            out.append(ch)
+    return out
 
 
 def _poly(xs, ys, color, line=None, width=3):
@@ -92,12 +102,8 @@ def _poly(xs, ys, color, line=None, width=3):
 
 
 def _glass(x0, x1):
-    """유리문 한 짝 = trace 5개: 유리, 반사광 2줄, 주황 안전선(테두리만), 손잡이."""
-    w = x1 - x0
+    """유리문 한 짝 = trace 3개: 유리, 주황 안전선(테두리만), 손잡이. (비스듬한 반사광은 없앰)"""
     out = [_poly([x0, x1, x1, x0, x0], [4, 4, 44, 44, 4], GLASS, "#4A4A4A")]
-    for a, b, op in ((0.15, 0.30, 0.10), (0.38, 0.45, 0.06)):      # 비스듬한 반사광
-        out.append(_poly([x0 + w * a, x0 + w * b, x0 + w * (b + 0.35), x0 + w * (a + 0.35), x0 + w * a],
-                         [4.5, 4.5, 43.5, 43.5, 4.5], f"rgba(255,255,255,{op})"))
     out.append(_poly([x0 + 0.4, x1 - 0.4, x1 - 0.4, x0 + 0.4, x0 + 0.4],
                      [6.2, 6.2, 7.2, 7.2, 6.2], "rgba(0,0,0,0)", ORANGE, 1.5))       # 안전선 = 주황 테두리
     hx = x1 - 2 if x0 < 50 else x0 + 2                              # 손잡이는 가운데 쪽
@@ -107,25 +113,11 @@ def _glass(x0, x1):
 
 
 def _moving(open_):
-    """움직이는 부분: 문 두 짝(10개) + 센서 불 + 안내 글씨. open_=True 면 열린 모습."""
+    """움직이는 부분: 문 두 짝(6개) + 센서 불. open_=True 면 열린 모습."""
     shift = 22 if open_ else 0
     sensor = go.Scatter(x=[50], y=[45.1], mode="markers", hoverinfo="skip",
                         marker=dict(size=10, color=ORANGE if open_ else "#4A4A4A"))
-    label = go.Scatter(x=[50], y=[2.05], mode="text", hoverinfo="skip",
-                       text=["<b>W E L C O M E</b>" if open_ else ""],
-                       textfont=dict(family=FONT, size=13, color=ORANGE))
-    return _glass(28 - shift, 50 - shift) + _glass(50 + shift, 72 + shift) + [sensor, label]
-
-
-def _light(on):
-    """문이 열린 뒤 매장 안에서 퍼지는 어둠 (앱 바탕색). 가운데 점에서 화면 전체로 커진다.
-    trace 2개: 바탕 다각형 + 환영 글씨."""
-    x0, x1, y0, y1 = (20, 80, 5, 50) if on else (50, 50, 27, 27)
-    glow = _poly([x0, x1, x1, x0, x0], [y0, y0, y1, y1, y0], BG)
-    text = go.Scatter(x=[50, 50], y=[29, 24.5], mode="text", hoverinfo="skip",
-                      text=["<b>WELCOME TO CART TO CHART MART</b>", "Press  Walk in  below"] if on else ["", ""],
-                      textfont=dict(family=FONT, size=[30, 18], color=[TEXT, ORANGE]))
-    return [glow, text]
+    return _glass(28 - shift, 50 - shift) + _glass(50 + shift, 72 + shift) + [sensor]
 
 
 def _cart(fig, cx, cy, s, color, width=3.5):
@@ -144,33 +136,30 @@ def _cart(fig, cx, cy, s, color, width=3.5):
 @lru_cache(maxsize=None)
 def door():
     """밤의 마트 정면 (화면 가득). 매트 위 PUSH TO OPEN 을 누르면 plotly 애니메이션으로
-    1) 센서 불이 켜지고 문 두 짝이 부드럽게 벽 속으로 열리고  2) 매장 안으로 확대되고
-    3) 안쪽 바탕이 화면 가득 퍼지며 환영 글씨가 뜬다 (그 아래 Walk in 버튼으로 입장).
+    1) 센서 불이 켜지고 문 두 짝이 부드럽게 벽 속으로 열리고  2) 불 켜진 매장 안(진열대)으로 확대된다.
+    그 아래 Walk in 버튼으로 입장.
     움직임은 브라우저 안에서 plotly 가 처리한다 (서버 왕복 없음, 깜박임 없음).
     처음 한 번만 만들고 lru_cache 로 재사용한다."""
     fig = _Fig()
 
-    # 매장 안: 어두운 바닥/벽, 천장 조명, 진열대 + 상품 상자
+    # 매장 안: 따뜻한 벽/바닥, 천장 조명, 진열대 + 상품 이모지
     _rect(fig, 28, 72, 4, 44, INSIDE, layer="below")
-    _rect(fig, 28, 72, 4, 9, "#171513", layer="below")
+    _rect(fig, 28, 72, 4, 9, "#3A332B", layer="below")                       # 바닥
     for lx in (36, 50, 64):
-        _rect(fig, lx - 3, lx + 3, 42, 42.6, "#FFE7BF", layer="below", opacity=0.8)
-    xs, ys, texts = [], [], []
-    for row, (name, heights) in enumerate(SHELVES):
+        _rect(fig, lx - 3, lx + 3, 42, 42.6, "#FFE7BF", layer="below")        # 조명
+    xs, ys, texts, sizes = [], [], [], []
+    for row, (name, items) in enumerate(SHELVES):
         y = 34 - row * 10.5
         _rect(fig, 30, 70, y - 0.8, y, "#55504A", layer="below")              # 선반 판
-        xs.append(50); ys.append(y - 2.2); texts.append(name)
-        for k, h in enumerate(heights):                                       # 상품 상자 6개
-            x0 = 31.2 + k * 6.5
-            _rect(fig, x0, x0 + 5, y, y + h, GRAY if k % 2 else "#4A4744", line="#5E5953", layer="below")
-    fig.add_trace(go.Scatter(x=xs, y=ys, mode="text", text=texts, hoverinfo="skip",
-                             textfont=dict(family=FONT, size=11, color=MUTED)))
+        xs.append(30.6); ys.append(y - 1.9); texts.append(name); sizes.append(11)   # 선반 이름 (왼쪽)
+        for k, item in enumerate(_split(items)):                              # 상품 이모지 6개
+            xs.append(31.8 + k * 6.65); ys.append(y + 2.3); texts.append(item); sizes.append(36)
+    fig.add_trace(go.Scatter(x=xs, y=ys, mode="text", text=texts, hoverinfo="skip", textposition="middle right",
+                             textfont=dict(family=FONT, size=sizes, color="#BDB5A8")))
 
-    # 움직이는 부분 (trace 1~12): 유리문 두 짝, 센서 불, 안내 글씨
+    # 움직이는 부분 (trace 1~7): 유리문 두 짝, 센서 불
     # 벽은 layout 도형(layer="above")이라 문이 열리면 벽 뒤로 숨는다
     for t in _moving(False):
-        fig.add_trace(t)
-    for t in _light(False):          # trace 13, 14: 마지막에 퍼지는 바탕 (처음엔 크기 0)
         fig.add_trace(t)
 
     # 바깥 벽 (문 양옆, 위)
@@ -188,17 +177,17 @@ def door():
     for x0 in (5, 77):
         fig.add_shape(type="rect", x0=x0, x1=x0 + 18, y0=12, y1=38, fillcolor="#1C1C1C",
                       line=dict(color="#3A3A3A", width=3), layer="above")
-    _rect(fig, 8, 20, 17, 33, BG, line=LINE)
+    _rect(fig, 8, 20, 17, 33, PAPER, line=LINE)                              # 밝은 종이 포스터
     fig.add_annotation(x=14, y=29.5, text="<b>FRESH<br>DATA</b>", showarrow=False,
-                       font=dict(family=FONT, size=15, color=TEXT))
+                       font=dict(family=FONT, size=15, color="#111111"))
     fig.add_annotation(x=14, y=21.5, text="<b>DAILY</b>", showarrow=False, bordercolor=ORANGE,
-                       borderwidth=1.5, borderpad=3, font=dict(family=FONT, size=12, color=ORANGE))
-    _rect(fig, 80, 92, 17, 33, BG, line=LINE)
+                       borderwidth=1.5, borderpad=3, font=dict(family=FONT, size=12, color="#B36B00"))
+    _rect(fig, 80, 92, 17, 33, PAPER, line=LINE)                             # 밝은 종이 차트
     for k, h in enumerate((4, 7, 5, 10, 13)):                                # 작은 막대그래프
         if k == 4:                                                           # 마지막 막대만 주황 테두리
-            _rect(fig, 81.6 + k * 2.1, 83.0 + k * 2.1, 19, 19 + h, "rgba(0,0,0,0)", line=ORANGE)
+            _rect(fig, 81.6 + k * 2.1, 83.0 + k * 2.1, 19, 19 + h, "rgba(0,0,0,0)", line="#B36B00")
         else:
-            _rect(fig, 81.6 + k * 2.1, 83.0 + k * 2.1, 19, 19 + h, "#5A5A5A")
+            _rect(fig, 81.6 + k * 2.1, 83.0 + k * 2.1, 19, 19 + h, "#555555")
     fig.add_annotation(x=86, y=34.5, text="TODAY'S CHART", showarrow=False,
                        font=dict(family=FONT, size=10, color=MUTED))
 
@@ -221,19 +210,18 @@ def door():
     _rect(fig, 0, 100, 0, 4, "#121212")
     _rect(fig, 38, 62, 0.7, 3.4, BLACK, line=LINE)
 
-    # 애니메이션: 장면 3개 (open = 문 열림, inside = 매장 안으로 확대, light = 안쪽 바탕이 퍼짐)
-    moving = list(range(1, 13))
+    # 애니메이션: 장면 2개 (open = 문 열림, inside = 불 켜진 매장 안으로 확대)
+    moving = list(range(1, 8))
     fig = _frame(fig, 600, *FULL)
     fig.frames = [go.Frame(name="open", data=_moving(True), traces=moving),
                   go.Frame(name="inside", layout=dict(xaxis=dict(range=INNER[0]),
-                                                      yaxis=dict(range=INNER[1]))),
-                  go.Frame(name="light", data=_light(True), traces=[13, 14])]
+                                                      yaxis=dict(range=INNER[1])))]
     fig.update_layout(updatemenus=[dict(            # PUSH TO OPEN: 검정 버튼 + 주황 테두리/글자
         type="buttons", showactive=False, x=0.5, y=0.035, xanchor="center", yanchor="middle",
         bgcolor=BLACK, bordercolor=ORANGE, borderwidth=1.5,
         font=dict(family=FONT, size=15, color=ORANGE), pad=dict(l=14, r=14, t=6, b=6),
         buttons=[dict(label="<b>PUSH TO OPEN</b>", method="animate",
-                      args=[["open", "inside", "light"], dict(frame=dict(duration=1300, redraw=False),
+                      args=[["open", "inside"], dict(frame=dict(duration=1300, redraw=False),
                                                      transition=dict(duration=1200, easing="cubic-in-out"),
                                                      mode="immediate")])])])
     return fig
