@@ -10,64 +10,134 @@
 # ============================================================
 search_ui <- function() {
   shiny::tabPanel("Shoe Search",
-    # tab_intro: 탭 맨 위 질문 카드 (R/ui_common.R)
-    tab_intro("Question: can 34 PCA scores find shoes that look like a chosen photo, and guess its category?",
-              "Pick a photo above and press Search."),
+    # CSS: 카드의 색상, 테두리, 여백, 그림자를 지정한다.
+    # 아래 문자열 안의 내용은 디자인 설정이며 검색 계산과는 별개이다.
+    shiny::tags$style(shiny::HTML("
+      .search-card { background:#fff; border:1px solid #dce3ec; border-radius:12px;
+        padding:16px; margin-bottom:18px; box-shadow:0 3px 10px rgba(20,40,60,.04); }
+      .search-card h4 { margin-top:0; font-weight:600; }
+      .search-muted { color:#64748b; }
+      .search-status { padding:14px 18px; border-radius:10px; background:#eef4ff; margin-bottom:18px; }
+      .search-status p { margin-bottom:5px; }
+      .search-results .search-status { padding:8px 12px; margin-bottom:10px; }
+      .search-results .search-status h4 { margin:0 0 4px; }
+      .search-results .search-status p { margin:0; }
+      .search-photo-grid, .search-ranking-grid { display:grid; gap:10px; }
+      .search-photo-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+      .search-photo-grid .search-card {
+        padding:6px; margin:0; text-align:center;
+      }
+      .search-photo-grid h4 { font-size:14px; margin-bottom:4px; }
+      .search-ranking-grid { grid-template-columns:minmax(0,3fr) minmax(0,2fr); }
+      .search-ranking-table { overflow-x:auto; }
+      .search-ranking-table table { margin-bottom:4px; }
+      .search-results .search-muted { font-size:12px; margin:4px 0; }
+      @media (max-width: 991px) {
+        .search-photo-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+        .search-ranking-grid { grid-template-columns:minmax(0,1fr); }
+      }
+    ")),
 
-    # toolbar: 입력창을 화면 위에 가로 한 줄로 (R/ui_common.R)
-    toolbar(col_widths = c(3, 4, 3, 2),
-        # 사진 출처 3가지 중 하나를 고르고, 고른 출처에 필요한 입력창만 아래에 보인다.
+    # sidebarLayout: 왼쪽은 입력창, 오른쪽은 결과 영역으로 배치한다.
+    shiny::sidebarLayout(
+      shiny::sidebarPanel(
+        # 사진 출처 3가지 중 하나를 고른다.
         # 서버에서는 input$search_src로 현재 선택값을 읽는다.
-        div(
-          shiny::selectInput("search_src",
-            info_label("Photo source", "Catalogue searches exclude the selected shoe itself. Upload: one shoe on a plain background (JPG/PNG)."),
-            c("Catalogue", "Self-check", "Upload")),
-          # conditionalPanel: 선택한 출처에 필요한 입력창만 화면에 표시한다.
-          shiny::conditionalPanel("input.search_src == 'Catalogue'",
-            shiny::numericInput("search_cat_id", "Catalogue id", 1, min = 1, max = 2000, step = 1)),
-          shiny::conditionalPanel("input.search_src == 'Self-check'",
-            shiny::selectInput("search_sc_file", "Self-check photo", choices = character(0))),
-          shiny::conditionalPanel("input.search_src == 'Upload'",
-            shiny::fileInput("search_photo", "Upload a shoe photo", accept = c(".jpg", ".jpeg", ".png"))),
-          shiny::uiOutput("search_notice")
+        shiny::radioButtons("search_src", "Photo source",
+          c("Catalogue", "Self-check", "Upload"), inline = TRUE),
+        # conditionalPanel: 선택한 출처에 필요한 입력창만 화면에 표시한다.
+        # Catalogue는 번호 입력, Self-check는 파일 선택, Upload는 업로드이다.
+        shiny::conditionalPanel("input.search_src == 'Catalogue'",
+          shiny::numericInput("search_cat_id", "Catalogue id", 1, min = 1, max = 2000, step = 1)),
+        shiny::conditionalPanel("input.search_src == 'Self-check'",
+          shiny::selectInput("search_sc_file", "Self-check photo", choices = character(0))),
+        shiny::conditionalPanel("input.search_src == 'Upload'",
+          shiny::fileInput("search_photo", "Upload a shoe photo", accept = c(".jpg", ".jpeg", ".png"))),
+        shiny::conditionalPanel(
+          "input.search_view == 'results'",
+          # K는 검색에 사용할 앞쪽 PC의 개수이다. 현재 기본값은 34이다.
+          # 원본 사진의 4096개 픽셀값을 앞 K개 PC 점수로 요약해서 비교한다.
+          # K가 크다고 검색 정확도가 반드시 좋아지는 것은 아니다.
+          shiny::sliderInput("search_K", "Number of PCs (K)", min = 1, max = 100, value = 34),
+          # 화면에는 Euclidean/Cosine을 표시하고,
+          # 계산에는 euclidean/cosine이라는 문자열 값을 전달한다.
+          shiny::selectInput("search_method", "Distance metric",
+            choices = c("Euclidean" = "euclidean", "Cosine" = "cosine"),
+            selected = "euclidean"),
+          shiny::helpText("Catalogue searches exclude the selected shoe itself."),
+          shiny::helpText("Upload: use one shoe on a plain background. JPG and PNG are accepted.")
         ),
-        # K는 검색에 사용할 앞쪽 PC의 개수이다. 현재 기본값은 34이다.
-        # info_label: 이름 옆 ⓘ 에 마우스를 올리면 설명이 뜬다 (tooltip)
-        shiny::sliderInput("search_K",
-          info_label("Number of PCs (K)",
-            "Each photo (4,096 pixels) is summarised by its first K PC scores. K = 34 gave the best leave-one-out accuracy."),
-          min = 1, max = 100, value = 34),
-        # 화면에는 Euclidean/Cosine을 표시하고, 계산에는 euclidean/cosine 문자열을 전달한다.
-        shiny::selectInput("search_method",
-          info_label("Distance",
-            "Euclidean = straight-line distance between score vectors. Cosine = 1 - cosine similarity (compares direction only)."),
-          choices = c("Euclidean" = "euclidean", "Cosine" = "cosine"),
-          selected = "euclidean"),
-        # 검색 버튼: 이 버튼을 눌러야 검색을 다시 계산한다 (서버의 eventReactive)
-        shiny::actionButton("search_go", "Search", icon = shiny::icon("magnifying-glass"),
-          class = "btn-primary w-100")
-    ),
-
-    # 아래 결과 화면. Output 함수들은 결과가 들어갈 빈 공간을 만든다.
-    # plotOutput은 renderPlot, tableOutput은 renderTable,
-    # uiOutput은 renderUI와 같은 ID로 연결된다.
-    shiny::uiOutput("search_prediction"),
-    # layout_columns: 카드 세 장을 한 줄에 나란히 (평균 신발은 Explain PCA 1단계에 있음)
-    layout_columns(col_widths = c(4, 4, 4),
-      plot_card("Selected photo", shiny::plotOutput("search_selected", height = "200px")),
-      plot_card("Best match",     shiny::plotOutput("search_best", height = "200px")),
-      plot_card(info_label("Rebuilt photo", "The selected photo rebuilt from only its first K PC scores."),
-                shiny::plotOutput("search_rebuilt", height = "200px"))
-    ),
-    # navset_card_tab: 같은 Top 5 결과를 사진/표 두 가지로 보기
-    navset_card_tab(title = "Top 5 closest shoes", full_screen = TRUE,
-      nav_panel("Photos", shiny::plotOutput("search_top5_photos", height = "190px")),
-      nav_panel("Table",
-        shiny::uiOutput("search_distance_note"),
-        shiny::tableOutput("search_top5"))
-    ),
-    shiny::p(class = "text-body-secondary small",
-      "Prediction = most frequent category in the top 5 (ties: nearest shoe).")
+        shiny::uiOutput("search_notice")
+      ),
+      # 오른쪽 결과 화면. Output 함수들은 결과가 들어갈 빈 공간을 만든다.
+      # plotOutput은 renderPlot, tableOutput은 renderTable,
+      # uiOutput은 renderUI와 같은 ID로 연결된다.
+      shiny::mainPanel(
+        shiny::tabsetPanel(id = "search_view",
+          shiny::tabPanel("Search results", value = "results",
+            shiny::br(),
+            shiny::div(class = "search-results",
+              shiny::uiOutput("search_prediction"),
+              shiny::div(class = "search-photo-grid",
+                shiny::div(class = "search-card", shiny::h4("Selected photo"),
+                  shiny::plotOutput("search_selected", height = "125px")),
+                shiny::div(class = "search-card", shiny::h4("Best match"),
+                  shiny::plotOutput("search_best", height = "125px")),
+                shiny::div(class = "search-card", shiny::h4("Average shoe"),
+                  shiny::plotOutput("search_average", height = "125px")),
+                shiny::div(class = "search-card", shiny::h4("Rebuilt photo"),
+                  shiny::plotOutput("search_rebuilt", height = "125px"))
+              ),
+              shiny::h4("Top 5 closest shoes"),
+              shiny::div(class = "search-ranking-grid",
+                shiny::div(
+                  shiny::plotOutput("search_top5_photos", height = "120px"),
+                  shiny::p(class = "search-muted",
+                    "Prediction uses the most frequent category in the top 5. Ties use the nearest shoe among tied categories.")
+                ),
+                shiny::div(class = "search-ranking-table",
+                  shiny::tableOutput("search_top5"))
+              ),
+              shiny::uiOutput("search_distance_note")
+            )
+          ),
+          shiny::tabPanel("PC score explanation", value = "explanation",
+            shiny::br(),
+            shiny::div(class = "search-card",
+              shiny::numericInput("search_explain_pc", "Principal component", 1,
+                                  min = 1, max = 1, step = 1),
+              shiny::strong(shiny::textOutput("search_pc_score", inline = TRUE)),
+              shiny::fluidRow(
+                shiny::column(6, shiny::h4("Selected photo"),
+                  shiny::plotOutput("search_explain_photo", height = "250px")),
+                shiny::column(6, shiny::h4("Pixel contributions"),
+                  shiny::plotOutput("search_pc_contributions", height = "250px"),
+                  shiny::div(style = paste0(
+                    "height:12px; border:1px solid #dce3ec;",
+                    "background:linear-gradient(to right,#2166ac,#ffffff,#b2182b);")),
+                  shiny::div(style = "display:flex; justify-content:space-between;",
+                    shiny::span("Negative"), shiny::span("0"), shiny::span("Positive"))
+                )
+              ),
+              shiny::p(class = "search-muted",
+                "Pixel contribution = (pixel intensity − catalogue mean) × PC weight.",
+                "The sum of all contributions is the PC score.")
+            )
+          ),
+          shiny::tabPanel("Accuracy comparison", value = "accuracy",
+            shiny::br(),
+            shiny::div(class = "search-card",
+              shiny::actionButton("search_run_evaluation", "Compare settings"),
+              shiny::p(class = "search-muted",
+                "Compare presets on the same labelled Self-check photos using Top 5 majority vote.",
+                "Unclassified photos count toward the total."),
+              shiny::uiOutput("search_evaluation_summary"),
+              shiny::div(style = "overflow-x:auto;", shiny::tableOutput("search_evaluation"))
+            )
+          )
+        )
+      )
+    )
   )
 }
 
@@ -120,6 +190,8 @@ search_server <- function(input, output, session, pca) {
   if (!is.finite(max_k) || max_k < 1) stop("PCA data contains no usable PCs.")
   if (length(max_k) == 1L && is.finite(max_k) && max_k >= 1)
     shiny::updateSliderInput(session, "search_K", max = max_k, value = min(34, max_k))
+
+  shiny::updateNumericInput(session, "search_explain_pc", max = max_k)
 
   # Self-check 정답 파일이 없으면 화면에 안내 문구를 보낸다.
   output$search_notice <- shiny::renderUI({
@@ -206,10 +278,18 @@ search_server <- function(input, output, session, pca) {
   # 사진, K, 거리 방식이 바뀌면 관련 검색 결과를 다시 계산한다.
   # result()를 여러 출력이 함께 사용하므로 같은 결과를 공유한다.
   # ==========================================================
-  # eventReactive: [Search] 버튼을 눌렀을 때만 다시 계산한다.
-  #   슬라이더를 움직이는 동안 매번 계산하지 않아서 빠르다.
-  #   ignoreNULL = FALSE: 앱을 처음 켰을 때는 버튼을 안 눌러도 기본값(id 1, K 34)으로 한 번 계산
-  result <- shiny::eventReactive(input$search_go, ignoreNULL = FALSE, {
+  predict_category <- function(matches) {
+    categories <- if ("category" %in% names(matches)) matches$category else
+      pca$meta$category[match(matches$id, pca$meta$id)]
+    categories <- as.character(utils::head(categories, 5L))
+    categories <- categories[!is.na(categories) & nzchar(categories)]
+    if (!length(categories)) return(NA_character_)
+    votes <- table(categories)
+    tied <- names(votes)[votes == max(votes)]
+    categories[which(categories %in% tied)[1L]]
+  }
+
+  result <- shiny::reactive({
     p <- photo()
     shiny::req(input$search_K)
     shiny::validate(shiny::need(input$search_K >= 1 && input$search_K <= max_k,
@@ -236,33 +316,12 @@ search_server <- function(input, output, session, pca) {
     # 반환값 r에는 matches, best_id, prediction, correct, reconstructed가 있다.
     # Euclidean은 점수 공간의 직선 거리, Cosine은 1-코사인 유사도이다.
     # 두 방식 모두 작을수록 가까우나 서로 다른 방식의 거리값을 직접 비교하면 안 된다.
-    # withProgress: 계산하는 동안 화면 오른쪽 아래에 진행 막대를 보여 준다
-    r <- shiny::withProgress(message = "Searching 2,000 shoes...", value = 0.5, {
-      search_shoe(p$x, pca, as.integer(input$search_K),
-                  exclude_id = p$exclude_id, true_category = p$truth,
-                  method = input$search_method)
-    })
-    # Resolve ties within the categories that actually have the highest count.
-    # 5-1. Top 5의 카테고리별 개수를 세고 다수결로 예측한다.
-    # 예: Boots 3개, Shoes 2개 -> Boots.
-    # Best match는 가장 가까운 한 장이고, 예측은 5장의 다수결이라 서로 다를 수 있다.
-    votes <- table(as.character(r$matches$category))
-    # 최다 득표가 동점이면 동점 카테고리에 속한 가장 가까운 신발을 고른다.
-    # 예: Boots 2 / Sandals 2 / Shoes 1이면 Boots 또는 Sandals 중에서 고른다.
-    tied <- names(votes)[votes == max(votes)]
-    r$prediction <- as.character(r$matches$category)[
-      which(as.character(r$matches$category) %in% tied)[1]]
+    r <- search_shoe(p$x, pca, as.integer(input$search_K),
+                    exclude_id = p$exclude_id, true_category = p$truth,
+                    method = input$search_method)
+    r$prediction <- predict_category(r$matches)
     # 실제 정답과 비교한다. 정답이 없으면 맞음/틀림 대신 NA(알 수 없음)이다.
     r$correct <- if (is.null(p$truth)) NA else r$prediction == p$truth
-    # 결과에 쓴 K와 사진 정답도 같이 저장 (버튼을 누른 순간의 값으로 그림 제목·정답 표시)
-    r$K <- as.integer(input$search_K)
-    r$truth <- p$truth
-    r$x <- p$x
-    r$src <- input$search_src
-    # showNotification: 검색이 끝나면 짧은 알림 (3초 뒤 사라짐)
-    #   (앱을 처음 켤 때의 자동 계산에서는 띄우지 않음: input$search_go 가 0)
-    if (input$search_go > 0)
-      shiny::showNotification(paste("Done: top 5 found with K =", r$K), duration = 3)
     r
   })
 
@@ -278,7 +337,7 @@ search_server <- function(input, output, session, pca) {
     } else {
       "Euclidean distance: straight-line distance between the first K PC score vectors. Smaller is closer; 0 means identical scores."
     }
-    shiny::p(class = "text-body-secondary", explanation,
+    shiny::p(class = "search-muted", explanation,
       "Distances from different metrics or K values should not be compared directly.")
   })
 
@@ -286,7 +345,7 @@ search_server <- function(input, output, session, pca) {
   # renderUI는 제목/문단 등을 조합한 화면 요소를 만들어 uiOutput에 넣는다.
   output$search_prediction <- shiny::renderUI({
     r <- result()
-    truth <- r$truth
+    truth <- photo()$truth
     prediction <- as.character(r$prediction)
     correct_text <- if (is.null(truth) || !length(truth) || is.na(truth[1]) || !nzchar(truth[1])) {
       "Correctness: unknown (no reference category)."
@@ -294,10 +353,8 @@ search_server <- function(input, output, session, pca) {
       paste0("Actual category: ", truth[1], " | ",
              if (length(prediction) && !is.na(prediction[1]) && prediction[1] == truth[1]) "Correct" else "Incorrect")
     }
-    # result_strip: 예측 결과를 한 줄 띠로 (R/ui_common.R). 틀리면 회색 줄
-    result_strip("Predicted category", paste(prediction, collapse = ", "),
-      correct_text, paste("Best match: catalogue id", r$best_id),
-      ok = !isFALSE(r$correct))
+    shiny::div(class = "search-status", shiny::h4(paste("Prediction:", paste(prediction, collapse = ", "))),
+      shiny::p(correct_text), shiny::p(paste("Best match: catalogue id", r$best_id)))
   })
 
   # Draw the same vector orientation used by the team's common helper.
@@ -323,9 +380,8 @@ search_server <- function(input, output, session, pca) {
   # par(mar=...)는 그림 여백이고, on.exit(par(old))는 그리기 설정을 되돌린다.
   # Selected: 사용자가 고른 원본 사진.
   output$search_selected <- shiny::renderPlot({
-    r <- result()
     old <- graphics::par(mar = c(0.5, 0.5, 2, 0.5)); on.exit(graphics::par(old))
-    draw_shoe(r$x, r$src)
+    draw_shoe(photo()$x, input$search_src)
   }, res = 96)
   # Best match: 가장 가까운 카탈로그 사진을 best_id로 찾아 표시한다.
   output$search_best <- shiny::renderPlot({
@@ -334,12 +390,17 @@ search_server <- function(input, output, session, pca) {
     old <- graphics::par(mar = c(0.5, 0.5, 2, 0.5)); on.exit(graphics::par(old))
     draw_shoe(read_photo(path), paste("Catalogue id", r$best_id))
   }, res = 96)
+  # Average: 카탈로그 전체 사진을 픽셀별로 평균한 사진이다.
+  output$search_average <- shiny::renderPlot({
+    old <- graphics::par(mar = c(0.5, 0.5, 2, 0.5)); on.exit(graphics::par(old))
+    draw_shoe(pca$mean, paste("Mean of", nrow(pca$meta), "catalogue photos"))
+  }, res = 96)
   # Rebuilt: 선택 사진을 앞 K개 PC로 복원한 사진이다.
   # Best match를 수정한 사진이 아니라 선택 사진의 PCA 복원 결과이다.
   output$search_rebuilt <- shiny::renderPlot({
     r <- result()
     old <- graphics::par(mar = c(0.5, 0.5, 2, 0.5)); on.exit(graphics::par(old))
-    draw_shoe(r$reconstructed, paste("K =", r$K))
+    draw_shoe(r$reconstructed, paste("K =", input$search_K))
   }, res = 96)
 
   # 6-3. Top 5를 표로 보여준다.
@@ -370,6 +431,133 @@ search_server <- function(input, output, session, pca) {
       draw_shoe(read_photo(path), paste0("#", i, " | id ", matches$id[i]))
     }
   })
+
+  # Explain how the selected photo projects onto a single PC.
+  pc_contributions <- shiny::reactive({
+    pc <- shiny::req(input$search_explain_pc)
+    shiny::validate(shiny::need(
+      is.finite(pc) && pc == floor(pc) && pc >= 1 && pc <= max_k,
+      "Choose a whole PC number within the available range."
+    ))
+    values <- (as.numeric(photo()$x) - pca$mean) * pca$rotation[, pc]
+    list(pc = pc, values = values, score = sum(values))
+  })
+
+  output$search_pc_score <- shiny::renderText({
+    contribution <- pc_contributions()
+    sprintf("PC%d score: %.3f", contribution$pc, contribution$score)
+  })
+
+  output$search_explain_photo <- shiny::renderPlot({
+    old <- graphics::par(mar = c(3, 1, 1, 1))
+    on.exit(graphics::par(old))
+    draw_shoe(photo()$x, "")
+  }, res = 96)
+
+  output$search_pc_contributions <- shiny::renderPlot({
+    contribution <- pc_contributions()
+    pixels <- vec_to_matrix(as.numeric(contribution$values))
+    limit <- max(abs(pixels))
+    scaled <- if (limit > 0) pixels / limit else pixels
+    palette <- grDevices::colorRampPalette(c("#2166ac", "#ffffff", "#b2182b"))(201L)
+    colors <- matrix(palette[round(100 * scaled) + 101L], nrow(pixels), ncol(pixels))
+    old <- graphics::par(mar = c(3, 1, 1, 1))
+    on.exit(graphics::par(old))
+    graphics::plot.new()
+    graphics::plot.window(c(0, 1), c(0, 1), asp = 1, xaxs = "i", yaxs = "i")
+    graphics::rasterImage(as.raster(colors), 0, 0, 1, 1, interpolate = FALSE)
+    graphics::rect(0, 0, 1, 1, border = "#dddddd")
+    graphics::mtext(sprintf("Color range: %+.2g to %+.2g", -limit, limit),
+                    side = 1, line = 1, cex = 0.8)
+  }, res = 96)
+
+  # Evaluate preset settings only when requested, using one shared set of photos.
+  evaluation <- shiny::eventReactive(input$search_run_evaluation, {
+    shiny::validate(shiny::need(!is.null(sc_labels),
+      "Add a valid data/selfcheck/labels.csv with photo and category columns."))
+    labels <- split(trimws(as.character(sc_labels$category)), sc_labels$photo)
+    labels <- lapply(labels, function(values) unique(values[!is.na(values) & nzchar(values)]))
+    filenames <- intersect(sc_files, names(labels)[lengths(labels) == 1L])
+    photos <- lapply(filenames, function(filename) {
+      tryCatch(read_photo(file.path("data", "selfcheck", filename)),
+               shiny.silent.error = function(error) NULL)
+    })
+    usable <- !vapply(photos, is.null, logical(1))
+    truth <- vapply(labels[filenames[usable]], function(values) values[1L], character(1))
+    photos <- photos[usable]
+    total <- length(photos)
+    shiny::validate(shiny::need(total > 0L,
+      "No readable Self-check photos have an unambiguous category label."))
+
+    baseline_k <- min(34L, max_k)
+    settings <- expand.grid(
+      K = sort(unique(pmin(c(5L, 10L, 20L, 34L, 50L), max_k))),
+      Distance = c("euclidean", "cosine"),
+      stringsAsFactors = FALSE
+    )
+    settings$Baseline <- settings$K == baseline_k & settings$Distance == "euclidean"
+    settings$Correct <- integer(nrow(settings))
+    settings$Unclassified <- integer(nrow(settings))
+
+    for (row in seq_len(nrow(settings))) {
+      k <- settings$K[row]
+      method <- settings$Distance[row]
+      if (method == "cosine") {
+        catalogue <- pca$scores[, seq_len(k), drop = FALSE]
+        enough_neighbors <- sum(rowSums(catalogue^2) > 0) >= 5L
+      }
+      predictions <- vapply(photos, function(pixels) {
+        if (method == "cosine" &&
+            (!enough_neighbors || sum(get_scores(pixels, pca, k)^2) == 0)) {
+          return(NA_character_)
+        }
+        result <- search_shoe(pixels, pca, k, exclude_id = NULL,
+                              true_category = NULL, method = method)
+        predict_category(result$matches)
+      }, character(1))
+      settings$Correct[row] <- sum(predictions == truth, na.rm = TRUE)
+      settings$Unclassified[row] <- sum(is.na(predictions))
+    }
+
+    settings$Total <- total
+    settings <- settings[order(-settings$Correct, settings$Unclassified,
+                               !settings$Baseline), ]
+    settings$Accuracy <- sprintf("%.1f%%", 100 * settings$Correct / total)
+    settings$Baseline <- ifelse(settings$Baseline, "Yes", "")
+    list(
+      table = settings[, c("K", "Distance", "Baseline", "Correct", "Total",
+                            "Accuracy", "Unclassified")],
+      skipped = length(sc_files) - total,
+      total = total
+    )
+  })
+
+  output$search_evaluation_summary <- shiny::renderUI({
+    results <- evaluation()
+    comparison <- results$table
+    baseline <- comparison[comparison$Baseline == "Yes", , drop = FALSE]
+    best <- comparison[comparison$Correct == max(comparison$Correct), , drop = FALSE]
+    describe <- function(rows) {
+      sprintf("K=%d · %s · %d/%d (%s)", rows$K, rows$Distance,
+              rows$Correct, rows$Total, rows$Accuracy)
+    }
+    shiny::tagList(
+      shiny::p(sprintf("Evaluated %d photo(s). Skipped %d with missing or conflicting labels or unreadable files.",
+                       results$total, results$skipped)),
+      shiny::fluidRow(
+        shiny::column(6, shiny::div(class = "search-status",
+          shiny::h4("Baseline"), shiny::p(describe(baseline)))),
+        shiny::column(6, shiny::div(class = "search-status",
+          shiny::h4(if (nrow(best) == 1L) "Best on Self-check" else "Joint best on Self-check"),
+          lapply(describe(best), shiny::p)))
+      )
+    )
+  })
+
+  output$search_evaluation <- shiny::renderTable({
+    shiny::req(!is.null(sc_labels))
+    evaluation()$table
+  }, striped = TRUE, rownames = FALSE)
 
   # Contract used by Explain PCA; do not rename these fields.
   # ==========================================================
