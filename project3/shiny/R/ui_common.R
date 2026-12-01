@@ -108,6 +108,28 @@ ctc_theme <- bs_theme(
     .aisle-row .q { font-size: .88rem; opacity: .7; }
     .aisle-row .go { color: #FF9900; }
 
+    /* Our Shoes 원목 신발장: 바깥 틀 + 안쪽 벽 + 선반 + 문 두 짝 (문은 탭을 열 때마다 양쪽으로 열림) */
+    .cabinet { position: relative; perspective: 1600px; padding: 16px 16px 26px; border-radius: 6px;
+      background: linear-gradient(180deg, #E8BE84, #D8A562); box-shadow: 0 14px 22px -10px rgba(0,0,0,.6); }
+    .cabinet-inside { background: linear-gradient(180deg, #B98547, #A8743A); padding: 4px 10px 0;
+      box-shadow: inset 0 6px 14px rgba(0,0,0,.35), inset 0 -2px 0 rgba(0,0,0,.2); min-height: 420px; }
+    .cabinet .shelf { border-bottom: 14px solid #E3B677; box-shadow: 0 6px 6px -4px rgba(0,0,0,.45);
+      margin: 0 -10px 0; padding: .9rem 1rem 0; }
+    .cabinet .shelf .plate { color: #3B2A17; border-color: #3B2A17; background: #F4E3C4; }
+    .cabinet .shoe-slot .cat { color: #2B1E10; opacity: .85; font-weight: 600; }
+    .cabinet .door { position: absolute; top: 16px; bottom: 26px; width: calc(50% - 16px); pointer-events: none;
+      background: repeating-linear-gradient(95deg, rgba(255,255,255,.05) 0 3px, rgba(0,0,0,.04) 3px 9px),
+                  linear-gradient(180deg, #EDC58C, #DCA866);
+      border: 1px solid #C08D4E; box-shadow: inset 0 0 0 6px rgba(255,255,255,.08); }
+    .cabinet .door::after { content: ''; position: absolute; top: 18%; width: 8px; height: 70px;
+      border-radius: 4px; background: linear-gradient(90deg, #8E8E8E, #F2F2F2, #9A9A9A); }
+    .cabinet .door.left  { left: 16px;  transform-origin: left center;  animation: door-left 1.4s ease-in-out .3s forwards; }
+    .cabinet .door.right { right: 16px; transform-origin: right center; animation: door-right 1.4s ease-in-out .3s forwards; }
+    .cabinet .door.left::after  { right: 14px; }
+    .cabinet .door.right::after { left: 14px; }
+    @keyframes door-left  { 80% { opacity: 1; } to { transform: rotateY(-100deg); opacity: 0; } }
+    @keyframes door-right { 80% { opacity: 1; } to { transform: rotateY(100deg);  opacity: 0; } }
+
     /* Our Shoes 신발장: 선반(아래 두꺼운 판) + 이름표 + 신발 */
     .shelf { display: flex; align-items: flex-end; gap: .7rem; padding: .8rem .6rem 0; margin-bottom: 1.1rem;
       border-bottom: 10px solid #3A3A3A; box-shadow: 0 8px 8px -6px rgba(0,0,0,.7); min-height: 120px; }
