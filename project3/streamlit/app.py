@@ -3,15 +3,15 @@
 # ------------------------------------------------------------
 # 규칙: Python만 사용 (HTML / JavaScript / CSS 직접 넣지 않기)
 #       -> unsafe_allow_html, components.html 쓰지 않음
-#       색은 .streamlit/config.toml, 마트 정면 그림은 design.py 의 plotly,
+#       색은 .streamlit/config.toml (검정 바탕, 주황은 글자/테두리만), 마트 정면 그림은 design.py 의 plotly,
 #       움직임 = plotly 애니메이션과 마우스 효과(브라우저 안에서 처리, 서버 계산 없음).
 # 실행: 이 폴더(project3/streamlit)에서  streamlit run app.py
 #
 # 콘셉트: "CART TO CHART MART" 의 팀 파일철
 #   - 인트로: 화면 가득 마트 정면. 간판의 PUSH TO OPEN -> 문이 열리고 안으로 확대 -> Walk in 으로 입장
 #   - 왼쪽 = 내 장바구니(목차). 페이지 하나가 상품 하나, 둘러본 상품은 체크 표시
-#   - 입구의 바코드: 마우스를 올리면 빨간 스캔선, 누르면 SCANNED 후 그 진열대로 이동
-#   - 각 페이지 맨 위 가격표 = 한 줄 결론
+#   - 입구의 바코드: 마우스를 올리면 빨간 스캔선, 아래 Scan 버튼(스캐너 아이콘)을 누르면 SCANNED 후 그 진열대로 이동
+#   - 각 페이지 맨 위 가격표 = 한 줄 결론, 맨 아래 = 이전/다음 통로 버튼
 # ============================================================
 
 import time
@@ -22,7 +22,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from design import FIXED, NAVY, ORANGE, barcode, center, door, line, sign
+from design import FIXED, ORANGE, TEXT, barcode, center, door, line, sign
 
 st.set_page_config(page_title="Cart To Chart Mart", page_icon=":material/shopping_cart:",
                    layout="wide", initial_sidebar_state=250)   # 숫자 = 왼쪽 바 너비(px)
@@ -91,7 +91,8 @@ def today_receipt():
 # (주의) 이 그림에는 on_select 를 걸지 않는다. 걸면 애니메이션 중 앱이 다시 실행돼 문이 닫힌 그림으로 돌아간다.
 def intro_door():
     st.plotly_chart(door(), config=FIXED)
-    if st.button("Walk in", icon=":material/shopping_cart:", type="primary", width="stretch"):
+    # type="primary" 는 주황으로 꽉 찬 버튼이 되므로 기본 버튼(테두리만) 사용
+    if st.button("Walk in", icon=":material/shopping_cart:", width="stretch"):
         st.session_state.intro_done = True
         st.rerun()
 
@@ -125,35 +126,44 @@ def page_header(no, section, title, question, owners):
 
 
 def price_tag(slot, answer):
-    slot.warning(f"**TODAY'S ANSWER** — {answer}", icon=":material/sell:")
+    """가격표 = 회색 상자 + 주황 글자 제목 (주황으로 채우지 않음)."""
+    with slot.container(border=True):
+        st.markdown(f":orange[:material/sell: **TODAY'S ANSWER**]  \n{answer}")
 
 
-def footer():
+def footer(current):
+    """맨 아래: 이전 통로 / 다음 통로 버튼 -> 순서대로 둘러보기 쉽게."""
+    keys = [k for k, *_ in ITEMS]
+    i = keys.index(current)
     st.divider()
-    left, right = st.columns([4, 1])
-    left.caption(f"CART TO CHART MART  ·  pages visited {len(st.session_state.visited)} of {len(ITEMS)}  ·  "
-                 "Ewha Statistical Graphics with Big Data  ·  Fall 2026")
-    if right.button("Replay opening", icon=":material/replay:", type="tertiary"):
+    prev_col, mid, next_col = st.columns([2, 3, 2])
+    if i > 0:
+        prev_col.page_link(PAGES[keys[i - 1]], label=f"Back: {ITEMS[i - 1][1]}", icon=":material/arrow_back:")
+    if i < len(keys) - 1:
+        next_col.page_link(PAGES[keys[i + 1]], label=f"Next: {ITEMS[i + 1][1]}", icon=":material/arrow_forward:")
+    mid.caption(f"CART TO CHART MART  ·  pages visited {len(st.session_state.visited)} of {len(ITEMS)}  ·  "
+                "Ewha Statistical Graphics with Big Data  ·  Fall 2026")
+    if mid.button("Replay opening", icon=":material/replay:", type="tertiary"):
         st.session_state.intro_done = False
         st.switch_page(PAGES["Entrance"])
 
 
 def item_card(key, name, text):
-    """입구의 상품 카드. 바코드에 마우스를 올리면 빨간 스캔선, 누르면 SCANNED 후 그 페이지로 이동.
-    아래 Add to cart 링크로도 이동할 수 있다."""
+    """입구의 상품 카드. 바코드 그림에 마우스를 올리면 빨간 스캔선이 생기고,
+    아래 Scan 버튼(바코드 스캐너 아이콘)을 누르면 SCANNED 그림으로 바뀐 뒤 그 페이지로 이동한다.
+    (예전에는 바코드 그림 자체를 클릭해서 plotly '점 선택'으로 받았는데, 점에서 조금만 벗어나거나
+     같은 곳을 다시 누르면 선택이 풀려서 이동이 안 됐다 -> 항상 확실히 반응하는 st.button 으로 바꿈)"""
     no, title = name.split(maxsplit=1)
     code = f"8801{no}"
     with st.container(border=True, height="stretch"):
-        st.badge(f"AISLE {no}", color="orange")
-        st.markdown(f"**{title}**")
+        st.markdown(f":orange[AISLE {no}]  \n**{title}**")
         st.caption(text)
-        slot = st.empty()
-        event = slot.plotly_chart(barcode(code), key=f"scan_{key}", on_select="rerun",
-                                  selection_mode="points", config=FIXED)
-        st.page_link(PAGES[key], label="Add to cart", icon=":material/add_shopping_cart:")
-    if event.selection.points:                       # 바코드를 눌렀다
+        slot = st.empty()                            # 바코드 그림 자리 (스캔 후 SCANNED 그림으로 교체)
+        slot.plotly_chart(barcode(code), config=FIXED)
+        scanned = st.button("Scan", key=f"scan_{key}", icon=":material/barcode_scanner:", width="stretch")
+    if scanned:
         slot.plotly_chart(barcode(code, done=True), config=FIXED)
-        time.sleep(0.35)
+        time.sleep(0.25)                             # SCANNED 를 잠깐 보여 주고 이동
         st.switch_page(PAGES[key])
 
 
@@ -171,8 +181,8 @@ def page_entrance():
     st.markdown("##### We shop through what people **buy**, **search** and **say** online, "
                 "and check out with charts.")
 
-    st.subheader("Pick an item to walk into its aisle", divider="orange")
-    st.caption("Hover a barcode to scan it, tap to walk in.")
+    st.subheader("Pick an aisle", divider="orange")
+    st.caption("Hover a barcode to see the scanner line, then press Scan to walk in.")
     for col, (key, name, text, _) in zip(st.columns(4), ITEMS[1:]):
         with col:
             item_card(key, name, text)
@@ -183,33 +193,13 @@ def page_entrance():
         st.subheader("Today's receipt", divider="orange")
         st.code("\n".join(today_receipt()), language=None)
     with right:
-        st.subheader("Today's specials", divider="orange")
-        s1, s2 = st.columns(2)
-        with s1.container(border=True):
-            st.metric("Reviews on our shelves", f"{TOTAL_REVIEWS:,}",
-                      chart_data=weekly_total["review_count"].tail(52), chart_type="area",
-                      help="Small chart: the last 52 weeks")
-        peak = weekly_total.loc[weekly_total["review_count"].idxmax()]
-        with s2.container(border=True):
-            st.metric("Busiest shopping week", f"{peak['week']:%Y-%m-%d}",
-                      help=f"{int(peak['review_count']):,} reviews that week")
+        st.subheader("How to shop here", divider="orange")
         with st.container(border=True):
-            st.markdown("**Store traffic** · reviews per week, all aisles")
-            fig = px.area(weekly_total, x="week", y="review_count",
-                          labels={"week": "Week", "review_count": "Reviews per week"})
-            fig.add_annotation(x=peak["week"], y=peak["review_count"], text="Busiest week",
-                               showarrow=True, arrowhead=2, arrowcolor=ORANGE, font=dict(color=ORANGE))
-            fig.update_traces(line_color=NAVY, fillcolor="rgba(35,47,62,0.15)")
-            fig.update_layout(margin=dict(l=10, r=10, t=20, b=10), height=260)
-            st.plotly_chart(fig, width="stretch")
-
-    st.subheader("How to shop here", divider="orange")
-    h1, h2, h3 = st.columns(3)
-    h1.info("**Open your cart** at the left: every section is one item.", icon=":material/shopping_cart:")
-    h2.info("**Read the price tag**: every section starts with its answer.", icon=":material/sell:")
-    h3.info("**Use the controls**: charts update instantly.", icon=":material/tune:")
-    footer()
-
+            st.markdown(":orange[**1**]  **Scan an aisle** above, or open **My cart** at the left.")
+            st.markdown(":orange[**2**]  **Read the price tag** at the top: every aisle starts with its answer.")
+            st.markdown(":orange[**3**]  **Use the controls**: charts update instantly.")
+            st.markdown(":orange[**4**]  **Next aisle** at the bottom of each page takes you through in order.")
+    footer("Entrance")
 
 
 # ============================================================
@@ -244,7 +234,7 @@ def page_pca():
     t1.container(border=True).markdown("**Eigenshoe**  \n(to be written)")
     t2.container(border=True).markdown("**PC1 / PC2**  \n(to be written)")
     t3.container(border=True).markdown("**Score vs weight**  \n(to be written)")
-    footer()
+    footer("PCA")
 
 
 # ============================================================
@@ -258,7 +248,10 @@ def page_data1():
     types = sorted(reviews["product_type"].unique())
     with st.container(border=True):
         f1, f2 = st.columns([3, 1])
-        chosen = f1.multiselect("Put product types in your cart", types, default=types[:3])
+        # pills: 고른 상품은 주황 테두리/글자로만 표시 (multiselect 는 주황으로 꽉 찬 꼬리표가 생겨서 바꿈)
+        chosen = f1.pills("Put product types in your cart", types, default=types[:3],
+                          selection_mode="multi", format_func=lambda t: t.replace("_", " ").title())
+        chosen = chosen or []
         measure = f2.segmented_control(
             "Show", ["review_count", "avg_rating"], default="review_count",
             format_func=lambda m: "Reviews" if m == "review_count" else "Rating")
@@ -267,7 +260,7 @@ def page_data1():
     sub = reviews[reviews["product_type"].isin(chosen)]
     if sub.empty or measure is None:
         price_tag(tag, "your cart is empty. Add at least one product type.")
-        footer()
+        footer("Data 1")
         return
 
     peak = sub.loc[sub["review_count"].idxmax()]
@@ -300,9 +293,19 @@ def page_data1():
         lines += ["-" * 24, line("TOTAL", f"{totals.sum():,}", 24)]
         st.code("\n".join(lines), language=None)
 
+    with st.expander("Whole store · reviews per week, all product types"):   # 입구에서 옮겨 온 전체 그래프
+        peak_all = weekly_total.loc[weekly_total["review_count"].idxmax()]
+        fig = px.area(weekly_total, x="week", y="review_count",
+                      labels={"week": "Week", "review_count": "Reviews per week"})
+        fig.add_annotation(x=peak_all["week"], y=peak_all["review_count"], text="Busiest week",
+                           showarrow=True, arrowhead=2, arrowcolor=ORANGE, font=dict(color=ORANGE))
+        fig.update_traces(line_color=TEXT, fillcolor="rgba(237,237,237,0.12)")
+        fig.update_layout(margin=dict(l=10, r=10, t=20, b=10), height=260)
+        st.plotly_chart(fig, width="stretch")
+
     st.subheader("What did we find?", divider="orange")
     st.container(border=True).write("(Findings and insights will be written here.)")
-    footer()
+    footer("Data 1")
 
 
 # ============================================================
@@ -323,7 +326,7 @@ def page_data2():
     with st.container(border=True):
         st.markdown("**What did we learn**")
         st.write("(Insights)")
-    footer()
+    footer("Data 2")
 
 
 # ============================================================
@@ -359,7 +362,7 @@ def page_ai():
         with col.container(border=True, height="stretch"):
             st.markdown(f"**{name}**")
             st.write("(1-2 paragraphs)")
-    footer()
+    footer("AI")
 
 
 # ---------------- 페이지 등록 ----------------
