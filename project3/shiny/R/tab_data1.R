@@ -32,6 +32,7 @@ d1_perf     <- d1_read("eot_clf_perf.csv")           # 측정기 성능
 d1_words    <- d1_read("eot_clf_words.csv")          # 분류기가 고른 단어
 d1_llm      <- d1_read("eot_rates.csv")              # LLM 감정 비율 (11번)
 d1_model    <- d1_read("eot_clf_model.csv")          # 분류기 전체: 단어 73,550개의 idf, 계수 (+ 첫 줄 절편)
+d1_nrc      <- d1_read("eot_nrc_emotion.csv")        # NRC 감정 사전 (Mohammad & Turney): 단어 4,463개 x Plutchik 8감정
 
 # 이름표: 코드 이름 -> 화면 이름
 d1_names <- c(TOILET_PAPER = "Toilet paper", SURFACE_CLEANING_WIPE = "Wipes",
@@ -72,6 +73,25 @@ d1_score <- function(text) {
   hit$contrib <- w * hit$coef
   list(p = plogis(d1_intercept + sum(hit$contrib)), words = hit[order(-abs(hit$contrib)), ])
 }
+
+# ---- 직접 쓴 리뷰의 감정 단어 (NRC 감정 사전) ----------------
+# 분류기는 "별점"을 맞히는 모델이라 감정 단어(angry 등)에는 약함 -> 감정은 사전으로 따로 보여 줌
+# 단어를 사전에서 찾아 감정별로 센다. 부정어("not happy")는 구분 못 함 (사전 방식의 한계)
+d1_emotion_order <- c("anger", "disgust", "fear", "sadness", "surprise", "anticipation", "trust", "joy")
+d1_emotions <- function(text) {
+  low <- tolower(text)
+  tok <- regmatches(low, gregexpr("[a-z']+", low))[[1]]
+  hit <- d1_nrc[d1_nrc$word %in% tok, ]
+  data.frame(emotion = factor(d1_emotion_order, levels = rev(d1_emotion_order)),
+             n = sapply(d1_emotion_order, function(e) sum(hit$emotion == e)),
+             words = sapply(d1_emotion_order, function(e) paste(hit$word[hit$emotion == e], collapse = ", ")))
+}
+
+# 예시 리뷰 3개 (버튼을 누르면 입력창에 넣고 바로 채점)
+d1_examples <- c(
+  Complaint = "Two pieces were missing and the box was damaged. Waste of money, I returned it.",
+  Praise    = "Love this puzzle! Great quality, the pieces fit perfectly and my kids had so much fun.",
+  Mixed     = "I was happy with how evenly the pan bakes, but the coating started peeling after a month. Disappointed.")
 
 # 구간 이름 (화면용)
 d1_phase_names <- c(pre8 = "8 weeks before", spike4 = "Spike (4 weeks)",
@@ -225,20 +245,27 @@ data1_ui <- function() {
       # ---- 5. Try it yourself: 직접 리뷰를 써서 분류기에 넣어 보기 ----
       #   버튼을 눌렀을 때만 계산 (eventReactive)
       nav_panel("Try it yourself",
-        tab_intro("Write a review and see what our classifier thinks.",
-                  "It reads only the words, using what it learned from 51,680 star-rated reviews in 2018."),
-        layout_columns(col_widths = c(5, 7),
+        tab_intro("Write a review and see how it is read in two ways.",
+                  "Our classifier predicts the star rating from the words. An emotion dictionary finds the feeling words."),
+        layout_columns(col_widths = c(4, 8),
           card(card_header("Your review"),
-            textAreaInput("data1_text", NULL, rows = 6, width = "100%",
-              value = "The puzzle arrived fast but two pieces were missing. Really disappointed."),
-            actionButton("data1_score", "Read my review", icon = icon("magnifying-glass"), class = "btn-primary"),
-            p(class = "small text-body-secondary mt-3",
-              "Try changing one word, for example 'disappointed' to 'happy', and press the button again.")),
+            textAreaInput("data1_text", NULL, rows = 6, width = "100%", value = d1_examples[["Complaint"]]),
+            p(class = "small text-body-secondary",
+              "Write it like an Amazon review: what happened to the product, and how you felt."),
+            div(class = "d-flex gap-2 flex-wrap mb-3",
+                span(class = "small text-body-secondary align-self-center", "Examples:"),
+                lapply(names(d1_examples), function(k)
+                  actionButton(paste0("data1_ex_", k), k, class = "btn-ghost btn-sm"))),
+            actionButton("data1_score", "Read my review", icon = icon("magnifying-glass"), class = "btn-primary")),
           div(
             uiOutput("data1_try_strip"),
-            plot_card("Words that moved the score",
-                      plotOutput("data1_try_words", height = 340),
-                      footer = "Orange bars push towards a 1-2 star review, grey bars push away. Words the classifier never saw in training are ignored.")
+            layout_columns(col_widths = c(6, 6),
+              plot_card("Star rating: words that moved the score",
+                        plotOutput("data1_try_words", height = 340),
+                        footer = "Orange = towards 1-2 stars, grey = away. Learned from 51,680 star-rated 2018 reviews."),
+              plot_card("Emotion words (NRC dictionary, 8 emotions)",
+                        plotOutput("data1_try_emotions", height = 340),
+                        footer = "Same 8 emotions as our LLM analysis. A dictionary cannot read 'not happy', which is why our main analysis used an LLM."))
           )
         )
       ),
@@ -335,7 +362,16 @@ data1_server <- function(input, output, session) {
   observeEvent(input$data1_guess_next, nav_select("data1_nav", "Overview"))
 
   # ---- 5. Try it yourself ----
-  try_result <- eventReactive(input$data1_score, d1_score(input$data1_text), ignoreNULL = FALSE)
+  # 채점할 글: 버튼(Read my review)을 누르거나 예시 버튼을 누를 때만 바뀜
+  try_text <- reactiveVal(d1_examples[["Complaint"]])
+  observeEvent(input$data1_score, try_text(input$data1_text))
+  lapply(names(d1_examples), function(k)
+    observeEvent(input[[paste0("data1_ex_", k)]], {
+      updateTextAreaInput(session, "data1_text", value = d1_examples[[k]])
+      try_text(d1_examples[[k]])
+    }))
+  try_result  <- reactive(d1_score(try_text()))
+  try_emotion <- reactive(d1_emotions(try_text()))
   output$data1_try_strip <- renderUI({
     r <- try_result()
     neg <- r$p > .5
@@ -344,6 +380,18 @@ data1_server <- function(input, output, session) {
                  if (neg) "Counted as a negative review" else "Not counted as negative",
                  paste(nrow(r$words), "known words and word pairs used"), ok = neg)
   })
+  output$data1_try_emotions <- renderPlot({
+    e <- try_emotion()
+    validate(need(sum(e$n) > 0, "No emotion words found. Try words like angry, love, worried or surprised."))
+    neg_emo <- c("anger", "disgust", "fear", "sadness")
+    ggplot(e, aes(x = n, y = emotion, fill = emotion %in% neg_emo)) +
+      geom_col(width = .6) +
+      geom_text(aes(label = words), hjust = -.08, size = 4.2, color = if (is_dark()) "#CFCFCF" else "#333333") +
+      scale_fill_manual(values = c(`TRUE` = "#FF9900", `FALSE` = "#6B6B6B"), guide = "none") +
+      scale_x_continuous(breaks = function(l) seq(0, max(l), 1), expand = expansion(mult = c(0, .9))) +
+      labs(x = "Emotion words found", y = NULL) +
+      d1_theme(is_dark())
+  }, bg = "transparent")
   output$data1_try_words <- renderPlot({
     w <- head(try_result()$words, 12)
     validate(need(nrow(w) > 0, "None of these words were seen in training. Try a longer review."))
