@@ -35,13 +35,15 @@ ctc_theme <- bs_theme(
     .navbar .navbar-brand .brand-accent { color: #FF9900; }
     .tab-intro { border-left: 5px solid #FF9900; }
     .hero { background: linear-gradient(120deg, #232F3E 0%, #2F4157 100%); color: #FFFFFF; }
-    .hero h1 { font-weight: 800; margin-bottom: .25rem; }
+    .hero h2 { font-weight: 800; }
     .hero .lead { color: rgba(255,255,255,.8); }
-    .hero .aisle { display: inline-block; border: 1px solid rgba(255,153,0,.6); color: #FF9900;
-                   border-radius: 999px; padding: .15rem .7rem; margin: .2rem .3rem 0 0; font-size: .85rem; }
+    .hero-stat .num { font-size: 1.9rem; font-weight: 700; color: #FF9900; line-height: 1.1; }
+    .hero-stat { color: rgba(255,255,255,.8); font-size: .9rem; }
     .shoe-tile { text-align: center; font-size: .85rem; }
     .shoe-tile img { width: 100%; max-width: 140px; border-radius: .5rem; background: #FFFFFF; }
-    .tab-intro .intro-q { font-weight: 600; margin-bottom: .25rem; }
+    .tab-intro .intro-q { font-weight: 600; margin-bottom: 0; }
+    .tab-intro .card-body { padding: .7rem 1rem; }
+    .step-text { font-size: 1.05rem; line-height: 1.6; border-left: 3px solid #FF9900; padding-left: 1rem; }
     .btn-primary { color: #232F3E; font-weight: 600; }
     .shiny-notification { border-left: 5px solid #FF9900; }
     /* 다크 모드: 배경은 네이비 계열, 카드 제목과 사이드바 제목에 오렌지 포인트 */
@@ -80,7 +82,7 @@ tab_intro <- function(question, answer = NULL) {
   card(class = "tab-intro",
     card_body(
       p(class = "intro-q", question),
-      if (!is.null(answer)) p(class = "text-body-secondary mb-0", answer)
+      if (!is.null(answer)) p(class = "text-body-secondary mb-0 mt-1", answer)
     )
   )
 }
@@ -110,4 +112,17 @@ terms_box <- function(terms, title = "Key terms") {
     do.call(accordion, c(list(open = FALSE),
       unname(Map(function(t, d) accordion_panel(t, p(d)), names(terms), terms))))
   )
+}
+
+# ---- 6. 단계 이동 버튼 ([Previous] / [Next]) -------------------
+# navset 의 id, 단계 제목들, 이전/다음 버튼 id 를 받아서
+# 버튼을 누르면 앞/뒤 단계로 nav_select() 한다. (Explain PCA 에서 사용)
+step_nav_server <- function(input, nav_id, steps, prev_id, next_id) {
+  move <- function(by) {
+    now <- match(input[[nav_id]], steps)
+    if (is.na(now)) now <- 1
+    nav_select(nav_id, steps[min(max(now + by, 1), length(steps))])
+  }
+  observeEvent(input[[prev_id]], move(-1))
+  observeEvent(input[[next_id]], move(+1))
 }

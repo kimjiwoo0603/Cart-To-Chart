@@ -16,11 +16,6 @@ ourshoes_ui <- function() {
   tabPanel("Our Shoes",
     tab_intro("Question: can our app recognize real shoes it has never seen?",
               "Our own photos are converted to 64 x 64 grayscale like an upload, then searched in the catalogue."),
-    # 갤러리: 카드 안에서 사진 타일이 화면 너비에 맞게 자동 줄바꿈
-    card(full_screen = TRUE,
-      card_header(icon("users"), "Our shoes (team photos)"),
-      uiOutput("ourshoes_gallery")
-    ),
     layout_sidebar(
       sidebar = sidebar(title = "Pick one of our shoes",
         uiOutput("ourshoes_pick"),
@@ -37,6 +32,11 @@ ourshoes_ui <- function() {
           nav_panel("Table", tableOutput("ourshoes_top5"))
         )
       )
+    ),
+    # 갤러리: 팀원 사진 전체 (결과 아래에, 작은 타일로 자동 줄바꿈)
+    card(full_screen = TRUE,
+      card_header("All our shoes (team photos)"),
+      uiOutput("ourshoes_gallery")
     )
   )
 }
@@ -69,7 +69,7 @@ ourshoes_server <- function(input, output, session, pca) {
   output$ourshoes_gallery <- renderUI({
     if (is.null(info)) return(p("data/our_shoes/ 에 사진을 넣어 주세요."))
     # layout_column_wrap: 타일 최소 너비 130px, 화면이 넓으면 한 줄에 더 많이
-    do.call(layout_column_wrap, c(list(width = "130px", fill = FALSE),
+    do.call(layout_column_wrap, c(list(width = "100px", fill = FALSE),
       lapply(seq_len(nrow(info)), function(i)
         ourshoes_card(file.path("our_shoes", info$file[i]),
                       paste(info$name[i], "-", info$category[i])))))

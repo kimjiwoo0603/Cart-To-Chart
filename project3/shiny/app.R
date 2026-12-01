@@ -59,6 +59,10 @@ server <- function(input, output, session) {
   # Shoe Search에서 고른 사진과 K를 돌려받아 Explain PCA에 넘긴다
   selected <- search_server(input, output, session, pca)
   explain_server(input, output, session, pca, selected)
+  # Explain PCA 의 [Previous]/[Next] 버튼 (R/ui_common.R)
+  step_nav_server(input, "explain_steps",
+    c("1. Average", "2. Score map", "3. Eigenshoes", "4. Scores", "5. Rebuild", "6. Why K = 34?"),
+    "explain_prev", "explain_next")
   ourshoes_server(input, output, session, pca)
   data1_server(input, output, session)
   data2_server(input, output, session)
