@@ -98,6 +98,15 @@ ctc_theme <- bs_theme(
     .d1-step { display: flex; gap: .7rem; align-items: flex-start; }
     .d1-step > i, .d1-step > svg { color: #FF9900; font-size: 1.3rem; margin-top: .15rem; }
 
+    /* Data 1 Try it: 별 5개 (회색 위에 오렌지를 별점만큼 겹침) + 긍정/부정 막대 */
+    .d1-stars-row { display: flex; align-items: baseline; gap: 1rem; margin-bottom: .6rem; }
+    .d1-stars { position: relative; display: inline-block; font-size: 2.6rem; line-height: 1; color: #3A3A3A; }
+    .d1-of { font-size: 1.1rem; opacity: .6; font-weight: 400; }
+    .d1-stars .on { position: absolute; left: 0; top: 0; overflow: hidden; white-space: nowrap; color: #FF9900; }
+    .d1-tone { display: flex; height: 30px; border-radius: 6px; overflow: hidden; font-size: .85rem; font-weight: 600; margin-bottom: .4rem; }
+    .d1-tone .pos { background: #6B6B6B; color: #FFFFFF; display: flex; align-items: center; padding-left: .6rem; white-space: nowrap; }
+    .d1-tone .neg { background: #FF9900; color: #111111; display: flex; align-items: center; justify-content: flex-end; padding-right: .6rem; white-space: nowrap; }
+
     /* Home */
     .home-title { font-size: 3rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; }
     .home-title .accent-text { color: #FF9900; }

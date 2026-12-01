@@ -1,0 +1,6 @@
+metric,value
+star_mae,0.5229
+star_mae_baseline,1.021
+star_within1,0.8395
+star_exact,0.5989
+n_star,55099.0
