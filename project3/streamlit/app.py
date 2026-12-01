@@ -86,13 +86,14 @@ def today_receipt():
 
 
 # ---------------- 인트로: 자동문 ----------------
-# 화면 가득 마트 정면(design.door). 간판의 PUSH TO OPEN 을 누르면 문이 열리고 매장 안으로 확대된다.
+# 화면 가득 마트 정면(design.door). 유리문의 PUSH TO OPEN 을 누르면 문이 열리고 매장 안으로 확대된다.
 # 움직임은 plotly 가 브라우저 안에서 처리 -> 부드럽고 깜박임 없음, 서버 계산 0.
 # (주의) 이 그림에는 on_select 를 걸지 않는다. 걸면 애니메이션 중 앱이 다시 실행돼 문이 닫힌 그림으로 돌아간다.
 def intro_door():
     st.plotly_chart(door(), config=FIXED)
-    # type="primary" 는 주황으로 꽉 찬 버튼이 되므로 기본 버튼(테두리만) 사용
-    if st.button("Walk in", icon=":material/shopping_cart:", width="stretch"):
+    # 레드카펫 바로 아래, 화면 폭 가득 큰 버튼 -> 카펫을 따라 걸어 들어가는 느낌.
+    # (버튼 색은 Python 설정으로 빨강을 줄 수 없어서 테두리 버튼 + 걷는 사람 아이콘)
+    if st.button("**WALK IN** · on the red carpet", icon=":material/directions_walk:", width="stretch"):
         st.session_state.intro_done = True
         st.rerun()
 

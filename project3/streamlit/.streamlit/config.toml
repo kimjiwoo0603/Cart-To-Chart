@@ -34,3 +34,6 @@ secondaryBackgroundColor = "#161616"  # 지금 페이지 줄
 textColor = "#EDEDED"
 borderColor = "#262626"
 linkColor = "#FF9900"
+
+[client]
+toolbarMode = "minimal"               # 오른쪽 위 Deploy 버튼 등 개발자 메뉴 숨김 (화면을 더 넓게)
