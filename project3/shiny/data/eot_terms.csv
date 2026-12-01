@@ -1,0 +1,518 @@
+term,coef,direction,n_reviews
+donuts,9.7059,spike,14
+bread,7.8513,spike,10
+glasses,7.3999,spike,35
+clock,6.9338,spike,8
+virus,6.7446,spike,12
+pocket,6.1054,spike,7
+game,5.951,spike,3
+screen,5.8613,spike,6
+gouging,5.5964,spike,7
+serves,5.5428,spike,3
+type,5.439,spike,7
+packs,5.2955,spike,7
+stay cold,4.9246,spike,3
+corona,4.8295,spike,9
+pot,4.6178,spike,6
+pieces,4.4046,spike,50
+recommend,4.3686,spike,65
+cottonelle,4.3428,spike,2
+glue,4.3243,spike,7
+warm,4.1991,spike,33
+good condition,4.1975,spike,2
+scrubbing,4.0085,spike,4
+okay,3.9696,spike,5
+circles,3.9111,spike,3
+awesome,3.7727,spike,16
+picture,3.6919,spike,15
+shortage,3.6795,spike,4
+don know,3.6474,spike,5
+donut,3.5907,spike,3
+amazon,3.5421,spike,31
+love comforter,3.5174,spike,6
+oven,3.4828,spike,34
+probably,3.4723,spike,12
+missing pieces,3.4126,spike,7
+soft,3.349,spike,102
+got,3.3325,spike,72
+tray,3.3247,spike,6
+sort,3.291,spike,7
+disposable,3.2858,spike,3
+including,3.283,spike,3
+choice,3.2735,spike,4
+coronavirus,3.2431,spike,7
+eyeglasses,3.1969,spike,3
+additional,3.189,spike,3
+say,3.1661,spike,17
+purchase,3.132,spike,44
+ll,3.1175,spike,9
+super,3.1169,spike,49
+pandemic,3.1145,spike,3
+packages,3.1145,spike,4
+missing piece,3.0927,spike,6
+buy,3.0794,spike,77
+pan,3.0589,spike,57
+ran,3.0092,spike,4
+like weight,3.0036,spike,2
+used far,2.9541,spike,2
+early,2.9472,spike,7
+best toilet,2.9053,spike,4
+cookies,2.8946,spike,3
+love best,2.8879,spike,3
+cheaper,2.8821,spike,9
+states,2.8187,spike,10
+cake pans,2.809,spike,3
+cozy,2.7589,spike,8
+basically,2.7435,spike,3
+sides,2.7235,spike,7
+paper doesn,2.7116,spike,2
+smooth,2.7089,spike,5
+bigger,2.6704,spike,14
+warped,2.6701,spike,5
+little,2.6696,spike,70
+20,2.6467,spike,8
+cost,2.5513,spike,9
+enjoyed,2.5407,spike,7
+wanted,2.5274,spike,27
+clean work,2.5112,spike,2
+love wipes,2.504,spike,4
+bought,2.4973,spike,92
+drive,2.4862,spike,4
+trying,2.4828,spike,14
+wash,2.4684,spike,14
+fact,2.4538,spike,10
+ready,2.4359,spike,7
+loaf,2.4251,spike,4
+gold,2.415,spike,2
+plane,2.3989,spike,4
+normal,2.3918,spike,5
+night,2.3506,spike,18
+lids,2.3371,spike,6
+stores,2.309,spike,11
+circulating,2.3023,spike,2
+extra,2.2523,spike,7
+loves,2.2199,spike,59
+colors love,2.1937,spike,2
+fair,2.1845,spike,3
+crisis,2.1737,spike,2
+package blanket,2.1274,spike,2
+pretty,2.1229,spike,23
+didnt,2.1191,spike,5
+comforter,2.1174,spike,30
+cup,2.1068,spike,40
+low,2.1017,spike,6
+traveling,2.0798,spike,7
+working,2.0611,spike,13
+covid,2.033,spike,5
+quality easy,2.03,spike,3
+duvet insert,2.0218,spike,3
+ply,1.9816,spike,8
+tortilla,1.9375,spike,3
+value,1.8867,spike,19
+finish,1.8577,spike,5
+packaging,1.8384,spike,19
+different colors,1.827,spike,3
+nice puzzle,1.8189,spike,2
+ve purchased,1.8165,spike,3
+price,1.809,spike,97
+pricey,1.8042,spike,5
+stack,1.7676,spike,7
+rest,1.7282,spike,8
+absolutely,1.7077,spike,33
+minority,1.6724,spike,2
+worst,1.6711,spike,5
+beautiful puzzles,1.668,spike,2
+hot hot,1.6179,spike,2
+colors great,1.6111,spike,2
+color,1.6024,spike,17
+just,1.5591,spike,127
+great super,1.4732,spike,2
+longevity,1.4728,spike,2
+walmart,1.4642,spike,5
+daughter loves,1.4621,spike,14
+room,1.4589,spike,21
+wide,1.4194,spike,3
+outer,1.4058,spike,4
+breath,1.3977,spike,2
+work really,1.3955,spike,2
+know,1.3919,spike,22
+burrito,1.3848,spike,3
+disinfect,1.3811,spike,5
+cube,1.3806,spike,3
+loose,1.3399,spike,6
+quickly,1.2963,spike,18
+great toilet,1.2914,spike,2
+package,1.2795,spike,23
+twice,1.2691,spike,8
+smaller,1.2659,spike,11
+pans,1.2587,spike,34
+long,1.2529,spike,30
+dries,1.2406,spike,4
+lol,1.2382,spike,5
+evenly,1.2293,spike,7
+sheet,1.2139,spike,13
+mold,1.1881,spike,3
+screens,1.1783,spike,6
+known,1.1731,spike,2
+glass,1.1281,spike,23
+fault,1.1136,spike,3
+described,1.1073,spike,10
+leak,1.0706,spike,13
+owned,1.0471,spike,4
+puzzle,1.0291,spike,71
+durable,1.0229,spike,23
+perfect,1.0206,spike,97
+shipped,1.0138,spike,5
+good price,1.013,spike,5
+fine,1.01,spike,14
+light,1.0085,spike,21
+quality,1.0054,spike,78
+adults,1.0021,spike,2
+window closed,0.9957,spike,3
+worth money,0.9868,spike,7
+old,0.9732,spike,39
+instant pot,0.9233,spike,4
+bedroom,0.9179,spike,2
+ve,0.9082,spike,59
+brown,0.8775,spike,5
+really soft,0.8693,spike,2
+dishwasher,0.8648,spike,12
+value great,0.8314,spike,2
+king,0.8297,spike,9
+thank,0.8231,spike,27
+functional,0.8142,spike,2
+dishes,0.8138,spike,2
+unless,0.8085,spike,8
+plus,0.8014,spike,8
+second set,0.7949,spike,5
+comfy,0.7846,spike,5
+days,0.7375,spike,12
+bit,0.7359,spike,32
+slightly,0.7066,spike,3
+decent,0.6947,spike,7
+day,0.6797,spike,30
+pop easily,0.6746,spike,3
+glued,0.6582,spike,2
+heavy,0.6533,spike,26
+clorox wipes,0.6504,spike,9
+goes long,0.6491,spike,2
+great weighted,0.629,spike,2
+puzzle works,0.6285,spike,2
+layer,0.6068,spike,2
+purchased gift,0.6049,spike,2
+colors,0.5858,spike,18
+love throw,0.5642,spike,2
+drink,0.5514,spike,16
+satisfied,0.5201,spike,5
+beautiful,0.5079,spike,26
+good time,0.5022,spike,2
+putting puzzle,0.4944,spike,2
+works expected,0.4695,spike,2
+times,0.4446,spike,22
+professional,0.4336,spike,4
+closed,0.3863,spike,3
+believe,0.3573,spike,5
+high,0.3538,spike,18
+cooling,0.339,spike,7
+hold,0.3374,spike,20
+price reasonable,0.3367,spike,2
+add,0.3366,spike,4
+easy clean,0.3215,spike,60
+learned,0.3198,spike,3
+needed,0.3157,spike,27
+faster,0.3136,spike,4
+travel,0.2795,spike,11
+trays,0.2751,spike,4
+loved,0.2583,spike,40
+lot,0.2548,spike,29
+thinking,0.2463,spike,8
+touch,0.2452,spike,11
+2020,0.2394,spike,3
+anxiety,0.2352,spike,9
+fast,0.2336,spike,13
+ordered,0.2145,spike,44
+leak proof,0.2141,spike,5
+come,0.2122,spike,33
+getting,0.2046,spike,18
+size,0.1945,spike,63
+clean perfect,0.1841,spike,2
+didn,0.1763,spike,29
+appreciated,0.1672,spike,3
+long way,0.1657,spike,2
+complete,0.1644,spike,8
+sturdy,0.1453,spike,31
+home,0.1376,spike,19
+disappointed,0.1157,spike,25
+return window,0.1034,spike,3
+cup wish,0.0909,spike,2
+heavier,0.0908,spike,3
+great buy,0.0877,spike,7
+husband,0.0842,spike,18
+money,0.0791,spike,30
+deeper,0.0771,spike,2
+bit wet,0.0715,spike,2
+like burrito,0.0625,spike,3
+choices,0.0538,spike,2
+inside,0.0288,spike,17
+absolutely loved,0.0223,spike,2
+expected,0.0167,spike,20
+instant,0.0149,spike,4
+thicker,0.0012,spike,5
+elegant,-0.0118,baseline,2
+doesn,-0.0211,baseline,50
+convenience,-0.0329,baseline,2
+grade,-0.0333,baseline,3
+love convenience,-0.0461,baseline,2
+carry,-0.0572,baseline,6
+cold drinks,-0.0719,baseline,3
+weeks,-0.092,baseline,11
+cleans,-0.1157,baseline,12
+softness,-0.1179,baseline,4
+value price,-0.1233,baseline,5
+whiskey drinker,-0.135,baseline,2
+old grandson,-0.1454,baseline,3
+fingerprints,-0.1506,baseline,2
+waiting,-0.1552,baseline,5
+expensive,-0.1659,baseline,17
+texture,-0.1791,baseline,5
+late,-0.1846,baseline,4
+durable easy,-0.1937,baseline,2
+tool,-0.1972,baseline,3
+summer,-0.2036,baseline,5
+terrible,-0.2073,baseline,6
+sealed,-0.2231,baseline,4
+wish,-0.2246,baseline,23
+paper does,-0.243,baseline,4
+week,-0.251,baseline,7
+smallest,-0.2532,baseline,3
+broke,-0.26,baseline,5
+towels,-0.2658,baseline,6
+started,-0.282,baseline,12
+guys,-0.2834,baseline,5
+incredibly,-0.2957,baseline,2
+recently,-0.3158,baseline,5
+bed,-0.3164,baseline,22
+time,-0.3286,baseline,108
+just hot,-0.3395,baseline,2
+washed,-0.3533,baseline,7
+round,-0.3576,baseline,4
+thing,-0.3649,baseline,20
+plush,-0.3719,baseline,5
+season,-0.3868,baseline,5
+gift,-0.3951,baseline,27
+variety sizes,-0.396,baseline,2
+group,-0.4011,baseline,2
+box,-0.407,baseline,36
+blanket,-0.421,baseline,76
+excellent,-0.4437,baseline,21
+easy cleaning,-0.4614,baseline,2
+bathroom,-0.4783,baseline,11
+products,-0.4834,baseline,16
+parents,-0.4845,baseline,6
+overall great,-0.4944,baseline,3
+real,-0.497,baseline,9
+portion,-0.5005,baseline,3
+paper towels,-0.5155,baseline,3
+hands,-0.5241,baseline,9
+sandpaper,-0.5302,baseline,2
+door,-0.5499,baseline,4
+sleeps,-0.5524,baseline,2
+plan,-0.559,baseline,7
+easter,-0.5598,baseline,3
+insulated,-0.5711,baseline,4
+dust,-0.5729,baseline,3
+nice,-0.5818,baseline,78
+mega rolls,-0.5843,baseline,2
+cold day,-0.5992,baseline,3
+nephew,-0.6041,baseline,2
+does,-0.6113,baseline,48
+drinker,-0.6296,baseline,2
+dried,-0.6518,baseline,5
+christmas,-0.6518,baseline,4
+looking,-0.6521,baseline,38
+couldn,-0.6565,baseline,8
+super easy,-0.6623,baseline,10
+2019,-0.6675,baseline,3
+deal,-0.685,baseline,12
+small,-0.7074,baseline,32
+ends,-0.7102,baseline,2
+brand,-0.7226,baseline,42
+ones,-0.7246,baseline,20
+noticed,-0.7481,baseline,6
+priced,-0.7736,baseline,5
+service,-0.8736,baseline,6
+compliments,-0.8818,baseline,2
+help,-0.8962,baseline,17
+kitchen,-0.9043,baseline,12
+em,-0.9122,baseline,2
+rolls,-0.9136,baseline,41
+cups bought,-0.9225,baseline,2
+wouldn buy,-0.9321,baseline,2
+breakfast,-0.937,baseline,2
+works just,-0.9423,baseline,3
+lovely,-0.9469,baseline,3
+excited,-0.9675,baseline,10
+fish,-0.9704,baseline,4
+wife,-0.9941,baseline,13
+definitely,-0.998,baseline,43
+says,-1.0193,baseline,10
+bought mom,-1.0317,baseline,3
+cloth,-1.0336,baseline,8
+stand,-1.0415,baseline,4
+got little,-1.0595,baseline,2
+cover,-1.0624,baseline,20
+lasts,-1.1016,baseline,7
+smells,-1.1116,baseline,8
+queen,-1.1318,baseline,10
+pain,-1.1349,baseline,6
+party,-1.1375,baseline,7
+winner,-1.1522,baseline,2
+great big,-1.1555,baseline,2
+promised,-1.1669,baseline,2
+ordering,-1.1722,baseline,8
+set perfect,-1.1756,baseline,2
+turns,-1.1795,baseline,2
+need,-1.1868,baseline,33
+felt,-1.2005,baseline,5
+like charm,-1.2107,baseline,3
+price like,-1.2129,baseline,2
+surface,-1.2217,baseline,11
+role,-1.2219,baseline,2
+feel,-1.2326,baseline,29
+big,-1.2432,baseline,41
+awesome product,-1.246,baseline,2
+package came,-1.2549,baseline,2
+review,-1.2605,baseline,8
+disinfecting wipes,-1.2654,baseline,3
+metal,-1.2686,baseline,10
+open,-1.2849,baseline,18
+longer good,-1.2858,baseline,2
+puzzles year,-1.2903,baseline,2
+kids,-1.2928,baseline,23
+residue,-1.3254,baseline,7
+appliances,-1.3303,baseline,4
+daughters,-1.3561,baseline,2
+disappointing,-1.3725,baseline,11
+lid broke,-1.3812,baseline,2
+use,-1.3935,baseline,160
+better,-1.4131,baseline,58
+hard,-1.4227,baseline,19
+little big,-1.4795,baseline,2
+toilets,-1.5063,baseline,2
+send,-1.5219,baseline,6
+delivered,-1.557,baseline,9
+certainly,-1.5714,baseline,3
+doesn work,-1.5776,baseline,2
+great product,-1.6224,baseline,22
+paper like,-1.6798,baseline,4
+streaks,-1.6831,baseline,9
+gentle,-1.6944,baseline,3
+keeps,-1.7189,baseline,30
+new,-1.7384,baseline,34
+freeze,-1.7423,baseline,3
+heat,-1.7492,baseline,9
+container,-1.7791,baseline,7
+tighten,-1.8263,baseline,2
+think,-1.8338,baseline,35
+shark,-1.8444,baseline,2
+teaching,-1.8618,baseline,2
+dry,-1.8834,baseline,15
+glasses phone,-1.961,baseline,2
+cake,-2.0096,baseline,24
+toys,-2.0254,baseline,3
+state,-2.0872,baseline,5
+baby,-2.0927,baseline,13
+nicely,-2.107,baseline,8
+threw,-2.1121,baseline,5
+broken,-2.1128,baseline,6
+perfect little,-2.1132,baseline,2
+tight,-2.1245,baseline,3
+awkward,-2.1277,baseline,2
+wouldn,-2.1347,baseline,14
+just expected,-2.2172,baseline,2
+assemble,-2.2436,baseline,3
+holder,-2.254,baseline,8
+breeze,-2.2601,baseline,3
+duvet,-2.3203,baseline,21
+water,-2.3289,baseline,17
+uses,-2.3306,baseline,8
+tables,-2.3346,baseline,2
+tumbler plan,-2.3659,baseline,2
+omg,-2.4377,baseline,4
+quantity,-2.4552,baseline,6
+rtic,-2.4673,baseline,5
+charmin ultra,-2.4728,baseline,2
+learning,-2.4743,baseline,8
+product great,-2.4751,baseline,11
+office,-2.4791,baseline,5
+shows,-2.5118,baseline,6
+comes,-2.5194,baseline,24
+opened,-2.5401,baseline,13
+sizes,-2.5762,baseline,12
+slide,-2.5782,baseline,7
+countertops,-2.5997,baseline,4
+try,-2.5998,baseline,17
+germs,-2.6075,baseline,3
+bad,-2.6729,baseline,12
+instructions,-2.7011,baseline,12
+machine,-2.7196,baseline,4
+stopped,-2.7392,baseline,3
+ordered set,-2.7901,baseline,2
+mugs,-2.799,baseline,8
+rough,-2.8133,baseline,4
+play,-2.8682,baseline,12
+open box,-2.9289,baseline,2
+cakes,-2.9541,baseline,11
+similar,-2.9704,baseline,6
+plenty,-2.9718,baseline,4
+weighted,-2.9835,baseline,20
+flutes,-2.9889,baseline,3
+scott,-3.0131,baseline,9
+copper,-3.12,baseline,5
+weight,-3.1336,baseline,36
+idea,-3.1344,baseline,9
+jumbo,-3.1526,baseline,3
+smell good,-3.1714,baseline,4
+holding,-3.1747,baseline,4
+paper soft,-3.1758,baseline,3
+toddler,-3.2523,baseline,7
+excellent price,-3.2577,baseline,3
+make,-3.2924,baseline,46
+racks,-3.3066,baseline,6
+helped,-3.3448,baseline,10
+comfortable,-3.369,baseline,18
+cloud,-3.3998,baseline,4
+double,-3.4357,baseline,8
+large,-3.4516,baseline,23
+sit,-3.4583,baseline,4
+streaks wet,-3.4855,baseline,2
+muffin,-3.4887,baseline,13
+roll,-3.4974,baseline,26
+hour,-3.5523,baseline,5
+pad,-3.6534,baseline,6
+shape,-3.718,baseline,9
+makes,-3.771,baseline,26
+waste,-3.8553,baseline,10
+kept,-3.9094,baseline,4
+clean easy,-3.9296,baseline,8
+warm long,-3.9668,baseline,2
+past,-4.0006,baseline,8
+alphabet,-4.0322,baseline,4
+mat,-4.0644,baseline,7
+soft soft,-4.3281,baseline,3
+floor,-4.3394,baseline,8
+children,-4.3434,baseline,5
+oven love,-4.6384,baseline,2
+pizza,-4.822,baseline,8
+oven work,-4.8716,baseline,2
+quick,-4.8745,baseline,11
+bundt,-4.9708,baseline,8
+sleeping,-5.0055,baseline,10
+turned,-5.4066,baseline,6
+loves puzzle,-5.5727,baseline,5
+present,-6.4349,baseline,5
+yeti,-6.4384,baseline,15
+popovers,-6.9796,baseline,9
+helps,-7.179,baseline,20
+muffins,-7.8984,baseline,15
+stays,-10.8169,baseline,10

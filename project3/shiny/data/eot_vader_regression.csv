@@ -1,0 +1,4 @@
+term,coef,p,odds_ratio,or_lo,or_hi
+spike,0.0888,0.1878,1.0928,0.9576,1.2471
+spike:home_hobby,0.5127,0.0,1.6698,1.3495,2.0662
+spike:scarcity,0.0675,0.5808,1.0699,0.8418,1.3597

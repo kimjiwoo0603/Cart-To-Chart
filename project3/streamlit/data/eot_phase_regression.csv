@@ -1,0 +1,13 @@
+phase,term,odds_ratio,or_lo,or_hi,p
+pre8,spike,1.3055,1.1773,1.4476,0.0
+pre8,spike:home_hobby,0.7116,0.6177,0.8198,0.0
+pre8,spike:scarcity,0.7935,0.5772,1.091,0.1546
+spike4,spike,1.2416,1.114,1.3839,0.0001
+spike4,spike:home_hobby,1.3991,1.1434,1.7121,0.0011
+spike4,spike:scarcity,0.9244,0.7178,1.1905,0.5425
+post5_16,spike,1.3927,1.2848,1.5097,0.0
+post5_16,spike:home_hobby,1.2833,1.1002,1.4968,0.0015
+post5_16,spike:scarcity,1.2978,0.9903,1.7009,0.0589
+post17_30,spike,1.0963,1.0159,1.183,0.018
+post17_30,spike:home_hobby,1.2838,1.13,1.4586,0.0001
+post17_30,spike:scarcity,1.3605,0.9832,1.8826,0.0632

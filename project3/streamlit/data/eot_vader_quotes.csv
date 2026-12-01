@@ -1,0 +1,13 @@
+product_type,complaint,rating,review_date,text
+BAKING_PAN,defect,1.0,2020-04-03,"The pans stuck together, rusted after 1st time in the dishwasher, the lid did not cover appropriately"
+BAKING_PAN,defect,2.0,2020-04-08,Came in the mail with a bid dent which tells me poor quality assurance and poor sturdiness.
+BLANKET,thin_quality,3.0,2020-04-27,"I’m not sure this will last very long, material on one side very thin. Color, size and weigh are right."
+BLANKET,thin_quality,1.0,2020-05-06,"This might look good in pictures but it is not a good quality fleece blanket. The product is a very low quality fleece. I’ve used it for two days, and it started fuzzing. The fuzz balls are all over my clothes. Don’t recommend this product."
+DRINKING_CUP,defect,1.0,2020-05-21,Had to return it because it came broken really upset
+DRINKING_CUP,defect,3.0,2020-05-28,I was surprised how small the cups are. Picture makes them look a little bigger. Also there is this mysterious bubble looking dent in the bottom of both glasses. Is this suppose to be here. It seems to be a big eye sore. Like something went wrong in process of making them.
+PUZZLES,missing_parts,1.0,2020-04-04,"We ordered this puzzle as the COVID19 pandemic was just beginning. Unfortunately upon putting it together, we found 3 pieces are missing. Really disappointing!"
+PUZZLES,missing_parts,3.0,2020-03-30,"Completed the puzzle and 2 pieces are missing. :( This is our first time with a White Mountain brand puzzle. We have never had missing pieces with the numerous Buffalo, Ravenburger or Springbok brand puzzles we have purchased"
+SURFACE_CLEANING_WIPE,stock,5.0,2020-03-08,Bought before the hype and before they were sold out . Many uses. Scent not to strong
+SURFACE_CLEANING_WIPE,stock,1.0,2020-04-04,All 4 containers were already opened and all lids were off. Wrapping was torn. No liquid in any of the containers. The wipes were just damp. The only reason that I’m using them is because these were very hard to get because of the Coronavirus problem and I don’t want to throw them out. I would have returned them and reordered them but they are sold out.
+TOILET_PAPER,stock,5.0,2020-03-25,Toilet paper sold out everywhere. Was wiping my ass with newspaper before this. Angel soft saved me from a horrible rash. Would highly recommend this product to anyone in need of some high quality butt wiper..delivery was fast and the rolls are comparable to what I would get at Costco
+TOILET_PAPER,stock,3.0,2020-03-16,Maybe it’s the national shortage of toilet paper but in packaging for the product they shorted me 1 of the 8 rolls!! Who has the sticky fingers?

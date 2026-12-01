@@ -16,3 +16,5 @@ data/*
 .RData
 .Rproj.user/
 rsconnect/
+# Data 1 리뷰 감정·불만 분석 결과 (notebooks 11~13, 작은 CSV)
+!data/eot_*.csv

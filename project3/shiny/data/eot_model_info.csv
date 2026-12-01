@@ -1,0 +1,13 @@
+metric,value
+n_reviews,1200.0
+p_terms,2601.0
+lasso_cv_auc,0.6613
+lasso_C,3.9811
+lasso_nonzero,517.0
+trend_z_cut,5.0
+human_kappa_emotion,0.88
+human_kappa_trigger_token,0.79
+model_precision,0.8
+model_recall,0.34
+model_micro_f1,0.47
+human_A_vs_B_micro_f1,0.91
