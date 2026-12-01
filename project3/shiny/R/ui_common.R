@@ -1,0 +1,186 @@
+# ============================================================
+# ui_common.R  (담당: 김지우 - 공통 디자인)
+# ------------------------------------------------------------
+# 모든 탭이 같이 쓰는 디자인 재료를 모아 둔 파일.
+#   ctc_theme      앱 전체 색·글꼴 (bslib 테마)
+#   tab_intro()    탭 맨 위 "질문 + 한 줄 답" 카드
+#   info_label()   입력 이름 옆 ⓘ 표시 + 마우스 올리면 설명(tooltip)
+#   plot_card()    그래프 하나를 카드로 감싸기 (전체화면 버튼 포함)
+#   terms_box()    접었다 펴는 용어 설명(accordion)
+# bslib 는 shiny 를 설치하면 같이 설치되는 패키지라 따로 설치할 필요 없음.
+# ============================================================
+
+library(bslib)
+
+# ---- 1. 테마 -------------------------------------------------
+# 검정 바탕 + 오렌지는 "포인트"로만 (글자, 테두리, 밑줄). 오렌지로 꽉 채운 면은 쓰지 않음.
+# 글꼴은 Google Fonts 의 Inter 를 링크로만 불러온다(local = FALSE: 서버에 내려받지 않음).
+ctc_theme <- bs_theme(
+  version   = 5,
+  primary   = "#FF9900",
+  secondary = "#111111",
+  base_font    = font_collection(font_google("Inter", local = FALSE), "system-ui", "sans-serif"),
+  heading_font = font_collection(font_google("Inter", local = FALSE), "system-ui", "sans-serif"),
+  "border-radius" = "0.6rem"
+) |>
+  bs_add_rules("
+    /* 상단바: 항상 검정 */
+    :root { --bslib-navbar-default-bg: #000000; --bslib-navbar-inverse-bg: #000000; }
+    [data-bs-theme] .navbar.navbar-default, [data-bs-theme] .navbar { background-color: #000000 !important;
+      border-bottom: 1px solid #262626; }
+    .navbar .navbar-brand { color: #FFFFFF !important; font-weight: 700; letter-spacing: .02em; }
+    .navbar .navbar-brand .brand-accent { color: #FF9900; }
+    .navbar .nav-link { color: rgba(255,255,255,.7) !important; }
+    .navbar .nav-link:hover, .navbar .nav-link.active, .navbar .nav-link.show { color: #FFFFFF !important; }
+    .navbar .nav-link.active { box-shadow: inset 0 -2px 0 #FF9900; }
+    .navbar bslib-input-dark-mode { color: #FFFFFF; --text-1: #FFFFFF; --text-2: #FFFFFF; }
+
+    /* 배경: 밝은 모드 연회색, 다크 모드 검정 */
+    [data-bs-theme='light'] body { background-color: #F5F5F3; }
+    [data-bs-theme='dark'] body { background-color: #0B0B0B; }
+    [data-bs-theme='dark'] .card, [data-bs-theme='dark'] .bslib-value-box.default,
+    [data-bs-theme='dark'] .accordion-item, [data-bs-theme='dark'] .accordion-button {
+      background-color: #161616 !important; border-color: #262626; }
+    [data-bs-theme='dark'] .card-header { border-color: #262626; }
+
+    /* 버튼: 오렌지 테두리 + 글자만 (채우지 않음) */
+    .btn-primary { background: transparent; color: #FF9900; border: 1.5px solid #FF9900; font-weight: 600; }
+    .btn-primary:hover, .btn-primary:focus, .btn-primary:active { background: rgba(255,153,0,.12) !important;
+      color: #FF9900 !important; border-color: #FF9900 !important; }
+    [data-bs-theme='light'] .btn-primary, [data-bs-theme='light'] .btn-primary:hover { color: #111111 !important; }
+
+    /* 탭 버튼: 선택된 것은 채우지 않고 오렌지 글자 + 밑줄 */
+    .nav-pills .nav-link.active, .nav-pills .show > .nav-link { background: transparent; color: #FF9900;
+      box-shadow: inset 0 -2px 0 #FF9900; border-radius: 0; }
+    .nav-pills .nav-link { color: inherit; }
+    .nav-underline .nav-link.active { color: #FF9900; border-bottom-color: #FF9900; }
+
+    /* 보조 버튼 (Previous 등): 회색 테두리 */
+    .btn-ghost { background: transparent; color: inherit; border: 1.5px solid rgba(128,128,128,.5); }
+    .btn-ghost:hover { border-color: #FF9900; color: #FF9900; }
+    /* 결과 한 줄 띠: 큰 예측값 + 옆에 작은 설명 */
+    .result-strip .card-body { display: flex !important; flex-direction: row !important; align-items: baseline;
+      gap: 1.4rem; flex-wrap: wrap; padding: .8rem 1.2rem; }
+    .result-strip .card-body > * { margin: 0; }
+    .result-strip .label { opacity: .7; }
+    .result-strip .big { font-size: 1.8rem; font-weight: 700; }
+    .result-strip .note { opacity: .85; }
+    /* 포인트 상자: 왼쪽 오렌지 줄 하나 */
+    .accent { border-left: 4px solid #FF9900 !important; }
+    .muted-accent { border-left: 4px solid #6B6B6B !important; }
+    .tab-intro .intro-q { font-weight: 600; margin-bottom: 0; }
+    .tab-intro .card-body { padding: .7rem 1rem; }
+    .accordion-button:not(.collapsed) { color: #FF9900; background: transparent; }
+    .shiny-notification { border-left: 4px solid #FF9900; }
+
+    /* 위쪽 입력 막대(toolbar): 입력창을 한 줄로 */
+    .toolbar .card-body { padding: .8rem 1rem .2rem; }
+    .toolbar .form-group, .toolbar .shiny-input-container { margin-bottom: .6rem; }
+    .toolbar .btn { margin-top: 1.9rem; }
+
+    /* Home */
+    .home-title { font-size: 3rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; }
+    .home-title .accent-text { color: #FF9900; }
+    .stat .num { font-size: 2rem; font-weight: 700; line-height: 1.1; }
+    .stat .num::after { content: ''; display: block; width: 28px; height: 3px; background: #FF9900; margin: .35rem 0; }
+    .stat { font-size: .9rem; opacity: .8; }
+    .aisle-row { display: flex; align-items: center; gap: 1rem; padding: .9rem .4rem;
+      border-bottom: 1px solid rgba(128,128,128,.25); text-decoration: none !important; color: inherit !important; }
+    .aisle-row:hover { background: rgba(255,153,0,.06); }
+    .aisle-row .no { font-size: 1.4rem; font-weight: 700; color: #FF9900; width: 2.5rem; }
+    .aisle-row .ttl { font-weight: 600; }
+    .aisle-row .q { font-size: .88rem; opacity: .7; }
+    .aisle-row .go { margin-left: auto; color: #FF9900; }
+
+    /* 사진 타일, 단계 설명 */
+    .shoe-tile { text-align: center; font-size: .85rem; }
+    .shoe-tile img { width: 100%; max-width: 140px; border-radius: .5rem; background: #FFFFFF; }
+    .step-text { font-size: 1.02rem; line-height: 1.6; opacity: .9; margin-bottom: .8rem; }
+  ")
+
+# ---- 카트 로고 (그림 파일 없이 SVG 도형으로 직접 그림) ----------
+# 손잡이 + 바구니 + 바퀴 2개, 바구니 안에 막대그래프 3개 = "Cart To Chart"
+# size: 높이(px). 색은 오렌지 테두리 + 막대는 글자색을 따라감(currentColor)
+ctc_logo <- function(size = 28) {
+  tags$svg(viewBox = "0 0 64 48", height = size, width = size * 64 / 48,
+    style = "vertical-align: middle; margin-right: .45rem;",
+    tags$path(d = "M2 6 H10 L17 32 H52", fill = "none", stroke = "#FF9900",
+              `stroke-width` = 4, `stroke-linecap` = "round", `stroke-linejoin` = "round"),
+    tags$path(d = "M12 12 H58 L52 28 H16 Z", fill = "none", stroke = "#FF9900",
+              `stroke-width` = 4, `stroke-linejoin` = "round"),
+    tags$rect(x = 22, y = 20, width = 6, height = 8,  fill = "currentColor"),
+    tags$rect(x = 32, y = 14, width = 6, height = 14, fill = "currentColor"),
+    tags$rect(x = 42, y = 17, width = 6, height = 11, fill = "currentColor"),
+    tags$circle(cx = 22, cy = 41, r = 4, fill = "#FF9900"),
+    tags$circle(cx = 47, cy = 41, r = 4, fill = "#FF9900")
+  )
+}
+
+# 상단바 왼쪽 제목: 카트 로고 + Cart To Chart (Chart 만 오렌지)
+ctc_title <- tags$span(ctc_logo(26), "Cart To ", tags$span(class = "brand-accent", "Chart"))
+
+# ---- 2. 탭 맨 위 소개 카드 ------------------------------------
+# question: 이 탭이 묻는 질문 / answer: 한 줄 결론(정해지기 전이면 비워도 됨)
+tab_intro <- function(question, answer = NULL) {
+  card(class = "tab-intro accent",
+    card_body(
+      p(class = "intro-q", question),
+      if (!is.null(answer)) p(class = "text-body-secondary mb-0 mt-1", answer)
+    )
+  )
+}
+
+# ---- 3. 입력 이름 + ⓘ 설명 -------------------------------------
+# 예) sliderInput("search_K", info_label("Number of PCs (K)", "설명"), ...)
+info_label <- function(label, help) {
+  tooltip(span(label, icon("circle-info", class = "text-body-secondary")), help)
+}
+
+# ---- 4. 그래프 카드 ------------------------------------------
+# full_screen = TRUE 이면 카드 오른쪽 아래에 확대 버튼이 생긴다 (시연 때 크게 보기)
+plot_card <- function(title, ..., footer = NULL) {
+  card(full_screen = TRUE,
+    card_header(title),
+    card_body(...),
+    if (!is.null(footer)) card_footer(footer)
+  )
+}
+
+# ---- 5. 용어 설명 (접었다 펴기) ---------------------------------
+# terms: c("용어" = "설명", ...) 형태. 처음에는 모두 접혀 있다.
+terms_box <- function(terms, title = "Key terms") {
+  card(
+    card_header(title),
+    # 용어마다 패널 하나씩 만든 뒤 do.call 로 accordion() 에 한꺼번에 넣는다
+    do.call(accordion, c(list(open = FALSE),
+      unname(Map(function(t, d) accordion_panel(t, p(d)), names(terms), terms))))
+  )
+}
+
+# ---- 6. 단계 이동 버튼 ([Previous] / [Next]) -------------------
+# navset 의 id, 단계 제목들, 이전/다음 버튼 id 를 받아서
+# 버튼을 누르면 앞/뒤 단계로 nav_select() 한다. (Explain PCA 에서 사용)
+step_nav_server <- function(input, nav_id, steps, prev_id, next_id) {
+  move <- function(by) {
+    now <- match(input[[nav_id]], steps)
+    if (is.na(now)) now <- 1
+    nav_select(nav_id, steps[min(max(now + by, 1), length(steps))])
+  }
+  observeEvent(input[[prev_id]], move(-1))
+  observeEvent(input[[next_id]], move(+1))
+}
+
+# ---- 7. 위쪽 입력 막대 -----------------------------------------
+# 사이드바 대신 입력창을 화면 위에 가로 한 줄로 놓는다. col_widths 합 = 12
+toolbar <- function(..., col_widths) {
+  card(class = "toolbar", card_body(layout_columns(col_widths = col_widths, ...)))
+}
+
+# ---- 8. 결과 한 줄 띠 -------------------------------------------
+# 예) result_strip("Predicted", "Sandals", "Actual: Sandals | Correct", ok = TRUE)
+# ok = TRUE 면 왼쪽 오렌지 줄, FALSE 면 회색 줄
+result_strip <- function(label, value, ..., ok = TRUE) {
+  card(class = paste("result-strip", if (isTRUE(ok)) "accent" else "muted-accent"),
+    card_body(span(class = "label", label), span(class = "big", value),
+              lapply(list(...), function(x) span(class = "note", x))))
+}

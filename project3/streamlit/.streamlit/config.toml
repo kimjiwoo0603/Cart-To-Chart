@@ -1,0 +1,37 @@
+# 앱 전체 색상/모양 테마 (Python 설정 파일, HTML/CSS 아님)
+# 콘셉트: 아마존 브랜드 컬러 + 영수증
+#   - 남색(#232F3E) = 기본 글자, 주황(#FF9900) = 포인트에만, 연한 회색 = 영수증 종이
+# 글씨: 본문과 제목은 읽기 쉬운 일반 글꼴, 영수증(코드 상자)만 고정폭 글꼴
+[theme]
+base = "light"
+primaryColor = "#FF9900"
+backgroundColor = "#F5F5F3"
+secondaryBackgroundColor = "#E9E9E6"
+textColor = "#232F3E"
+font = "sans-serif"
+headingFont = "sans-serif"
+headingFontWeights = [700, 700, 600, 600, 600, 600]
+baseFontSize = 16
+codeFont = "monospace"
+baseRadius = "small"
+borderColor = "#D5D5D1"
+showWidgetBorder = true
+chartCategoricalColors = ["#232F3E", "#FF9900", "#8A96A3", "#146EB4", "#000000", "#C7511F"]
+linkColor = "#C45500"                  # 링크 = 진한 주황
+codeBackgroundColor = "#FFFFFF"        # 영수증 = 흰 종이 (회색 바탕 위에서 영수증처럼 보이게)
+codeTextColor = "#232F3E"
+orangeColor = "#E47911"                # :orange[글자], 배지, 제목 밑줄
+orangeBackgroundColor = "#FFE8C2"
+yellowColor = "#8A4B00"                # 가격표(st.warning) = 주황빛 라벨
+yellowBackgroundColor = "#FFF1D6"
+blueColor = "#232F3E"                  # 안내 상자(st.info) = 남색 계열
+blueBackgroundColor = "#E3E8EE"
+dataframeHeaderBackgroundColor = "#FFE8C2"
+
+[theme.sidebar]
+backgroundColor = "#232F3E"           # 왼쪽 = 아마존 남색 매장 간판 색
+secondaryBackgroundColor = "#37475A"  # 지금 페이지 줄
+textColor = "#FFFFFF"
+borderColor = "#4A5B70"
+linkColor = "#FF9900"
+codeBackgroundColor = "#37475A"
