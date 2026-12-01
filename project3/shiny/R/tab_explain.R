@@ -17,21 +17,17 @@
 library(ggplot2) # Step 3 score map
 
 explain_ui <- function() {
-  # 레이아웃(김지우): 한 화면에 한 단계만. 위쪽 단계 버튼 또는 아래 [Previous]/[Next] 로 이동
-  #   각 단계 = 왼쪽 설명 + 오른쪽 그래프. 출력 ID와 설명 문장은 그대로 (내용 담당: 안서연)
+  # 레이아웃(김지우): 한 화면에 한 단계만. 왼쪽 단계 목록 또는 아래 [Previous]/[Next] 로 이동
+  #   각 단계 = 위 설명 한 단락 + 아래 그래프. 출력 ID와 설명 문장은 그대로 (내용 담당: 안서연)
   #   이전/다음 버튼의 동작은 R/ui_common.R 의 step_nav_server() (app.R 에서 호출)
   step <- function(title, text, ...) {
-    nav_panel(title,
-      layout_columns(col_widths = c(4, 8),
-        div(class = "step-text", p(text)),
-        div(...)
-      )
-    )
+    nav_panel(title, div(class = "step-text", text), ...)
   }
 
   tabPanel("Explain PCA",
     tab_intro("Question: for the photo chosen in Shoe Search, how does PCA turn 4,096 pixels into a few scores and find the match?"),
-    navset_card_pill(id = "explain_steps", full_screen = TRUE,
+    # navset_pill_list: 왼쪽에 세로 단계 목록, 오른쪽에 내용 (widths = 왼쪽 2칸, 오른쪽 10칸)
+    navset_pill_list(id = "explain_steps", widths = c(2, 10), well = FALSE,
       step("1. Average", paste(
         "The pixel-by-pixel mean of all catalogue photos.",
         "PCA works on how a photo differs from this average shoe.",
@@ -68,9 +64,9 @@ explain_ui <- function() {
         p(textOutput("explain_kacc_text")),
         plotOutput("explain_kacc", height = 340))
     ),
-    # 단계 이동 버튼 (카드 바로 아래)
+    # 단계 이동 버튼 (내용 바로 아래)
     div(class = "d-flex justify-content-between mb-3",
-      actionButton("explain_prev", "Previous", icon = icon("arrow-left"), class = "btn-outline-secondary"),
+      actionButton("explain_prev", "Previous", icon = icon("arrow-left"), class = "btn-ghost"),
       actionButton("explain_next", "Next step", icon = icon("arrow-right"), class = "btn-primary"))
   )
 }

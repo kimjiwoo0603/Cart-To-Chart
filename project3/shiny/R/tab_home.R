@@ -1,8 +1,8 @@
 # ============================================================
 # tab_home.R  (담당: 김지우)  - Home 탭 (첫 화면)
 # ------------------------------------------------------------
-# 1) 배너: 로고 + 한 줄 소개 + 핵심 숫자 4개
-# 2) 탭 안내 카드 4장: 질문 한 줄 + [Open] 버튼 -> 해당 탭으로 이동
+# 1) 왼쪽: 큰 제목 + 소개 + 핵심 숫자 4개
+# 2) 오른쪽: 통로(aisle) 목록 4줄, 줄을 누르면 해당 탭으로 이동
 # 3) 용어 설명 accordion
 # input/output ID는 모두 home_ 으로 시작
 # ============================================================
@@ -12,42 +12,38 @@ home_ui <- function(pca) {
   acc34 <- with(pca$k_accuracy, majority[K == 34 & method == "euclidean"])
   n_weeks <- length(unique(data1_reviews$week))
 
-  # 탭 안내 카드 하나: 제목 + 질문 + 이동 버튼 (아이콘·장식 없이 단순하게)
-  go_card <- function(title, question, button_id) {
-    card(
-      card_body(
-        h5(title),
-        p(class = "text-body-secondary", question),
-        actionButton(button_id, paste("Open", title), class = "btn-primary btn-sm")
-      )
-    )
+  # 통로(aisle) 한 줄: 번호 + 제목 + 질문 + 화살표. 줄 전체가 버튼(actionLink)
+  aisle <- function(no, title, question, link_id) {
+    actionLink(link_id, class = "aisle-row", label = tagList(
+      span(class = "no", no),
+      div(div(class = "ttl", title), div(class = "q", question)),
+      span(class = "go", icon("arrow-right"))))
   }
-  # 배너 안 숫자 하나 (큰 숫자 + 작은 설명)
-  stat <- function(value, label) div(class = "hero-stat", div(class = "num", value), div(label))
+  # 큰 숫자 + 짧은 오렌지 밑줄 + 설명
+  stat <- function(value, label) div(class = "stat", div(class = "num", value), div(label))
 
   nav_panel("Home", value = "home",
-    # 첫 화면 배너: 로고 + 팀 이름 + 한 줄 소개 + 핵심 숫자 4개
-    card(class = "hero",
-      card_body(
-        div(class = "d-flex align-items-center gap-3",
-          ctc_logo(64),
-          div(h2(class = "mb-0", "Cart To ", span(style = "color:#FF9900;", "Chart")),
-              p(class = "lead mb-0", "Shoe photos summarised by PCA, and Amazon reviews before and during COVID-19."))
-        ),
-        layout_columns(col_widths = c(3, 3, 3, 3), class = "mt-3",
-          stat(format(nrow(pca$meta), big.mark = ","), "shoe photos (64 x 64)"),
+    # 왼쪽: 큰 제목 + 소개 + 숫자 2x2 / 오른쪽: 통로 목록 (눌러서 이동)
+    layout_columns(col_widths = c(7, 5), class = "my-4",
+      div(
+        ctc_logo(56),
+        div(class = "home-title mt-3", "Cart To", br(), span(class = "accent-text", "Chart")),
+        p(class = "lead mt-3", "What shoppers put in their carts, turned into charts:",
+          "shoe photos summarised by PCA, and Amazon reviews before and during COVID-19."),
+        layout_columns(col_widths = c(6, 6, 6, 6), class = "mt-4",
+          stat(format(nrow(pca$meta), big.mark = ","), "shoe photos, 64 x 64 pixels"),
           stat("34", "PCs kept out of 4,096 pixels"),
           stat(paste0(round(100 * acc34, 1), "%"), "category accuracy (top-5 vote)"),
           stat(n_weeks, "weeks of Amazon reviews")
         )
+      ),
+      card(
+        card_header("Aisles"),
+        aisle("01", "PCA", "How can 34 numbers describe a shoe photo and find look-alikes?", "home_go_pca"),
+        aisle("02", "Data 1", "How did Amazon reviews and ratings change when COVID-19 hit?", "home_go_data1"),
+        aisle("03", "Data 2", "What can we learn from a dataset we had not used before?", "home_go_data2"),
+        aisle("04", "AI", "What did AI do, what did we do, and what did we learn?", "home_go_ai")
       )
-    ),
-    h5(class = "mt-2", "Where to start"),
-    layout_columns(fill = FALSE, col_widths = c(3, 3, 3, 3),
-      go_card("PCA", "How can 34 numbers describe a shoe photo and find look-alikes?", "home_go_pca"),
-      go_card("Data 1", "How did weekly Amazon reviews and ratings change when COVID-19 hit?", "home_go_data1"),
-      go_card("Data 2", "What can we learn from a dataset we had not used before?", "home_go_data2"),
-      go_card("AI", "What did AI do, what did we do, and what did we learn?", "home_go_ai")
     ),
     terms_box(c(
       "PCA (principal component analysis)" =

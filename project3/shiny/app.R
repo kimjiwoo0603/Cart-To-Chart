@@ -19,7 +19,7 @@ library(magick)
 pca <- load_pca("data/pca.rds")
 
 # page_navbar: 상단바에 탭을 나열하는 bslib 페이지
-#   navset_pill = PCA 탭 안의 단계 버튼 (Shoe Search -> Explain PCA -> Our Shoes)
+#   navset_underline = PCA 탭 안의 밑줄 탭 (Shoe Search -> Explain PCA -> Our Shoes)
 #   nav_spacer = 이후 항목을 오른쪽 끝으로 밀기
 ui <- page_navbar(
   title = ctc_title,              # 앱 제목 = 팀 이름 Cart To Chart
@@ -28,9 +28,9 @@ ui <- page_navbar(
   theme = ctc_theme,              # R/ui_common.R
   fillable = FALSE,
   home_ui(pca),                   # 김지우     R/tab_home.R
-  # PCA: 상단바 탭 하나 + 안에서 알약(pill) 모양 단계 버튼으로 이동
-  nav_panel("PCA", icon = icon("shoe-prints"),
-    navset_pill(id = "pca_nav",
+  # PCA: 상단바 탭 하나 + 안에서 밑줄 탭으로 이동
+  nav_panel("PCA",
+    navset_underline(id = "pca_nav",
       search_ui(),                # 정세은     R/tab_search.R
       explain_ui(),               # 안서연     R/tab_explain.R
       ourshoes_ui()               # 김지우     R/tab_ourshoes.R
