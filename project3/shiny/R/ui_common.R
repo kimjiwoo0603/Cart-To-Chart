@@ -23,11 +23,11 @@ ctc_theme <- bs_theme(
   heading_font = font_collection(font_google("Inter", local = FALSE), "system-ui", "sans-serif"),
   "border-radius" = "0.6rem"
 ) |>
-  # 밝은 모드일 때만 배경을 연한 회색으로 (다크 모드는 bslib 기본 어두운 배경)
+  # 밝은 모드 = 연한 회색 배경, 다크 모드 = 짙은 네이비 배경 + 오렌지 포인트
   bs_add_rules("
     [data-bs-theme='light'] body { background-color: #F5F5F3; }
     :root { --bslib-navbar-default-bg: #232F3E; --bslib-navbar-inverse-bg: #232F3E; }
-    [data-bs-theme] .navbar { background-color: #232F3E !important; }
+    [data-bs-theme] .navbar.navbar-default, [data-bs-theme] .navbar { background-color: #232F3E !important; }
     .navbar .navbar-brand { color: #FFFFFF !important; font-weight: 700; letter-spacing: .02em; }
     .navbar .nav-link { color: rgba(255,255,255,.75) !important; }
     .navbar .nav-link:hover, .navbar .nav-link.active, .navbar .nav-link.show { color: #FF9900 !important; }
@@ -36,6 +36,14 @@ ctc_theme <- bs_theme(
     .tab-intro { border-left: 5px solid #FF9900; }
     .tab-intro .intro-q { font-weight: 600; margin-bottom: .25rem; }
     .btn-primary { color: #232F3E; font-weight: 600; }
+    .shiny-notification { border-left: 5px solid #FF9900; }
+    /* 다크 모드: 배경은 네이비 계열, 카드 제목과 사이드바 제목에 오렌지 포인트 */
+    [data-bs-theme='dark'] body { background-color: #161D26; }
+    [data-bs-theme='dark'] .card, [data-bs-theme='dark'] .bslib-sidebar-layout > .sidebar { background-color: #1F2A37; }
+    [data-bs-theme='dark'] .bslib-value-box.default { background-color: #1F2A37 !important; }
+    [data-bs-theme='dark'] .card-header, [data-bs-theme='dark'] .sidebar-title { color: #FF9900; }
+    [data-bs-theme='dark'] .accordion-item, [data-bs-theme='dark'] .accordion-button { background-color: #1F2A37; }
+    [data-bs-theme='dark'] .accordion-button:not(.collapsed) { color: #FF9900; background-color: rgba(255,153,0,.08); }
   ")
 
 # 상단바 왼쪽 제목: Cart To Chart (Chart 만 오렌지)

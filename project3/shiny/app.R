@@ -37,7 +37,7 @@ ui <- page_navbar(
   data2_ui(),                     # 김다빈     R/tab_data2.R
   ai_ui(),                        # 김지우     R/tab_ai.R
   nav_spacer(),
-  nav_item(input_dark_mode(id = "dark_mode", mode = "light"))  # 밝게/어둡게 전환
+  nav_item(input_dark_mode(id = "dark_mode", mode = "dark"))   # 기본 = 다크 모드, 누르면 밝게
 )
 
 server <- function(input, output, session) {

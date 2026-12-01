@@ -2,6 +2,7 @@
 # tab_home.R  (담당: 김지우)  - Home 탭 (첫 화면)
 # ------------------------------------------------------------
 # 1) value_box 4개: 앱이 다루는 데이터를 숫자로 한눈에
+#    (theme 을 안 준 상자는 카드 색을 따라가서 다크/밝은 모드에 맞게 바뀜)
 # 2) 탭 안내 카드 4장: 질문 한 줄 + [Open] 버튼 -> 해당 탭으로 이동
 # 3) 용어 설명 accordion
 # input/output ID는 모두 home_ 으로 시작
@@ -27,14 +28,12 @@ home_ui <- function(pca) {
         p("64 x 64 grayscale catalogue"),
         theme = value_box_theme(bg = "#232F3E", fg = "#FFFFFF")),
       value_box("PCs we keep (K)", "34",
-        p("of 4,096 pixels"),
-        theme = value_box_theme(bg = "#FFFFFF", fg = "#232F3E")),
+        p("of 4,096 pixels")),
       value_box("Category accuracy", paste0(round(100 * acc34, 1), "%"),
         p("leave-one-out, top-5 vote"),
         theme = value_box_theme(bg = "#FF9900", fg = "#232F3E")),
       value_box("Weeks of reviews", n_weeks,
-        p("Amazon, 6 product types"),
-        theme = value_box_theme(bg = "#FFFFFF", fg = "#232F3E"))
+        p("Amazon, 6 product types"))
     ),
     layout_columns(fill = FALSE, col_widths = c(3, 3, 3, 3),
       go_card("PCA", "How can 34 numbers describe a 4,096-pixel shoe photo, and find look-alikes?", "home_go_pca"),

@@ -264,7 +264,7 @@ search_server <- function(input, output, session, pca) {
     r$x <- p$x
     r$src <- input$search_src
     # showNotification: 검색이 끝나면 짧은 알림 (3초 뒤 사라짐)
-    shiny::showNotification(paste("Done: top 5 found with K =", r$K), duration = 3, type = "message")
+    shiny::showNotification(paste("Done: top 5 found with K =", r$K), duration = 3)
     r
   })
 
