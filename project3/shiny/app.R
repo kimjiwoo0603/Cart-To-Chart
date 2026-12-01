@@ -1,8 +1,9 @@
 # ============================================================
-# app.R  (담당: 김다빈 - 통합)
+# app.R  (통합: 김지우)
 # ------------------------------------------------------------
 # 이 파일은 "조립"만 한다. 각 탭의 내용은 R/tab_*.R 에 있고,
 # Shiny가 R/ 폴더의 파일을 자동으로 불러오므로 source() 는 필요 없다.
+# 공통 디자인(색, 글꼴, 카드 모양)은 R/ui_common.R 에 있다.
 #
 # 실행: RStudio에서 이 파일을 열고 오른쪽 위 [Run App]
 #       (작업 폴더 = project3/shiny, data/pca.rds 가 있어야 함)
@@ -10,25 +11,54 @@
 # ============================================================
 
 library(shiny)
+library(bslib)
 library(magick)
 
-pca <- load_pca("data/pca.rds")   # build/build_pca.R 이 만든 파일 (R/pca_helpers.R)
+# PCA는 build/build_pca.R 에서 미리 한 번만 계산해 저장해 둔 것을 읽기만 한다
+# (앱이 켜질 때 1번. 사용자가 무엇을 눌러도 PCA를 다시 계산하지 않음)
+pca <- load_pca("data/pca.rds")
 
-ui <- navbarPage(
-  "Cart To Chart",                # 앱 제목 = 팀 이름
-  search_ui(),                    # A 정세은   R/tab_search.R
-  explain_ui(),                   # B 안서연   R/tab_explain.R
-  ourshoes_ui(),                  # C 김지우   R/tab_ourshoes.R
-  data1_ui(),                     # D 남지원   R/tab_data1.R
-  ai_ui()                         # E 김다빈   R/tab_ai.R
+# page_navbar: 상단바에 탭을 나열하는 bslib 페이지
+#   nav_menu  = 상단바의 드롭다운 메뉴 (PCA 아래에 탭 3개)
+#   nav_spacer = 이후 항목을 오른쪽 끝으로 밀기
+ui <- page_navbar(
+  title = ctc_title,              # 앱 제목 = 팀 이름 Cart To Chart
+  window_title = "Cart To Chart",
+  id = "main_nav",                # Home의 버튼이 nav_select()로 탭을 바꿀 때 쓰는 이름
+  theme = ctc_theme,              # R/ui_common.R
+  fillable = FALSE,
+  home_ui(pca),                   # 김지우     R/tab_home.R
+  nav_menu("PCA",
+    search_ui(),                  # 정세은     R/tab_search.R
+    explain_ui(),                 # 안서연     R/tab_explain.R
+    ourshoes_ui()                 # 김지우     R/tab_ourshoes.R
+  ),
+  data1_ui(),                     # 남지원     R/tab_data1.R
+  data2_ui(),                     # 김다빈     R/tab_data2.R
+  ai_ui(),                        # 김지우     R/tab_ai.R
+  nav_spacer(),
+  nav_item(input_dark_mode(id = "dark_mode", mode = "light"))  # 밝게/어둡게 전환
 )
 
 server <- function(input, output, session) {
+  # 처음 접속하면 사용법 안내창을 한 번 띄운다 (닫기 버튼으로 닫음)
+  showModal(modalDialog(
+    title = "Welcome to Cart To Chart",
+    tags$ol(
+      tags$li("PCA: pick a shoe photo and see how 34 numbers find look-alike shoes."),
+      tags$li("Data 1 / Data 2: explore Amazon review data and what we learned."),
+      tags$li("Hover over the ", icon("circle-info"), " icons for short explanations.")
+    ),
+    easyClose = TRUE, footer = modalButton("Start")
+  ))
+
+  home_server(input, output, session)
   # Shoe Search에서 고른 사진과 K를 돌려받아 Explain PCA에 넘긴다
   selected <- search_server(input, output, session, pca)
   explain_server(input, output, session, pca, selected)
   ourshoes_server(input, output, session, pca)
   data1_server(input, output, session)
+  data2_server(input, output, session)
   ai_server(input, output, session)
 }
 
