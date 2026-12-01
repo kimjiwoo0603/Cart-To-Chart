@@ -261,7 +261,13 @@ data1_ui <- function() {
                     footer = "Share of all reviews that match a word list for each topic (e.g. 'missing piece', 'out of stock', 'shipping')."),
           card(card_header("In their own words (2020 reviews)"),
                uiOutput("data1_quotes"))
-        )
+        ),
+        # 한계: 관찰 자료라 "언제 늘었나"는 보여 주지만 "왜 (원인)"까지 증명하지는 못함
+        p(class = "small text-body-secondary mt-2",
+          strong("Limit: "),
+          paste("This shows when and about what complaints rose, not that the search spike caused them.",
+                "For example, more first-time buyers in 2020 could also raise negativity;",
+                "95% of reviewers had no earlier review in the same category, so we could not test this."))
       ),
 
       # ---- 5. How we measured: 성능, 단어, LLM ----
@@ -297,7 +303,8 @@ data1_ui <- function() {
 
       nav_panel("How we measured",
         tab_intro("Can we trust the negative-review labels?",
-                  "We compared three measures against reviews that two team members labelled by hand, and used the most accurate one."),
+                  paste("We compared three measures against reviews that two team members labelled by hand, and used the most accurate one.",
+                        "The classifier is high-dimensional: p = 73,550 word columns for n = 51,680 training reviews (p > n).")),
         layout_columns(col_widths = c(6, 6),
           plot_card("Accuracy of each measure",
                     tableOutput("data1_perf"),
