@@ -363,7 +363,7 @@ explain_server <- function(input, output, session, pca, selected) {
     toy_z <- cbind(rnorm(60, 0, 1.4), rnorm(60, 0, 0.55))            # 다른 사진들의 (PC1, PC2) score
     toy_x <- toy_z %*% rbind(v1, v2)                                  # 픽셀 좌표 (x1, x2)
     z <- c(2.0, 1.5); x <- z[1] * v1 + z[2] * v2                      # 예시 사진
-    navy <- "#232F3E"; orange <- "#FF9900"; lim <- c(-3.2, 3.2)
+    navy <- "#111111"; orange <- "#FF9900"; lim <- c(-3.2, 3.2)   # (김지우) 남색 대신 검정 (앱 색에 맞춤)
     right_angle <- function(foot, along, toward, s = 0.15)            # 직각 표시
       lines(rbind(foot + s * along, foot + s * along + s * toward, foot + s * toward), col = orange)
 
