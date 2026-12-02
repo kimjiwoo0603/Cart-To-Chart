@@ -84,11 +84,11 @@ explain_ui <- function() {
 
   tabPanel("Explain PCA",
     withMathJax(),   # 수식(LaTeX) 표시용
-    tab_intro("Question: for the photo chosen in Shoe Search, how does PCA turn 4,096 pixels into a few scores and find the match?"),
+    tab_intro("For the photo chosen in Shoe Search, how does PCA turn 4,096 pixels into a few scores and find the match?"),
     # navset_pill_list: 왼쪽에 세로 단계 목록, 오른쪽에 내용 (widths = 왼쪽 2칸, 오른쪽 10칸)
     navset_pill_list(id = "explain_steps", widths = c(2, 10), well = FALSE,
       step("1. Average", paste(
-        "PCA starts from the average shoe: the pixel-by-pixel mean of all 2,000 catalogue photos.",
+        "PCA starts from the average shoe, which is the pixel-by-pixel mean of all 2,000 catalogue photos.",
         "Everything after this works on how a photo differs from this average."),
         explain_math(
           p("Each photo is a row of 4,096 pixel values \\(x_i = (x_{i1}, \\dots, x_{i,4096})\\), each between 0 (black) and 255 (white).",
@@ -110,17 +110,33 @@ explain_ui <- function() {
               "Red pixels are brighter than the average shoe, blue pixels are darker, white pixels are the same.",
               paste("Large coloured areas mean this photo is far from a typical shoe. They usually appear around the ankle",
                     "(the photo is taller or lower than average) and over the whole body (the photo is darker or lighter",
-                    "than average): the two differences that PC1 and PC2 pick up in the next steps."))))),
+                    "than average). These are the two differences that PC1 and PC2 pick up in the next steps."))))),
       step("2. Score map", paste(
         "Every catalogue shoe placed by its first two scores. PC1 and PC2 together explain 46% of the",
         "difference between shoes, so shoes that look alike tend to land close to each other."),
+        # 점수 = 새 좌표: 2차원 예시 그림 (픽셀 2개짜리 사진이라고 생각). 수식을 펼치지 않아도 보이게 math 밖에 둠
+        plot_card("What is a PC score?",
+          p(strong("A PC score is a coordinate."), "The scores say where the photo sits in a new space whose axes are the PCs.",
+            "Drop a perpendicular line from the photo onto each PC axis, and the point where it lands is the score on that PC.",
+            "Because each axis is one PC direction, this coordinate also says how much of that direction the photo carries.",
+            "Far out on the axis means the photo differs from the average shoe strongly in the way that PC describes,",
+            "a negative score means it differs the opposite way, and a score near 0 means that PC says little about the photo.",
+            "Reading the photo by these new coordinates instead of its pixels is all that PCA does."),
+          plotOutput("explain_score_toy", height = 340),
+          footer = explain_note(
+            paste("A toy example with only 2 pixels \\((x_1, x_2)\\), already centered. Grey dots are other photos, and PC1 points",
+                  "the way they spread out most. On the left, the dark dot is projected at right angles onto the PC1 and PC2 axes.",
+                  "On the right, the same photo is drawn on the PC axes at its two scores."),
+            paste("PCA does not move the photos; it only turns the axes we read them on. The map below is the right-hand",
+                  "picture drawn for all 2,000 catalogue shoes, with each dot at its PC1 and PC2 scores. The real catalogue",
+                  "works the same way, only with 4,096 pixel axes instead of 2."))),
         explain_math(
           p("The score of catalogue shoe \\(i\\) on PC \\(j\\) is the inner product (dot product) of the centered photo \\(\\tilde{x}_i\\)",
-            "and the \\(j\\)-th eigenvector \\(v_j\\) (a list of 4,096 loadings, explained in Step 3):",
-            "multiply the two pixel by pixel and add up all 4,096 products."),
+            "and the \\(j\\)-th eigenvector \\(v_j\\) (a list of 4,096 loadings, explained in Step 3).",
+            "In other words, multiply the two pixel by pixel and add up all 4,096 products."),
           "\\[ z_{ij} = \\langle \\tilde{x}_i, v_j \\rangle = \\tilde{x}_i^{\\top} v_j = \\sum_{k=1}^{4096} (x_{ik} - \\bar{x}_k)\\, v_{kj} \\]",
-          p("Because \\(\\lVert v_j \\rVert = 1\\), this inner product is the length of the projection of \\(\\tilde{x}_i\\) onto the direction \\(v_j\\):",
-            "how far the photo lies from the average shoe along that PC. It is large and positive when the photo's difference",
+          p("Because \\(\\lVert v_j \\rVert = 1\\), this inner product is the length of the projection of \\(\\tilde{x}_i\\) onto the direction \\(v_j\\),",
+            "which is how far the photo lies from the average shoe along that PC. It is large and positive when the photo's difference",
             "from the average looks like the eigenshoe, negative when it looks like the opposite, and close to 0 when they are unrelated."),
           p("For all shoes and all PCs at once, with \\(V = (v_1, v_2, \\dots)\\):"),
           "\\[ Z = \\tilde{X} V \\]",
@@ -129,7 +145,7 @@ explain_ui <- function() {
           footer = explain_note(
             paste("One dot is one catalogue shoe, coloured by category; the gold circle is the photo chosen in Shoe Search.",
                   "The % on each axis is how much of the shoe-to-shoe difference that PC explains."),
-            paste("Boots stand apart most clearly: they fill the upper part of the map (92% of boots have PC2 above 0),",
+            paste("Boots stand apart most clearly. They fill the upper part of the map (92% of boots have PC2 above 0),",
                   "while sandals, shoes and slippers overlap in the lower part. Using only PC1 and PC2 and the nearest",
                   "category centre, 82% of boots are placed in the right category, against 36% to 43% for the other three.",
                   "Slippers and shoes lean to the right (high PC1), boots to the left."))),
@@ -145,13 +161,13 @@ explain_ui <- function() {
                   "not noise. PC1 runs from light, thin shoes to dark, wide ones; PC2 runs from flat shoes to ankle-high ones."))),
         # 두 그래프를 이어서 해석
         card(class = "accent",
-          card_header("Putting the two together: why do boots stand apart?"),
+          card_header("Putting the two together, why do boots stand apart?"),
           card_body(
-            p("The ends of PC2 explain it. The highest-PC2 shoes are ankle boots and wedges: shoes whose upper",
+            p("The ends of PC2 explain it. The highest-PC2 shoes are ankle boots and wedges, shoes whose upper",
               "rises above the ankle. Boots are the only category that almost always does this, so almost all of them",
               "get a high PC2 and move up on the score map. Of the 200 shoes with the highest PC2 (top 10%), 158 are boots;",
               "of the 200 with the lowest PC2, none are boots."),
-            p("PC1 adds a second, weaker push to the left: the lowest-PC1 shoes are white tall boots",
+            p("PC1 adds a second, weaker push to the left, because the lowest-PC1 shoes are white tall boots",
               "(130 of the 200 lowest-PC1 shoes are boots). So boots sit in the upper-left corner, away from the rest."),
             p("Sandals, shoes and slippers are all low and flat. They differ in smaller details (open toes, straps,",
               "a covered heel) that PC1 and PC2 do not capture, so they overlap on the map. Telling them apart needs",
@@ -162,7 +178,7 @@ explain_ui <- function() {
         br(),
         paste(
           "An eigenvector is a list of 4,096 numbers, one per pixel, that points in a direction in which shoe photos differ the most.",
-          "Because it has one number per pixel, it can be put back into a 64x64 grid and shown as a picture: that picture is the eigenshoe.",
+          "Because it has one number per pixel, it can be put back into a 64x64 grid and shown as a picture. That picture is the eigenshoe.",
           "Each PC has its own eigenshoe. When a photo's score on a PC is high, the eigenshoe's red pixels get brighter",
           "and its blue pixels get darker.")),
         explain_math(
@@ -182,7 +198,7 @@ explain_ui <- function() {
                   "The % is how much of the shoe-to-shoe difference that PC explains."),
             paste("PC1 is almost one colour over the whole shoe, so it changes the whole shoe at once (darker or lighter).",
                   "PC2 has opposite colours at the ankle and at the toe and heel, so it trades height against length.",
-                  "From PC3 on the colours break into smaller patches: later PCs change only parts of the shoe."))),
+                  "From PC3 on the colours break into smaller patches, so later PCs change only parts of the shoe."))),
         # PC 하나를 골라 평균 신발에 더하고 빼 보기
         plot_card("What does one PC change?",
           selectInput("explain_pc", "Pick a PC", choices = paste0("PC", 1:6), width = "200px"),
@@ -197,12 +213,18 @@ explain_ui <- function() {
         # PC1 과 사진 밝기 (data/photo_brightness.csv, build/build_photo_brightness.R 로 미리 계산)
         plot_card("Is PC1 just brightness?", plotOutput("explain_bright", height = 360),
           footer = explain_note(
-            paste("Each dot is one catalogue photo: its brightness (the mean of its 4,096 pixels, 0 = black, 255 = white)",
-                  "against its PC1 score, coloured by category. The black line is the straight-line fit."),
+            paste("Each dot is one catalogue photo, with its brightness (the mean of its 4,096 pixels, 0 = black, 255 = white)",
+                  "against its PC1 score and coloured by category. The black line is the straight-line fit."),
             textOutput("explain_bright_text", container = span))),
+        # 밝기와의 상관을 PC1 ~ PC6 에서 비교 (PC1 이 가장 큰지 참고로 확인)
+        plot_card("Which PC follows brightness?", plotOutput("explain_bright_pcs", height = 300),
+          footer = explain_note(
+            paste("Each bar is the size of the correlation |r| between photo brightness and the scores on one PC,",
+                  "with its 95% confidence interval. The number on each bar is r with its sign."),
+            textOutput("explain_bright_pcs_text", container = span))),
         plot_card("How much each PC explains", plotOutput("explain_scree", height = 240),
           footer = explain_note(
-            "Bars: the % of the shoe-to-shoe difference each PC explains. Line: the running total.",
+            "The bars show the % of the shoe-to-shoe difference each PC explains, and the line shows the running total.",
             paste("PC1 alone explains 30.3% and PC1 + PC2 46%. From PC12 on, each PC adds less than 1%.",
                   "The first 10 PCs explain 69%, the first 34 explain 82%, and all 100 stored PCs 90%,",
                   "so a few dozen scores keep most of the information in 4,096 pixels.")))),
@@ -210,7 +232,7 @@ explain_ui <- function() {
         "A score says how much of each eigenshoe is in this photo. These K numbers replace the",
         "4,096 pixels and are what Shoe Search compares to find the closest shoes."),
         explain_math(
-          p("The photo chosen in Shoe Search, \\(x\\), gets its scores the same way as the catalogue shoes (Step 2): the inner product",
+          p("The photo chosen in Shoe Search, \\(x\\), gets its scores the same way as the catalogue shoes (Step 2), as the inner product",
             "of the centered photo with each eigenvector, using the average and eigenvectors of the catalogue. Only the first \\(K\\) PCs are kept:"),
           "\\[ z_j = \\langle x - \\bar{x}, v_j \\rangle = (x - \\bar{x})^{\\top} v_j, \\quad j = 1, \\dots, K \\qquad \\Longleftrightarrow \\qquad z = V_K^{\\top} (x - \\bar{x}) \\in \\mathbb{R}^{K} \\]",
           p("Shoe Search then measures how far the photo is from each catalogue shoe \\(i\\) using these \\(K\\) numbers",
@@ -223,10 +245,10 @@ explain_ui <- function() {
                   "between shoes. A long red PC1 bar means a dark, wide shoe; a long red PC2 bar means an ankle-high shoe.",
                   "Two photos with similar bars are what Shoe Search calls look-alikes.")))),
       step("5. Rebuild", paste(
-        "Reconstruction: average shoe + score x eigenshoe, using only the first K PCs.",
+        "Reconstruction rebuilds a photo as the average shoe plus score x eigenshoe, using only the first K PCs.",
         "More PCs give a closer copy of the original."),
         explain_math(
-          p("Reconstruction runs the score formula backwards: start from the average shoe and add each eigenshoe",
+          p("Reconstruction runs the score formula backwards. It starts from the average shoe and adds each eigenshoe",
             "times its score, for the first \\(K\\) PCs:"),
           "\\[ \\hat{x}^{(K)} = \\bar{x} + \\sum_{j=1}^{K} z_j\\, v_j = \\bar{x} + V_K z \\]",
           p("The % under each picture is the share of the catalogue's variance kept by the first \\(K\\) PCs:"),
@@ -270,10 +292,10 @@ explain_ui <- function() {
           footer = explain_note(
             paste("The same search as above (Euclidean distance, top-5 majority), with accuracy counted separately for the",
                   "500 photos of each category. Gold line = K chosen in Shoe Search, dashed line = the best overall K."),
-            paste("Boots jump from 41% to 81% with only 2 PCs, which matches Step 2: PC2 (does the shoe rise above the ankle?)",
-                  "is enough to pick out boots. The other three categories need many more PCs because they differ in smaller",
+            paste("Boots jump from 41% to 81% with only 2 PCs, which matches Step 2, where PC2 (does the shoe rise above the ankle?)",
+                  "was enough to pick out boots. The other three categories need many more PCs because they differ in smaller",
                   "details; at K = 34 shoes and slippers reach about 75% and sandals only 58%. More PCs do not help every",
-                  "category: sandals are best at K = 18 (59%) and fall to 49% at K = 100, while slippers keep improving to 79%.",
+                  "category. Sandals are best at K = 18 (59%) and fall to 49% at K = 100, while slippers keep improving to 79%.",
                   "So K = 34 is the best balance across categories, not the best K for each one."))))
     ),
     # 단계 이동 버튼 (내용 바로 아래)
@@ -331,6 +353,54 @@ explain_server <- function(input, output, session, pca, selected) {
   )
   pc1_pct <- round(pca$var_ratio[1] * 100, 1)
   pc2_pct <- round(pca$var_ratio[2] * 100, 1)
+
+  # 2. Score map / The math: PC score = PC 축 위의 좌표 (2차원 예시, 실제 데이터 아님)
+  #   PC1 은 30도 방향, 예시 사진은 PC1 score 2.0, PC2 score 1.5 가 되게 둠
+  output$explain_score_toy <- renderPlot({
+    th <- pi / 6
+    v1 <- c(cos(th), sin(th)); v2 <- c(-sin(th), cos(th))           # 길이 1, 서로 직각
+    set.seed(20261201)
+    toy_z <- cbind(rnorm(60, 0, 1.4), rnorm(60, 0, 0.55))            # 다른 사진들의 (PC1, PC2) score
+    toy_x <- toy_z %*% rbind(v1, v2)                                  # 픽셀 좌표 (x1, x2)
+    z <- c(2.0, 1.5); x <- z[1] * v1 + z[2] * v2                      # 예시 사진
+    navy <- "#111111"; orange <- "#FF9900"; lim <- c(-3.2, 3.2)   # (김지우) 남색 대신 검정 (앱 색에 맞춤)
+    right_angle <- function(foot, along, toward, s = 0.15)            # 직각 표시
+      lines(rbind(foot + s * along, foot + s * along + s * toward, foot + s * toward), col = orange)
+
+    par(mfrow = c(1, 2), mar = c(0.5, 0.5, 2.5, 0.5), xpd = NA, cex = 1.15)
+    # 왼쪽: 원래 픽셀 축 위에 PC 축
+    plot(NA, xlim = lim, ylim = lim, asp = 1, axes = FALSE, xlab = "", ylab = "",
+         main = "Pixel axes, with the PC axes drawn in")
+    points(toy_x, pch = 19, col = "gray80", cex = 0.8)
+    arrows(lim[1], 0, lim[2], 0, length = 0.08, col = "gray40"); text(lim[2], 0, expression(x[1]), pos = 4, col = "gray40")
+    arrows(0, lim[1], 0, lim[2], length = 0.08, col = "gray40"); text(0, lim[2], expression(x[2]), pos = 3, col = "gray40")
+    arrows(-3 * v1[1], -3 * v1[2], 3 * v1[1], 3 * v1[2], length = 0.1, lwd = 2, col = navy)
+    arrows(-3 * v2[1], -3 * v2[2], 3 * v2[1], 3 * v2[2], length = 0.1, lwd = 2, col = navy)
+    text(3.25 * v1[1], 3.25 * v1[2], "PC1", font = 2, col = navy)
+    text(3.25 * v2[1], 3.25 * v2[2], "PC2", font = 2, col = navy)
+    f1 <- z[1] * v1; f2 <- z[2] * v2                                  # 두 축 위로 내린 수선의 발
+    segments(x[1], x[2], f1[1], f1[2], lty = 2, lwd = 2, col = orange)
+    segments(x[1], x[2], f2[1], f2[2], lty = 2, lwd = 2, col = orange)
+    right_angle(f1, -v1, v2); right_angle(f2, -v2, v1)
+    points(rbind(f1, f2), pch = 19, col = orange)
+    points(x[1], x[2], pch = 19, cex = 1.8, col = navy)
+    text(f1[1], f1[2], "2.0", pos = 4, offset = 0.6, col = orange, font = 2)
+    text(f2[1], f2[2], "1.5", pos = 2, offset = 0.6, col = orange, font = 2)
+
+    # 오른쪽: PC 축을 가로·세로로 놓은 새 좌표
+    plot(NA, xlim = lim, ylim = lim, asp = 1, axes = FALSE, xlab = "", ylab = "",
+         main = "The same photo on the PC axes")
+    points(toy_z, pch = 19, col = "gray80", cex = 0.8)
+    arrows(lim[1], 0, lim[2], 0, length = 0.1, lwd = 2, col = navy); text(lim[2], 0, "PC1", pos = 4, font = 2, col = navy)
+    arrows(0, lim[1], 0, lim[2], length = 0.1, lwd = 2, col = navy); text(0, lim[2], "PC2", pos = 3, font = 2, col = navy)
+    segments(z[1], z[2], z[1], 0, lty = 2, lwd = 2, col = orange)
+    segments(z[1], z[2], 0, z[2], lty = 2, lwd = 2, col = orange)
+    right_angle(c(z[1], 0), c(-1, 0), c(0, 1)); right_angle(c(0, z[2]), c(0, -1), c(1, 0))
+    points(rbind(c(z[1], 0), c(0, z[2])), pch = 19, col = orange)
+    points(z[1], z[2], pch = 19, cex = 1.8, col = navy)
+    text(z[1], 0, "PC1 score = 2.0", pos = 1, offset = 0.7, col = orange, font = 2)
+    text(0, z[2], "PC2 score = 1.5", pos = 2, offset = 0.5, col = orange, font = 2)
+  })
 
   output$explain_map <- renderPlot({
     x <- selected$x()
@@ -425,6 +495,17 @@ explain_server <- function(input, output, session, pca, selected) {
                        function(d) cor(d$PC1, d$brightness))
     # PC1 방향과 "모든 픽셀에 같은 가중치 = 순수 밝기 방향"의 cos 유사도 (둘 다 길이 1)
     cos_b <- sum(pca$rotation[, 1] * rep(1 / sqrt(4096), 4096))
+    # PC1 ~ PC6 각각과 밝기의 상관 + 95% 신뢰구간. 막대는 크기 |r| 로 비교
+    #   신뢰구간이 0 을 지나면 |r| 의 구간은 0 부터 (부호가 정해지지 않으므로)
+    bright_pcs <- do.call(rbind, lapply(1:6, function(j) {
+      t_ <- cor.test(pca$scores[, j], bright_df$brightness)
+      ci <- t_$conf.int
+      data.frame(PC = paste0("PC", j), r = unname(t_$estimate),
+                 lo = if (ci[1] < 0 && ci[2] > 0) 0 else min(abs(ci)), hi = max(abs(ci)))
+    }))
+    bright_pcs$PC <- factor(bright_pcs$PC, levels = bright_pcs$PC)
+    # PC score 끼리는 상관이 0 이라, 모든 PC 의 r^2 를 더하면 1 (밝기 차이를 PC 들이 나눠 가짐)
+    r2_all <- sum(cor(pca$scores, bright_df$brightness)^2)
   }
 
   output$explain_bright <- renderPlot({
@@ -443,7 +524,7 @@ explain_server <- function(input, output, session, pca, selected) {
   output$explain_bright_text <- renderText({
     req(bright)
     paste0(
-      "PC1 follows brightness very closely: r = ", sprintf("%.2f", bt$estimate),
+      "PC1 follows brightness very closely, with r = ", sprintf("%.2f", bt$estimate),
       " (95% CI ", sprintf("%.2f", bt$conf.int[1]), " to ", sprintf("%.2f", bt$conf.int[2]), "),",
       " so brightness alone explains ", round(100 * bt$estimate^2), "% of the PC1 scores.",
       # 카테고리 안 상관: 소수 둘째 자리에서 모두 같으면 값 하나만, 다르면 범위로
@@ -452,12 +533,43 @@ explain_server <- function(input, output, session, pca, selected) {
       else
         paste0(" It holds inside every category too (r = ", sprintf("%.2f", min(r_within)), " to ", sprintf("%.2f", max(r_within)), "),"),
       " so it is not just because some categories are darker. But PC1 is not only brightness.",
-      " As a direction, PC1 only partly overlaps with pure brightness (the same weight on every pixel):",
-      " their cosine similarity is ", sprintf("%.2f", cos_b), ", negative because a high PC1 means a darker shoe,",
+      " As a direction, PC1 only partly overlaps with pure brightness (the same weight on every pixel).",
+      " Their cosine similarity is ", sprintf("%.2f", cos_b), ", negative because a high PC1 means a darker shoe,",
       " and its size means the two directions are about ", round(acos(abs(cos_b)) * 180 / pi), " degrees apart.",
       " PC1 ignores the white background and puts its weight on the shoe body.",
-      " The rest of PC1 is shape, which is why boots sit below the line: at the same brightness,",
+      " The rest of PC1 is shape, which is why boots sit below the line. At the same brightness,",
       " a thin, tall boot gets a lower PC1 than a low, wide shoe."
+    )
+  })
+
+  output$explain_bright_pcs <- renderPlot({
+    validate(need(!is.null(bright),
+      "data/photo_brightness.csv is missing. Run build/build_photo_brightness.R first."))
+    ggplot(bright_pcs, aes(x = PC, y = abs(r), fill = PC == "PC1")) +
+      geom_col(width = 0.6) +
+      geom_errorbar(aes(ymin = lo, ymax = hi), width = 0.2) +
+      geom_text(aes(y = hi, label = sub("-0.00", "0.00", sprintf("r = %.2f", r), fixed = TRUE)), vjust = -0.6, size = 4.5) +
+      scale_fill_manual(values = c(`TRUE` = "#FF9900", `FALSE` = "gray70"), guide = "none") +
+      scale_y_continuous(limits = c(0, 1.08), breaks = seq(0, 1, 0.25)) +
+      labs(x = NULL, y = "|r| with photo brightness",
+           title = "Correlation with photo brightness, PC1 to PC6") +
+      theme_minimal(base_size = 14)
+  })
+
+  output$explain_bright_pcs_text <- renderText({
+    req(bright)
+    rest <- bright_pcs[-1, ]
+    top2 <- rest[which.max(abs(rest$r)), ]
+    paste0(
+      "PC1 has by far the largest correlation (|r| = ", sprintf("%.2f", abs(bright_pcs$r[1])), ").",
+      " The next is ", top2$PC, " (|r| = ", sprintf("%.2f", abs(top2$r)), "), and PC3 to PC6 are all below ",
+      sprintf("%.2f", ceiling(max(abs(bright_pcs$r[3:6])) * 20) / 20), ". The confidence intervals do not overlap,",
+      " so brightness is collected almost entirely on PC1. Compare the sizes of r, not p-values,",
+      " because with 2,000 photos even a tiny correlation such as ", sprintf("%.2f", bright_pcs$r[3]), " can pass a test.",
+      " This result is partly built in. Scores on different PCs are uncorrelated, so the r squared values",
+      " of all the PCs add up to ", sprintf("%.0f", r2_all), " (the whole difference in brightness).",
+      " PC1 already takes ", round(100 * bright_pcs$r[1]^2), "%, which leaves at most ",
+      100 - round(100 * bright_pcs$r[1]^2), "% to share among all the other PCs."
     )
   })
 
@@ -586,7 +698,7 @@ explain_server <- function(input, output, session, pca, selected) {
     a <- eu$majority[eu$K == K]
     if (length(a) == 0) return("")               # 표에 없는 K면 표시 안 함
     paste0("With K = ", K, ", Euclidean distance + top-5 majority was right for ",
-           round(a * 100, 1), "% of catalogue shoes. Best: K = ", best$K,
+           round(a * 100, 1), "% of catalogue shoes. The best K is ", best$K,
            " (", round(best$majority * 100, 1), "%).")
   })
 }
