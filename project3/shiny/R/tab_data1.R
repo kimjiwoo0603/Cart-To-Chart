@@ -193,7 +193,7 @@ d1_refs <- function() card(
                "emotion words in Try it yourself"),
         d1_ref("Holm (1979)", "Holm-Bonferroni method (overview)",
                "https://en.wikipedia.org/wiki/Holm%E2%80%93Bonferroni_method",
-               "correction for testing six products at once"))),
+               "correction for running 24 tests at once (6 products x 4 periods)"))),
     div(strong("Data and tools"),
       tags$ul(class = "mt-2 mb-0",
         d1_ref("Hou et al. (2024)", "Amazon Reviews 2023",
@@ -411,7 +411,7 @@ data1_ui <- function() {
           # 4단계: 얼마나, 통계적으로 의미 있나
           nav_panel(d1_steps[4],
             d1_how(
-              "We cut the weeks around each spike into periods: 8 weeks before, the 4-week spike, 5-16 weeks after and 17-30 weeks after. For each period we compared 2020 with the same weeks of 2019 and tested the difference (Holm-corrected, because we test six products at once).",
+              "We cut the weeks around each spike into periods: 8 weeks before, the 4-week spike, 5-16 weeks after and 17-30 weeks after. For each period we compared 2020 with the same weeks of 2019 and tested the difference (Holm-corrected, because we ran 24 tests at once: 6 products x 4 periods).",
               "Because every product got a little more negative in 2020, we also ran a logistic regression that compares each group's rise with the rise in blankets and cups. An odds ratio above 1 means the group rose more than the baseline.",
               "Finally we checked the second COVID wave (winter 2020) to see if the same pattern came back."),
             toolbar(col_widths = c(12),
@@ -536,8 +536,8 @@ data1_ui <- function() {
               "The odds ratio divides the odds after by the odds before. 1 means no change, above 1 means more negative.",
               "In our regression the 'before' is the same weeks one year earlier, and the change in blankets and cups is subtracted out."),
             img = "terms/odds_ratio.png"),
-          "Holm correction" = paste("When we test many products at once, a few small p-values can appear by luck.",
-                                    "Holm makes each p-value stricter depending on how many tests we ran."),
+          "Holm correction" = paste("We ran 24 tests at once (6 products x 4 periods), so a few small p-values could appear by luck.",
+                                    "Holm makes the cut-off stricter depending on how many tests we ran (see step 4 for a worked table)."),
           "z (search shock)" = paste("How unusual a week's search interest was: the number of standard deviations",
                                      "above the same weeks of earlier years. Larger z = bigger surprise jump.")
         )),
