@@ -161,6 +161,46 @@ d1_learned <- function(...) {
   card(class = "accent", card_header("What we learned"),
        card_body(tags$ul(class = "step-text mb-0", lapply(list(...), tags$li))))
 }
+# 참고 자료 한 줄: 저자(연도). 제목(링크, 새 탭으로 열림). 어디에 썼는지
+d1_ref <- function(cite, title, url, used) {
+  tags$li(class = "mb-2", paste0(cite, ". "),
+          tags$a(href = url, target = "_blank", rel = "noopener", title),
+          span(class = "small text-body-secondary", paste0(" - ", used)))
+}
+# 참고 자료 목록 (주소는 2026-12-03 에 검색으로 확인)
+d1_refs <- function() card(
+  card_header("References and data sources (links open in a new tab)"),
+  card_body(layout_columns(col_widths = c(6, 6),
+    div(strong("Papers and methods"),
+      tags$ul(class = "mt-2 mb-0",
+        d1_ref("Attri et al. (2025), Findings of EMNLP",
+               "Why We Feel What We Feel: Joint Detection of Emotions and Their Opinion Triggers in E-commerce",
+               "https://aclanthology.org/2025.findings-emnlp.295",
+               "the LLM emotion and cause extraction we followed"),
+        d1_ref("Hutto & Gilbert (2014), ICWSM",
+               "VADER: A Parsimonious Rule-Based Model for Sentiment Analysis of Social Media Text",
+               "https://doi.org/10.1609/icwsm.v8i1.14550",
+               "the word-dictionary measure we compared against"),
+        d1_ref("Mohammad & Turney (2013)", "NRC Word-Emotion Association Lexicon (EmoLex)",
+               "https://saifmohammad.com/WebPages/NRC-Emotion-Lexicon.htm",
+               "emotion words in Try it yourself"),
+        d1_ref("Holm (1979)", "Holm-Bonferroni method (overview)",
+               "https://en.wikipedia.org/wiki/Holm%E2%80%93Bonferroni_method",
+               "correction for testing six products at once"))),
+    div(strong("Data and tools"),
+      tags$ul(class = "mt-2 mb-0",
+        d1_ref("Hou et al. (2024)", "Amazon Reviews 2023",
+               "https://amazon-reviews-2023.github.io",
+               "all reviews of the six products"),
+        d1_ref("Google", "Google Trends",
+               "https://trends.google.com/trends/",
+               "weekly search interest, used to find each spike"),
+        d1_ref("Mistral AI", "Mistral-7B-Instruct-v0.2",
+               "https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.2",
+               "the LLM, run on Google Colab"),
+        d1_ref("scikit-learn", "TfidfVectorizer",
+               "https://scikit-learn.org/1.8/modules/generated/sklearn.feature_extraction.text.TfidfVectorizer.html",
+               "turning reviews into word columns for the classifier"))))))
 # 작은 주별 그래프: 2019(회색) vs 2020(오렌지), 급증 4주 = 진한 띠, 급증 후 5~16주 = 옅은 띠
 d1_mini_plot <- function(pt, dark) {
   d  <- d1_weekly |> filter(product_type == pt, year %in% c("2019", "2020"))
@@ -401,7 +441,8 @@ data1_ui <- function() {
                                     "Holm makes each p-value stricter depending on how many tests we ran."),
           "z (search shock)" = paste("How unusual a week's search interest was: the number of standard deviations",
                                      "above the same weeks of earlier years. Larger z = bigger surprise jump.")
-        ))
+        )),
+        d1_refs()
       ),
 
       # ---- 3. Try it yourself: 직접 리뷰를 써서 분류기에 넣어 보기 ----
