@@ -7,3 +7,5 @@ __pycache__/
 .streamlit/secrets.toml
 # Data 1 리뷰 감정·불만 분석 결과 (notebooks 11~13, 작은 CSV)
 !data/eot_*.csv
+# Data 2: 10년 Google Trends STL 결과 (Shiny R/tab_data2.R 에서 계산해 저장, 작은 CSV)
+!data/trends10y_stl.csv

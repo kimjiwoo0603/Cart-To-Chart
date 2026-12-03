@@ -225,13 +225,12 @@ d1_group_tile <- function(icon_name, name, products, words) {
 }
 # 측정 방법 카드: 큰 번호 + 이름 + 한 줄 설명 + 예시 화면 + 결과 (best = 우리가 고른 방법)
 # img = www/methods 의 순서도 (build/build_method_images.R 로 만듦)
-d1_method <- function(num, name, kind, how, screen, result, img, best = FALSE) {
+d1_method <- function(num, name, kind, how, screen, result, best = FALSE) {
   card(class = paste("d1-method", if (best) "accent" else "muted-accent"),
     card_body(
       div(class = "d1-method-head", span(class = "d1-num", num), div(strong(name), div(class = "small text-body-secondary", kind))),
       p(class = "small mt-2", how),
       screen,
-      tags$img(src = img, class = "d1-flow", alt = paste(name, "steps")),
       p(class = if (best) "mb-0 mt-2 accent-text fw-bold" else "mb-0 mt-2 fw-bold", result)))
 }
 # 예시 화면 (입력 -> 처리 -> 결과), 글자는 고정폭
@@ -287,15 +286,10 @@ data1_ui <- function() {
 
       # ---- 1. Overview: 한눈에 보는 결론 (데이터 / 답 / 경영 의의 3칸 + 두 그룹 비교 카드 + 방법 한 줄) ----
       nav_panel("Overview",
-        tab_intro("When Google searches for a product spike, do its reviews turn negative?",
-                  "Yes, but not where the search spike is biggest. The timing and the target differ."),
-        layout_columns(col_widths = c(4, 4, 4),
-          d1_key("database", "Data", "553,604 Amazon reviews + Google Trends",
-                 "6 household products, July 2018 - December 2021"),
-          d1_key("lightbulb", "Answer", "Not the biggest spike",
-                 "How the product is used decides when and what people complain about"),
-          d1_key("briefcase", "So what", "Who prepares, and when",
-                 "Hobby goods: quality, right away. Stockpile goods: stock and delivery, 1-4 months later")),
+        # 큰 답 블록 (아이콘 칸 대신): 질문 -> 답 -> 데이터 한 줄
+        answer_block("When Google searches for a product spike, do its reviews turn negative?",
+                     "Yes, but not where the spike is biggest. How the product is used decides when, and about what.",
+                     "553,604 Amazon reviews of 6 household products, July 2018 - December 2021, lined up with Google Trends."),
         layout_columns(col_widths = c(6, 6),
           d1_story_card("Stay-home hobby goods", "Puzzles", "25%", "36%",
                         "Right away", "The product: missing pieces, poor quality",
@@ -304,13 +298,10 @@ data1_ui <- function() {
                         "5-16 weeks later", "Buying: out of stock, late delivery, substitute brands",
                         "data1_mini_stock", accent = FALSE)
         ),
-        card(card_body(class = "d1-steps",
-          d1_step("magnifying-glass-chart", "Find each product's search spike", "Google Trends, spring 2020"),
-          d1_step("calendar-days", "Compare with the same weeks", "52 weeks earlier"),
-          d1_step("robot", "Classify 553,604 reviews", "our classifier"),
-          d1_step("square-check", "Test", "is it more than luck?"),
-          d1_step("rotate", "Check again", "winter 2020: same pattern")
-        )),
+        # 방법은 한 줄로 (자세한 건 Our analysis)
+        p(class = "text-body-secondary", strong("How: "),
+          "find each product's spring 2020 search spike, compare with the same weeks a year earlier, ",
+          "classify every review with our classifier, test it, and recheck in winter 2020."),
         div(class = "d-flex gap-2 flex-wrap mb-3",
           actionButton("data1_overview_next", "See how we found it, step by step", icon = icon("arrow-right"), class = "btn-primary"),
           actionButton("data1_overview_plan", "Make a plan for your product", icon = icon("clipboard-list"), class = "btn-ghost"))
@@ -349,7 +340,7 @@ data1_ui <- function() {
                    "Main tool: our own classifier. Two ready-made tools are only baselines."),
             card(class = "accent",
               card_header("Our classifier: learned from 2018 star ratings"),
-              card_body(layout_columns(col_widths = c(7, 5),
+              card_body(
                 div(
                   div(class = "d1-mini-steps",
                     d1_step("graduation-cap", "1. Learn", "51,680 reviews from 2018 with stars: 1-2 stars = negative, 4-5 = positive"),
@@ -360,8 +351,7 @@ data1_ui <- function() {
                     div(with(head(d1_score("Returned it. Two pieces were not in the box.")$words[, c("term", "contrib")], 3),
                              paste(sprintf("%s %+.1f", term, contrib), collapse = "   "))),
                     div(class = "out", sprintf("chance %.0f%%  ->  negative", 100 * d1_score("Returned it. Two pieces were not in the box.")$p))),
-                  div(class = "d1-one accent-text mt-3 mb-0", "Finds 8 in 10 negative reviews (F1 0.84)")),
-                tags$img(src = "methods/classifier.png", class = "d1-flow mt-0", alt = "Classifier steps")))),
+                  div(class = "d1-one accent-text mt-3 mb-0", "Finds 8 in 10 negative reviews (F1 0.84)")))),
             layout_columns(col_widths = c(6, 6),
               plot_card("Out of 10 truly negative reviews, how many did each tool find?",
                         plotOutput("data1_recall", height = 230),
@@ -393,14 +383,14 @@ data1_ui <- function() {
                       div(class = "in", "\"Returned it. Two pieces were not in the box.\""),
                       div("no word in the dictionary"),
                       div(class = "out", "score 0.00  ->  not negative")),
-                    "Found 39% of the negative reviews", img = "methods/vader.png"),
+                    "Found 39% of the negative reviews"),
                   d1_method(2, "LLM (Mistral-7B)", "An AI that reads the review",
                     "We give it instructions and a review; it names each emotion and the words that caused it. A real answer from our run:",
                     d1_screen(
                       div("emotion: Anger"),
                       div(class = "in", "trigger: \"...the first 2 puzzles we did were missing pieces. What a waste of time.\""),
                       div(class = "out", "Anger is a negative emotion  ->  negative")),
-                    "Found 39% of the negative reviews", img = "methods/llm.png")),
+                    "Found 39% of the negative reviews")),
                 selectInput("data1_llm_product", "LLM emotions by product", choices = d1_choices, selected = "BAKING_PAN", width = "300px"),
                 plotOutput("data1_llm_plot", height = 300),
                 p(class = "small text-body-secondary mb-0",
@@ -492,13 +482,10 @@ data1_ui <- function() {
 
           # 6단계: 배운 것 (큰 단어 3칸) + 왜 쓰나 (한 줄) + 다음에 해 볼 것, 한계 (한 줄씩)
           nav_panel(d1_steps[6],
-            layout_columns(col_widths = c(4, 4, 4),
-              d1_key("chart-line", "Learned 1", "Bigger spike is not more complaints",
-                     "Toilet paper: biggest jump, no extra negativity during it"),
-              d1_key("puzzle-piece", "Learned 2", "Hobby goods: quality, right away",
-                     "Used for hours at home, so defects show up fast"),
-              d1_key("truck", "Learned 3", "Stockpile goods: stock and delivery, 1-4 months later",
-                     "Empty shelves, late parcels, substitute brands")),
+            big_list(list(
+              c("A bigger search spike does not mean more complaints.", "Toilet paper: biggest jump, no extra negativity during it."),
+              c("Hobby goods: quality complaints, right away.", "Used for hours at home, so defects show up fast."),
+              c("Stockpile goods: stock and delivery complaints, 1-4 months later.", "Empty shelves, late parcels, substitute brands."))),
             card(class = "accent", card_body(
               div(class = "d1-why", span(class = "accent-text", "Why use it: "),
                   "Google searches are free and daily. They tell a seller who should prepare, and when, before reviews turn bad."),
@@ -523,8 +510,7 @@ data1_ui <- function() {
           "Negative review" = term(
             c("A review that our classifier judges as likely to be a 1-2 star review, using only its words.",
               "It learned which words go with low stars from 2018 reviews, where the star rating gives the answer.",
-              "If the chance is above 50%, we count the review as negative."),
-            img = "terms/classifier_flow.png"),
+              "If the chance is above 50%, we count the review as negative.")),
           "TF-IDF" = paste("A way to turn text into numbers. A word gets a high score in a review when it appears often",
                            "in that review but rarely in other reviews, so common words like 'the' count for little."),
           "F1" = paste("A single accuracy score for finding negative reviews. It balances two questions: of the reviews",

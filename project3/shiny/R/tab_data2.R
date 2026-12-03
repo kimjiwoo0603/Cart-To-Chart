@@ -58,16 +58,12 @@ d2_row <- function(what, a, b) tags$tr(tags$th(what), tags$td(a), tags$td(b))
 # ---------------- 화면 (UI) ----------------
 data2_ui <- function() {
   nav_panel("Data 2",
-    tab_intro("Was the spring 2020 search spike really unusual?",
-              sprintf("For toilet paper (%dx) and wipes (%dx), nothing like it in 10 years. For cups and blankets, other trends were bigger.",
-                      d2_x("TOILET_PAPER"), d2_x("SURFACE_CLEANING_WIPE"))),
-    layout_columns(col_widths = c(4, 4, 4),
-      d1_key("magnifying-glass-chart", "Data", "10 years of Google searches",
-             "Google Trends, US, monthly, Jan 2016 - Dec 2025, 6 keywords (not used in Project 2)"),
-      d1_key("layer-group", "Method", "STL: split the series into 3 parts",
-             "trend + season + remainder; the remainder is the surprise"),
-      d1_key("bullseye", "Question", "Was 2020 a one-time shock?",
-             "Compare the spring 2020 surprise with the biggest surprise in any other year")),
+    # 큰 답 블록 (아이콘 칸 대신): 질문 -> 답 -> 데이터와 방법 한 줄
+    answer_block("Was the spring 2020 search spike really unusual?",
+                 sprintf("Only for stockpile goods: toilet paper %dx and wipes %dx bigger than any other surprise in 10 years.",
+                         d2_x("TOILET_PAPER"), d2_x("SURFACE_CLEANING_WIPE")),
+                 paste("Google Trends, US, monthly, Jan 2016 - Dec 2025, 6 keywords (not used in Project 2).",
+                       "STL splits each series into trend + season + remainder; the remainder is the surprise.")),
 
     # Data 1 과 시계열 방법 비교 표는 Insight 탭(R/tab_insight.R)으로 옮김 (d2_row 는 위에 그대로)
     # STL 4단 그래프

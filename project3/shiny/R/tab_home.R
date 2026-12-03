@@ -1,59 +1,59 @@
 # ============================================================
 # tab_home.R  (담당: 김지우)  - Home 탭 (첫 화면)
 # ------------------------------------------------------------
-# 1) 왼쪽: 큰 제목 + 소개 + 통로별 Data / Use (크게)
-# 2) 오른쪽: 통로(aisle) 목록 5줄, 줄을 누르면 해당 탭으로 이동
-# 3) 용어 설명 accordion
+# 1) 최종 결론 배너  2) 이야기 3줄 (Data 2 -> Data 1 -> Data 1+2), 버튼으로 탭 이동
+# 3) PCA / AI 바로가기 한 줄  4) 용어 설명 accordion
 # input/output ID는 모두 home_ 으로 시작
 # ============================================================
 
 home_ui <- function(pca) {
-  # 사진 수는 앱을 켤 때 이미 계산된 pca.rds 에서 바로 가져온다
-
-  # 통로(aisle) 한 줄: 번호 + 제목 + 질문 + 바코드 + 화살표. 줄 전체가 버튼(actionLink)
-  #   바코드에 마우스를 올리면 빨간 스캔선이 지나감 (ui_common.R 의 barcode() + CSS)
-  #   tags: 질문 아래 작은 태그 (쓴 데이터, 의의 등). 없으면 생략
-  aisle <- function(no, title, question, link_id, tags = NULL) {
-    actionLink(link_id, class = "aisle-row", label = tagList(
-      span(class = "no", no),
-      div(div(class = "ttl", title), div(class = "q", question),
-          if (!is.null(tags)) div(class = "aisle-tags", lapply(names(tags), function(k)
-            span(class = "d1-tag", strong(k, " "), tags[[k]])))),
-      barcode(as.integer(no)),
-      span(class = "go", icon("arrow-right"))))
-  }
-  # 통로 이름 + 큰 데이터 이름(Data) + 쓰임(Use)
-  #   final = TRUE 이면 최종 결론 줄 (오렌지 글씨)
-  home_use <- function(name, data, use, tag1 = "Data", tag2 = "Use", final = FALSE) {
-    div(class = paste("home-use", if (final) "final"),
-        div(class = "hu-name", name),
-        div(class = "hu-data", span(class = "hu-tag", tag1), data),
-        div(class = "hu-for", span(class = "hu-tag", tag2), use))
+  # Home = 이 사이트가 말하려는 이야기 한 편 (2026-12-03 개편)
+  #   1) 배너: 최종 결론 한 문장 (Data 1+2 의 Final insight 와 같은 문장, 그림도 같은 ins_hero_art)
+  #   2) 이야기 3줄: 검색이 튄다(Data 2) -> 리뷰가 나빠진다(Data 1) -> 그래서 미리 준비(Data 1+2)
+  #      줄마다 큰 숫자 하나 + 한 문장 + 그 탭으로 가는 버튼. 아이콘 칸 없이 위에서 아래로 읽힘
+  #   3) 맨 아래 작은 줄: PCA, AI 탭 바로가기
+  # story: 큰 숫자 / 작은 이름표 / 문장 / 작은 설명 / 버튼 id / 버튼 글
+  story <- function(big, label, text, sub, link_id, link_label) {
+    div(class = "story-row",
+        div(div(class = "sr-big", big), div(class = "sr-label", label)),
+        div(div(class = "sr-text", text), div(class = "sr-sub", sub)),
+        actionButton(link_id, link_label, icon = icon("arrow-right"), class = "btn-ghost"))
   }
 
   nav_panel("Home", value = "home",
-    # 왼쪽: 큰 제목 + 소개 + 통로별 Data / Use / 오른쪽: 통로 목록 (눌러서 이동)
-    layout_columns(col_widths = c(7, 5), class = "my-4",
-      div(
-        ctc_logo(56),
-        div(class = "home-title mt-3", "Cart To", br(), span(class = "accent-text", "Chart")),
-        p(class = "lead mt-3", "What shoppers put in their carts, turned into charts."),
-        # 각 통로가 쓴 데이터(Data)와 쓰임(Use)을 크게
-        div(class = "home-uses mt-4",
-          home_use("Data 1", "553,604 Amazon reviews", "when and why reviews turn negative after a search spike"),
-          home_use("Data 2", "10 years of Google searches", "is this search spike truly unusual?"),
-          home_use("Data 1 + 2", "An unusual search spike is an early warning: quality now, stock later.",
-                   "sellers and inventory planners", tag1 = "Insight", tag2 = "For", final = TRUE))
-      ),
-      card(
-        card_header("Aisles"),
-        aisle("01", "PCA", "How can 34 numbers describe a shoe photo and find look-alikes?", "home_go_pca"),
-        aisle("02", "Data 1", "When searches for a product spiked in 2020, did its reviews turn more negative, and why?", "home_go_data1"),
-        aisle("03", "Data 2", "Was the 2020 search spike really unusual? 10 years of Google searches, split by STL.", "home_go_data2"),
-        aisle("04", "Data 1+2", "Our final insight, and a toy to plan for a spike.", "home_go_insight"),
-        aisle("05", "AI", "What did AI do, what did we do, and what did we learn?", "home_go_ai")
-      )
-    ),
+    div(class = "ins-hero mt-4",
+      div(class = "ins-art", ins_hero_art()),
+      div(class = "ins-text",
+        div(class = "home-eyebrow", "Cart To Chart"),
+        div(class = "ins-l1", "An unusual search spike is an"),
+        div(class = "ins-l2", "early warning."),
+        div(class = "ins-l3", "Check quality now. Prepare stock and delivery for the next ",
+            span(class = "accent-text", "1-4 months.")),
+        p(class = "mt-3 mb-0 text-body-secondary",
+          "What shoppers put in their carts, turned into charts. For sellers and inventory planners.")),
+      div(class = "ins-bubble", "Stay ahead of the next spike!")),
+
+    h4(class = "mt-5 mb-2", "How we know, in three steps"),
+    story(sprintf("%dx", d2_x("TOILET_PAPER")), "Data 2 · 10 years of Google searches",
+          "In spring 2020, searches for toilet paper jumped like never before.",
+          sprintf("%dx bigger than any other surprise in 10 years (wipes %dx). Cups and blankets had bigger surprises in other years.",
+                  d2_x("TOILET_PAPER"), d2_x("SURFACE_CLEANING_WIPE")),
+          "home_go_data2", "Data 2"),
+    story("1-4 mo", "Data 1 · 553,604 Amazon reviews",
+          "Then reviews turned negative, but not all at once.",
+          "Hobby goods like puzzles right away (25% -> 36%). Stockpile goods like toilet paper 1-4 months later (33% -> 46%).",
+          "home_go_data1", "Data 1"),
+    story("Plan", "Data 1 + 2 · the takeaway",
+          "So a seller can prepare before reviews turn bad.",
+          "Pick your kind of product and the date searches jumped; get a dated checklist based on 2020.",
+          "home_go_insight", "Data 1+2"),
+
+    div(class = "home-more mt-3 mb-4 d-flex flex-wrap gap-3 align-items-center",
+      span("Also in this store:"),
+      actionLink("home_go_pca", "PCA: 2,000 shoe photos in 34 numbers"),
+      span("·"),
+      actionLink("home_go_ai", "AI: what AI did and what we did")),
+
     # 용어 설명 (안서연 작성, 김지우 보완): 쉬운 설명 -> 그림 -> 대표 수식 1개 순서
     #   그림은 build/build_term_images.R 로 한 번 만든 www/terms/*.png (앱이 켜질 때 다시 그리지 않음)
     #   수식은 MathJax(LaTeX). withMathJax() 는 Explain PCA 탭(R/tab_explain.R)에 있고 페이지 전체에 적용됨
