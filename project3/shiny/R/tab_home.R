@@ -2,15 +2,13 @@
 # tab_home.R  (담당: 김지우)  - Home 탭 (첫 화면)
 # ------------------------------------------------------------
 # 1) 왼쪽: 큰 제목 + 소개 + 핵심 숫자 4개
-# 2) 오른쪽: 통로(aisle) 목록 4줄, 줄을 누르면 해당 탭으로 이동
+# 2) 오른쪽: 통로(aisle) 목록 5줄, 줄을 누르면 해당 탭으로 이동
 # 3) 용어 설명 accordion
 # input/output ID는 모두 home_ 으로 시작
 # ============================================================
 
 home_ui <- function(pca) {
-  # 숫자는 앱을 켤 때 이미 계산된 값(pca.rds, weekly_reviews.csv)에서 바로 가져온다
-  acc34 <- with(pca$k_accuracy, majority[K == 34 & method == "euclidean"])
-  n_weeks <- length(unique(read.csv("data/weekly_reviews.csv")$week))
+  # 사진 수는 앱을 켤 때 이미 계산된 pca.rds 에서 바로 가져온다
 
   # 통로(aisle) 한 줄: 번호 + 제목 + 질문 + 바코드 + 화살표. 줄 전체가 버튼(actionLink)
   #   바코드에 마우스를 올리면 빨간 스캔선이 지나감 (ui_common.R 의 barcode() + CSS)
@@ -33,13 +31,13 @@ home_ui <- function(pca) {
       div(
         ctc_logo(56),
         div(class = "home-title mt-3", "Cart To", br(), span(class = "accent-text", "Chart")),
-        p(class = "lead mt-3", "What shoppers put in their carts, turned into charts:",
-          "shoe photos summarised by PCA, and Amazon reviews before and during COVID-19."),
+        p(class = "lead mt-3", "What shoppers put in their carts, turned into charts."),
+        # 숫자 4개: 어떤 데이터인지 + 누구를 위한 것인지(for ...)
         layout_columns(col_widths = c(6, 6, 6, 6), class = "mt-4",
-          stat(format(nrow(pca$meta), big.mark = ","), "shoe photos, 64 x 64 pixels"),
-          stat("34", "PCs kept out of 4,096 pixels"),
-          stat(paste0(round(100 * acc34, 1), "%"), "category accuracy (top-5 vote)"),
-          stat(n_weeks, "weeks of Amazon reviews")
+          stat(format(nrow(pca$meta), big.mark = ","), "shoe photos, for shoppers looking for look-alike shoes"),
+          stat("34", "numbers per shoe instead of 4,096 pixels, for a fast search"),
+          stat("553,604", "Amazon reviews, for sellers facing a sudden demand spike"),
+          stat("10 years", "of Google searches, for spotting a spike that is truly unusual")
         )
       ),
       card(
@@ -48,8 +46,10 @@ home_ui <- function(pca) {
         aisle("02", "Data 1", "When searches for a product spiked in 2020, did its reviews turn more negative, and why?", "home_go_data1",
               tags = c(Data = "553,604 Amazon reviews + Google Trends",
                        Use = "who should prepare for a demand spike, and when")),
-        aisle("03", "Data 2", "What can we learn from a dataset we had not used before?", "home_go_data2"),
-        aisle("04", "AI", "What did AI do, what did we do, and what did we learn?", "home_go_ai")
+        aisle("03", "Data 2", "Was the 2020 search spike really unusual? 10 years of Google searches, split by STL.", "home_go_data2",
+              tags = c(Data = "Google Trends, 6 products, 2016-2025 monthly", Method = "STL: trend + season + remainder")),
+        aisle("04", "Insight", "Data 1 + Data 2: what should a seller do when searches spike? Try the plan toy.", "home_go_insight"),
+        aisle("05", "AI", "What did AI do, what did we do, and what did we learn?", "home_go_ai")
       )
     ),
     # 용어 설명 (안서연 작성, 김지우 보완): 쉬운 설명 -> 그림 -> 대표 수식 1개 순서
@@ -99,5 +99,6 @@ home_server <- function(input, output, session) {
   })
   observeEvent(input$home_go_data1, nav_select("main_nav", "Data 1"))
   observeEvent(input$home_go_data2, nav_select("main_nav", "Data 2"))
+  observeEvent(input$home_go_insight, nav_select("main_nav", "Insight"))
   observeEvent(input$home_go_ai,    nav_select("main_nav", "AI"))
 }

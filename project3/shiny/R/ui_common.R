@@ -155,6 +155,10 @@ ctc_theme <- bs_theme(
     .d1-why { font-size: 1.15rem; font-weight: 600; }
     .d1-mini-steps { display: flex; flex-direction: column; gap: .7rem; margin: .6rem 0 1rem; }
     .d1-plan-item { margin-bottom: .55rem; }
+    /* Insight 탭: 최종 인사이트 큰 글씨 + TOY 배지 */
+    .insight-hero .k-label { font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; opacity: .65; }
+    .insight-big { font-size: 2rem; font-weight: 700; line-height: 1.35; margin-top: .4rem; }
+    .badge-toy { border: 1px solid #FF9900; color: #FF9900; border-radius: 4px; padding: .05rem .45rem; font-size: .8rem; font-weight: 700; letter-spacing: .08em; }
     .d1-plan-item .when { color: #FF9900; font-weight: 600; margin-right: .4rem; }
 
     /* Our Shoes 신발장: 검정 무광 장 + 칸마다 위에서 비추는 따뜻한 조명 + 얇은 호두나무 선반 + 유리문 두 짝

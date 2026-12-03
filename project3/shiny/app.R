@@ -38,6 +38,7 @@ ui <- page_navbar(
   ),
   data1_ui(),                     # 김지우     R/tab_data1.R (리뷰 감정·불만 분석)
   data2_ui(),                     # 김다빈     R/tab_data2.R
+  insight_ui(),                   # 김지우     R/tab_insight.R (Data 1 + Data 2 최종 인사이트 + Plan for a spike)
   ai_ui(),                        # 김지우     R/tab_ai.R
   nav_spacer(),
   nav_item(input_dark_mode(id = "dark_mode", mode = "dark"))   # 기본 = 다크 모드, 누르면 밝게
@@ -49,7 +50,8 @@ server <- function(input, output, session) {
     title = tagList(ctc_logo(30), "Welcome to Cart To Chart"),
     tags$ol(
       tags$li("PCA: pick a shoe photo and see how 34 numbers find look-alike shoes."),
-      tags$li("Data 1 / Data 2: explore Amazon review data and what we learned."),
+      tags$li("Data 1 / Data 2: Amazon reviews and 10 years of Google searches, and what we learned."),
+      tags$li("Insight: our final takeaway and a toy to plan for a search spike."),
       tags$li("Hover over the ", icon("circle-info"), " icons for short explanations.")
     ),
     easyClose = TRUE, footer = modalButton("Start")
@@ -66,6 +68,7 @@ server <- function(input, output, session) {
   ourshoes_server(input, output, session, pca)
   data1_server(input, output, session)
   data2_server(input, output, session)
+  insight_server(input, output, session)
   ai_server(input, output, session)
 }
 

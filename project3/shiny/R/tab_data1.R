@@ -10,8 +10,9 @@
 #   13: 별점으로 학습한 부정 글 분류기, 리뷰 553,604건 (주 측정기)
 # input/output ID는 모두 data1_ 로 시작
 # 화면 구성 (밑줄 탭 4개):
-#   Your guess / Overview / Our analysis (6단계, 왼쪽 목록 + Previous/Next) / Try it yourself / Plan for a spike
-#   Your guess, Try it yourself, Plan for a spike = 사용자 참여형 (맞혀 보기, 리뷰 써 보기, 대비 계획 만들어 보기)
+#   Your guess / Overview / Our analysis (6단계, 왼쪽 목록 + Previous/Next) / Try it yourself
+#   Your guess, Try it yourself = 사용자 참여형 (맞혀 보기, 리뷰 써 보기)
+#   Plan for a spike 토이는 Data 1 + Data 2 를 합친 Insight 탭(R/tab_insight.R)으로 옮김
 # ============================================================
 
 library(dplyr)
@@ -573,35 +574,6 @@ data1_ui <- function() {
           )
         )
       ),
-      # ---- 4. Plan for a spike: 상품 정보를 넣으면 언제 무엇을 대비할지 보여 주는 토이 ----
-      #   숫자는 2020년 실제 결과(그룹별 평균 변화, eot_phases.csv)를 그대로 씀. 예측 모델이 아니라 경험칙
-      #   버튼을 눌렀을 때만 계산 (eventReactive)
-      nav_panel("Plan for a spike",
-        tab_intro("Your product's searches just jumped. What should you prepare, and when?",
-                  "Answer three questions. The plan uses what happened to our six products in 2020: a rule of thumb, not a forecast."),
-        layout_columns(col_widths = c(4, 8),
-          card(card_header("Your product"),
-            radioButtons("data1_plan_type", "1. How do people use it?",
-                         choices = c("They stock up and store it (like toilet paper)" = "Stockpile",
-                                     "They use it for hours at home (like puzzles)" = "Stay-home hobby",
-                                     "Neither, an everyday item (like cups)" = "Steady"),
-                         selected = "Stockpile"),
-            sliderInput("data1_plan_z", info_label("2. How unusual is this week's search? (z)",
-                        "Same scale as the clue chart: cups reached 2, puzzles 7, toilet paper 53 in spring 2020."),
-                        min = 0, max = 60, value = 20, step = 1),
-            radioButtons("data1_plan_usual", info_label("3. Does it often jump anyway?",
-                         "Seasons or fashion trends. In 10 years of Google Trends, toilet paper and wipes never jumped like 2020, while cups jumped more in a later fashion trend."),
-                         choices = c("No, it is usually steady" = "no", "Yes, seasons or trends move it" = "yes"), inline = FALSE),
-            dateInput("data1_plan_date", "Searches started jumping on", value = as.Date("2020-03-15")),
-            actionButton("data1_plan_go", "Make my plan", icon = icon("clipboard-list"), class = "btn-primary")),
-          div(
-            uiOutput("data1_plan_strip"),
-            plot_card("Expected rise in negative reviews after the jump (based on 2020)",
-                      plotOutput("data1_plan_plot", height = 300),
-                      footer = "Orange = your kind of product; grey = everyday goods (everyone got a bit more negative in 2020). Values = average change vs one year earlier."),
-            card(card_header("Your checklist"), card_body(uiOutput("data1_plan_list"))))
-        )
-      ),
     )
   )
 }
@@ -659,8 +631,9 @@ data1_server <- function(input, output, session) {
   }, bg = "transparent")
   observeEvent(input$data1_guess_next, nav_select("data1_nav", "Overview"))
   observeEvent(input$data1_overview_next, nav_select("data1_nav", "Our analysis"))
-  observeEvent(input$data1_overview_plan, nav_select("data1_nav", "Plan for a spike"))
-  observeEvent(input$data1_learned_plan,  nav_select("data1_nav", "Plan for a spike"))
+  # Plan for a spike 토이는 Insight 탭(R/tab_insight.R)에 있음
+  observeEvent(input$data1_overview_plan, nav_select("main_nav", "Insight"))
+  observeEvent(input$data1_learned_plan,  nav_select("main_nav", "Insight"))
   # Our analysis 의 [Previous]/[Next] 버튼 (R/ui_common.R)
   step_nav_server(input, "data1_steps", d1_steps, "data1_prev", "data1_next")
 
@@ -811,73 +784,6 @@ data1_server <- function(input, output, session) {
       labs(x = "Negative reviews found (out of 10)", y = NULL) +
       d1_theme(is_dark())
   }, bg = "transparent")
-
-  # ---- 4. Plan for a spike ----
-  # 그룹별 구간 평균 변화(2020 - 2019, %p): 노트북 13 결과 eot_phases.csv
-  plan_means <- d1_phases |>
-    mutate(group = c(scarcity = "Stockpile", home_hobby = "Stay-home hobby", steady = "Steady")[group]) |>
-    group_by(group, phase) |> summarise(diff = 100 * mean(diff), .groups = "drop")
-  plan_weeks <- data.frame(phase = c("pre8", "spike4", "post5_16", "post17_30"),
-                           from = c(-8, 0, 4, 16), to = c(0, 4, 16, 30))
-  plan <- eventReactive(input$data1_plan_go, {
-    list(type = input$data1_plan_type, z = input$data1_plan_z,
-         usual = input$data1_plan_usual, date = input$data1_plan_date)
-  }, ignoreNULL = FALSE)
-  # 경보 수준: z 가 3 미만이면 지켜보기, 평소에도 자주 튀는 상품이면 확인, 아니면 진짜 경보
-  plan_level <- reactive({
-    x <- plan()
-    if (x$z < 3) "Watch" else if (x$usual == "yes") "Check" else "Act"
-  })
-  output$data1_plan_strip <- renderUI({
-    x <- plan(); lv <- plan_level()
-    msg <- switch(lv,
-      Watch = "Small jump (z below 3, like cups in 2020). Keep an eye on reviews.",
-      Check = "Big jump, but this product often jumps with seasons or trends. Check it is not the usual pattern first.",
-      Act   = "Big jump in a usually steady product: a real warning, like toilet paper in 2020.")
-    result_strip("Signal", c(Watch = "Watch", Check = "Check first", Act = "Act now")[[lv]], msg, ok = lv == "Act")
-  })
-  output$data1_plan_plot <- renderPlot({
-    x <- plan()
-    d <- plan_means |> inner_join(plan_weeks, by = "phase") |>
-      filter(group %in% c(x$type, "Steady")) |>
-      mutate(mine = group == x$type,
-             d_from = x$date + 7 * from, d_to = x$date + 7 * to)
-    ink <- if (is_dark()) "#E5E5E5" else "#222222"
-    lab <- d |> filter(mine)
-    ggplot(d) +
-      geom_hline(yintercept = 0, color = "#888888") +
-      geom_vline(xintercept = x$date, linetype = "dashed", color = "#FF9900") +
-      geom_segment(aes(x = d_from, xend = d_to, y = diff, yend = diff, color = mine), linewidth = 3) +
-      geom_text(data = lab, aes(x = d_from + (d_to - d_from) / 2, y = diff, label = sprintf("%+.0f pts", diff)),
-                vjust = -1, size = 5, color = ink) +
-      annotate("text", x = x$date, y = Inf, label = "searches jump", vjust = 1.5, hjust = -.05, color = "#FF9900", size = 4.5) +
-      scale_color_manual(values = c(`TRUE` = "#FF9900", `FALSE` = "#6B6B6B"), guide = "none") +
-      scale_y_continuous(expand = expansion(mult = c(.1, .3))) +
-      scale_x_date(date_labels = "%b %d") +
-      labs(x = NULL, y = "Negative reviews (pts vs last year)") +
-      d1_theme(is_dark())
-  }, bg = "transparent")
-  output$data1_plan_list <- renderUI({
-    x <- plan()
-    rng <- function(a, b) paste(format(x$date + 7 * a, "%b %d"), "-", format(x$date + 7 * b, "%b %d"))
-    item <- function(when, who, what) div(class = "d1-plan-item", span(class = "when", when), strong(paste0(who, ": ")), what)
-    items <- switch(x$type,
-      "Stockpile" = list(
-        item(paste("Now,", rng(0, 4)), "Supply", "secure 1-4 months of stock with suppliers and delivery partners."),
-        item(paste("Now,", rng(0, 4)), "Quality", "check substitute brands before listing them (they got 78% negative reviews in 2020)."),
-        item(rng(4, 16), "Delivery", "the complaint peak: out of stock, late parcels. Show honest delivery dates."),
-        item(rng(4, 16), "Reviews", "watch for 'out of stock', 'shipping', 'not the brand I ordered'.")),
-      "Stay-home hobby" = list(
-        item(paste("Now,", rng(0, 4)), "Quality", "the complaint peak starts now: check every batch for missing or broken parts before shipping."),
-        item(paste("Now,", rng(0, 4)), "Reviews", "watch for 'missing', 'broken', 'cheap'."),
-        item(rng(4, 30), "Quality", "keep the checks: negativity stayed above last year for months.")),
-      "Steady" = list(
-        item(rng(0, 16), "Reviews", "no special action; everyone got slightly more negative in 2020 (a few points).")))
-    tagList(
-      if (plan_level() != "Act") p(class = "small text-body-secondary",
-        if (plan_level() == "Watch") "Weak signal: treat this as a watch list for now." else "Confirm the jump is unusual before acting."),
-      items)
-  })
 
   # ---- 1. Overview 작은 그래프 ----
   output$data1_mini_hobby <- renderPlot(d1_mini_plot("PUZZLES", is_dark()), bg = "transparent")
