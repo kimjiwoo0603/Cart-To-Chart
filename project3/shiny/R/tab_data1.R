@@ -150,7 +150,8 @@ d1_story_card <- function(group, product, before, after, when, about, plot_id, a
           span(class = "d1-tag", strong("When "), when),
           span(class = "d1-tag", strong("About "), about)),
       plotOutput(plot_id, height = 170),
-      p(class = "small text-body-secondary mb-0", "Dark band = search spike (4 weeks), light band = 5-16 weeks after.")))
+      p(class = "small text-body-secondary mb-0", paste("Dark band = search spike (4 weeks), light band = 5-16 weeks after.",
+                                                  if (!accent) "Dashed line = the week 2020 was furthest above 2019."))))
 }
 # 방법 한 단계: 아이콘 + 굵은 한 줄 + 작은 한 줄
 d1_step <- function(icon_name, title, note) {
@@ -207,12 +208,36 @@ d1_refs <- function() card(
         d1_ref("scikit-learn", "TfidfVectorizer",
                "https://scikit-learn.org/1.8/modules/generated/sklearn.feature_extraction.text.TfidfVectorizer.html",
                "turning reviews into word columns for the classifier"))))))
+# 품목 그룹 한 칸: 아이콘 + 이름 + 상품 + 핵심 단어 태그
+d1_group_tile <- function(icon_name, name, products, words) {
+  div(class = "d1-group", icon(icon_name),
+      div(strong(name), div(class = "small text-body-secondary", products),
+          div(class = "d1-tags mt-1 mb-0", lapply(words, function(w) span(class = "d1-tag", w)))))
+}
+# 측정 방법 카드: 큰 번호 + 이름 + 한 줄 설명 + 예시 화면 + 결과 (best = 우리가 고른 방법)
+# img = www/methods 의 순서도 (build/build_method_images.R 로 만듦)
+d1_method <- function(num, name, kind, how, screen, result, img, best = FALSE) {
+  card(class = paste("d1-method", if (best) "accent" else "muted-accent"),
+    card_body(
+      div(class = "d1-method-head", span(class = "d1-num", num), div(strong(name), div(class = "small text-body-secondary", kind))),
+      p(class = "small mt-2", how),
+      screen,
+      tags$img(src = img, class = "d1-flow", alt = paste(name, "steps")),
+      p(class = if (best) "mb-0 mt-2 accent-text fw-bold" else "mb-0 mt-2 fw-bold", result)))
+}
+# 예시 화면 (입력 -> 처리 -> 결과), 글자는 고정폭
+d1_screen <- function(...) div(class = "d1-screen", ...)
 # 작은 주별 그래프: 2019(회색) vs 2020(오렌지), 급증 4주 = 진한 띠, 급증 후 5~16주 = 옅은 띠
-d1_mini_plot <- function(pt, dark) {
+# peak = TRUE 이면 2020년이 2019년보다 가장 많이 높았던 주에 점선과 이름표를 그림
+d1_mini_plot <- function(pt, dark, peak = FALSE) {
   d  <- d1_weekly |> filter(product_type == pt, year %in% c("2019", "2020"))
   w  <- d1_windows[d1_windows$product_type == pt, ]
   x1 <- as.numeric(format(w$spike_start, "%j"))
-  ggplot(d, aes(day, neg_rate4 * 100, color = year)) +
+  # 2020 각 주와 날짜가 가장 가까운 2019 주를 짝지어 차이 계산
+  d20 <- d[d$year == "2020", ];  d19 <- d[d$year == "2019", ]
+  gap <- 100 * (d20$neg_rate4 - sapply(d20$day, function(x) d19$neg_rate4[which.min(abs(d19$day - x))]))
+  top <- which.max(gap)
+  g <- ggplot(d, aes(day, neg_rate4 * 100, color = year)) +
     annotate("rect", xmin = x1, xmax = x1 + 27, ymin = -Inf, ymax = Inf, fill = "#FF9900", alpha = .22) +
     annotate("rect", xmin = x1 + 28, xmax = x1 + 111, ymin = -Inf, ymax = Inf, fill = "#FF9900", alpha = .08) +
     geom_line(linewidth = 1, na.rm = TRUE) +
@@ -220,6 +245,12 @@ d1_mini_plot <- function(pt, dark) {
     scale_x_continuous(breaks = c(1, 91, 182, 274), labels = c("Jan", "Apr", "Jul", "Oct")) +
     labs(x = NULL, y = "% negative") +
     d1_theme(dark) + theme(legend.position = "right", text = element_text(size = 12))
+  if (peak) g <- g +
+    geom_vline(xintercept = d20$day[top], linetype = "dashed", color = "#FF9900") +
+    annotate("label", x = d20$day[top], y = Inf, vjust = 1.1, size = 4.2, color = "#FF9900",
+             fill = if (dark) "#161616" else "#FFFFFF", label.size = 0,
+             label = sprintf("Biggest gap: %s (+%.0f pts)", format(d20$week[top], "%b %d"), gap[top]))
+  g
 }
 
 
@@ -286,10 +317,10 @@ data1_ui <- function() {
                         plotOutput("data1_a_search", height = 320),
                         footer = "z = how many standard deviations above the same weeks of 2016-2019. Colour = product group."),
               card(card_header("Three kinds of products"),
-                card_body(
-                  p(strong(class = "accent-text", "Stockpile: "), "toilet paper and wipes. People bought them in a panic and stored them."),
-                  p(strong(class = "accent-text", "Stay-home hobby: "), "puzzles and baking pans. People used them for hours at home during lockdown."),
-                  p(class = "mb-0", strong(class = "accent-text", "Steady: "), "blankets and cups. Searches barely moved, so we use them as the baseline: they show how much every product changed in 2020 anyway.")))
+                card_body(class = "d1-groups",
+                  d1_group_tile("boxes-stacked", "Stockpile", "Toilet paper, Wipes", c("Panic buying", "Stored at home")),
+                  d1_group_tile("puzzle-piece", "Stay-home hobby", "Puzzles, Baking pan", c("Used for hours", "Lockdown hobby")),
+                  d1_group_tile("mug-hot", "Steady", "Blanket, Cup", c("Little change", "Baseline"))))
             ),
             d1_learned(
               "The search shock was very different in size: toilet paper jumped z = 53, puzzles z = 7, cups only z = 2.",
@@ -300,8 +331,31 @@ data1_ui <- function() {
           nav_panel(d1_steps[2],
             d1_how(
               "Nobody can read half a million reviews, so we needed a computer to decide which reviews are negative. We tried three ways and checked each against 48 reviews that two of us labelled by hand.",
-              "VADER is a word dictionary with a score for each word. The LLM (Mistral-7B) reads each review and names its emotions. The classifier learns from 2018 reviews, where the star rating already tells us which reviews are negative (1-2 stars) and which are positive (4-5 stars).",
               "The classifier turns each review into 73,550 word and word-pair columns (TF-IDF) and fits a logistic regression on 51,680 reviews. That is more columns than rows (p > n), so the weights are shrunk (regularized) to keep them from growing too large."),
+            layout_columns(col_widths = c(4, 4, 4), class = "mb-3",
+              d1_method(1, "VADER", "A word dictionary",
+                "Each word has a fixed score. Add them up; at or below -0.05 counts as negative.",
+                d1_screen(
+                  div(class = "in", "\"Returned it. Two pieces were not in the box.\""),
+                  div("no word in the dictionary"),
+                  div(class = "out", "score 0.00  ->  not negative")),
+                "Found 39% of the negative reviews", img = "methods/vader.png"),
+              d1_method(2, "LLM (Mistral-7B)", "An AI that reads the review",
+                "We give it instructions and a review; it names each emotion and the words that caused it. A real answer from our run:",
+                d1_screen(
+                  div("emotion: Anger"),
+                  div(class = "in", "trigger: \"...the first 2 puzzles we did were missing pieces. What a waste of time.\""),
+                  div(class = "out", "Anger is a negative emotion  ->  negative")),
+                "Found 39% of the negative reviews", img = "methods/llm.png"),
+              d1_method(3, "Our classifier", "Learned from 2018 star ratings",
+                "Words get weights from 51,680 reviews whose stars we know. The weights add up to a chance of 1-2 stars.",
+                d1_screen(
+                  div(class = "in", "\"Returned it. Two pieces were not in the box.\""),
+                  div(with(head(d1_score("Returned it. Two pieces were not in the box.")$words[, c("term", "contrib")], 3),
+                           paste(sprintf("%s %+.1f", term, contrib), collapse = "   "))),
+                  div(class = "out", sprintf("chance %.0f%%  ->  negative", 100 * d1_score("Returned it. Two pieces were not in the box.")$p))),
+                "Found 78% of the negative reviews", img = "methods/classifier.png", best = TRUE)
+            ),
             layout_columns(col_widths = c(7, 5),
               plot_card("Accuracy of each measure",
                         tableOutput("data1_perf"),
@@ -374,6 +428,28 @@ data1_ui <- function() {
                         plotOutput("data1_or_plot", height = 380),
                         footer = "Odds ratio from logistic regression with product fixed effects; bars = 95% CI. Before the spike the hobby value is below 1 only because the blanket and cup spikes came later (April-May), so their \"before\" weeks were already in lockdown.")
             ),
+            # Holm 보정 쉬운 설명 (펼쳐 보기). 표는 위에서 고른 기간의 실제 p값 6개로 계산
+            accordion(open = FALSE, class = "mb-3",
+              accordion_panel("What is the Holm correction? (click to open)", icon = icon("scale-balanced"),
+                layout_columns(col_widths = c(5, 7),
+                  div(class = "step-text",
+                    p(strong("Why we need it. "),
+                      "A p-value below 0.05 means a difference this big would happen by luck less than 1 time in 20.",
+                      "But we ran 24 tests at once (6 products x 4 periods). With 24 tries, the chance that at least one",
+                      "looks significant by pure luck grows to about 71%, the same way that rolling a die many times",
+                      "almost surely gives a six somewhere."),
+                    p(strong("What Holm does. "),
+                      "It makes the bar stricter for the first tests and relaxes it step by step:"),
+                    tags$ol(
+                      tags$li("Sort all 24 p-values from smallest to largest."),
+                      tags$li("The smallest must be below 0.05 / 24 = 0.0021."),
+                      tags$li("The next must be below 0.05 / 23, then 0.05 / 22, and so on."),
+                      tags$li("At the first one that fails, stop. It and every larger one count as not significant.")),
+                    p(class = "mb-0", "The Holm p-value in the table is the same rule written as one number: if it is below 0.05, the product passes.",
+                      "The winter recheck is a separate set of 6 tests, so there the first bar is 0.05 / 6.")),
+                  div(
+                    p(class = "small text-body-secondary mb-2", "The six products for the period chosen above. Rank = place among all the tests, smallest p-value first."),
+                    tableOutput("data1_holm"))))),
             d1_learned(
               "During the spike, puzzles went from 25% to 36% negative and baking pans from 13% to 22%. Toilet paper barely moved (36% to 38%, not significant).",
               "Compared with blankets and cups, hobby goods rose 1.40 times more (p = .001). Stockpile goods did not rise more (0.92, not significant).",
@@ -691,7 +767,7 @@ data1_server <- function(input, output, session) {
 
   # ---- 1. Overview 작은 그래프 ----
   output$data1_mini_hobby <- renderPlot(d1_mini_plot("PUZZLES", is_dark()), bg = "transparent")
-  output$data1_mini_stock <- renderPlot(d1_mini_plot("TOILET_PAPER", is_dark()), bg = "transparent")
+  output$data1_mini_stock <- renderPlot(d1_mini_plot("TOILET_PAPER", is_dark(), peak = TRUE), bg = "transparent")
 
   # ---- 2. Our analysis, 3단계: 주별 그래프 ----
   # 고른 품목(또는 전체)의 주별 데이터: 입력이 바뀔 때만 다시 거른다
@@ -764,6 +840,25 @@ data1_server <- function(input, output, session) {
       labs(x = "Negative reviews (%)", y = NULL) +
       d1_theme(is_dark())
   }, bg = "transparent")
+
+  # Holm 보정 표: 고른 기간의 p값 6개를 작은 순서로 놓고 기준(0.05 / 남은 개수)과 비교
+  output$data1_holm <- renderTable({
+    # 노트북 13 과 같게: 급증 전후 4구간은 24개 검정을 한꺼번에, 겨울은 6개 검정을 따로 보정
+    all <- if (input$data1_phase == "winter") transform(d1_winter[, c("product_type", "p")], phase = "winter")
+           else d1_phases[, c("phase", "product_type", "p")]
+    all <- all[order(all$p), ]
+    m <- nrow(all)
+    all$rank <- seq_len(m)
+    all$bar  <- 0.05 / (m - all$rank + 1)                 # 1번째 0.05/m, 2번째 0.05/(m-1), ...
+    all$pass <- cumsum(all$p >= all$bar) == 0             # 처음 실패한 곳부터는 모두 실패
+    all$holm <- pmin(1, cummax((m - all$rank + 1) * all$p)) # Holm 보정 p값
+    d <- all[all$phase == input$data1_phase, ]
+    fmt <- function(x) ifelse(x < .001, "< .001", sprintf("%.3f", x))
+    data.frame(Rank = paste(d$rank, "of", m), Product = unname(d1_names[d$product_type]),
+               `p-value` = fmt(d$p), `Must be below` = sprintf("%.4f", d$bar),
+               `Holm p` = fmt(d$holm), Result = ifelse(d$pass, "Significant", "Not significant"),
+               check.names = FALSE)
+  }, striped = TRUE, width = "100%")
 
   output$data1_or_plot <- renderPlot({
     d <- d1_reg |> filter(term != "spike") |>
