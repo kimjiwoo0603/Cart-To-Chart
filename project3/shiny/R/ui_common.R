@@ -165,7 +165,7 @@ ctc_theme <- bs_theme(
     /* Insight 탭: 최종 인사이트 큰 글씨 + TOY 배지 */
     .insight-hero .k-label { font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; opacity: .65; }
     .insight-big { font-size: 2rem; font-weight: 700; line-height: 1.35; margin-top: .4rem; }
-    /* Data 1+2 Final insight: 배너 + 3칸 + How it works */
+    /* Insight 탭 Final insight: 배너 + 3칸 + How it works (3칸은 Home 에도) */
     .ins-hero { position: relative; display: grid; grid-template-columns: 5fr 7fr; gap: 1.5rem; align-items: center;
                 border: 1px solid rgba(255,153,0,.55); border-radius: 14px; padding: 1.4rem 1.6rem;
                 background: radial-gradient(circle at 18% 60%, rgba(255,153,0,.16), transparent 55%), var(--bs-card-bg, #161616); }
@@ -175,7 +175,9 @@ ctc_theme <- bs_theme(
     .ins-bubble { background: #F3E6D3; color: #1A1A1A; font-weight: 700; border-radius: 999px; padding: .7rem 1.2rem;
                   display: inline-flex; align-items: center; gap: .4rem; }
     .ins-hero > .ins-bubble { position: absolute; top: 1rem; right: 1.2rem; transform: rotate(-6deg); font-size: 1.05rem; }
-    .ins-card { height: 100%; border: 1px solid rgba(128,128,128,.3); border-radius: 12px; padding: 1.1rem 1.2rem; background: var(--bs-card-bg, #161616); }
+    .ins-card { height: 100%; border: 1px solid rgba(128,128,128,.3); border-radius: 12px; padding: 1.1rem 1.2rem; background: var(--bs-card-bg, #161616);
+      display: flex; flex-direction: column; }
+    .ins-card > .btn { margin-top: auto !important; align-self: flex-start; }
     .ins-head { display: flex; gap: .6rem; align-items: center; font-size: 1.02rem; }
     .ins-head > i, .ins-head > svg { color: #FF9900; font-size: 1.5rem; }
     .ins-q { font-size: 1.45rem; font-weight: 700; margin: .5rem 0 .7rem; line-height: 1.25; }
@@ -205,11 +207,45 @@ ctc_theme <- bs_theme(
     .plan-alert { font-size: 1.3rem; font-weight: 600; line-height: 1.4; padding: .4rem 0 1rem; display: flex; gap: .6rem; align-items: baseline; }
     .plan-alert > i, .plan-alert > svg { color: #FF9900; }
     .plan-alert.calm { font-weight: 500; opacity: .85; }
-    .plan-checks .checkbox { margin-bottom: .7rem; }
-    .plan-checks .checkbox label { font-size: 1.05rem; line-height: 1.45; }
-    .plan-checks .when { color: #FF9900; font-weight: 600; margin-right: .4rem; }
-    .plan-checks input[type=checkbox] { accent-color: #FF9900; transform: scale(1.25); margin-right: .45rem; }
-    .plan-checks input:checked + span { text-decoration: line-through; opacity: .55; }
+    /* 체크리스트: 한 줄 = 테두리 상자 [체크박스 | 날짜(주황) + 업무(굵게) / 할 일] (2026-12-03 정렬 개선) */
+    .plan-checks .shiny-options-group { display: flex; flex-direction: column; gap: .7rem; }
+    .plan-checks .checkbox { margin: 0; }
+    .plan-checks .checkbox label { display: flex; align-items: center; gap: 1.1rem; width: 100%; cursor: pointer;
+      border: 1px solid rgba(255,153,0,.35); border-radius: 10px; padding: .9rem 1.1rem; }
+    .plan-checks .checkbox label:hover { border-color: #FF9900; }
+    .plan-checks input[type=checkbox] { accent-color: #FF9900; width: 1.35rem; height: 1.35rem; flex: none; margin: 0; }
+    .plan-checks .when { color: #FF9900; font-weight: 700; font-size: 1.2rem; margin-right: .5rem; }
+    .plan-checks .pc-who { font-weight: 700; font-size: 1.2rem; }
+    .plan-checks .pc-what { opacity: .8; font-size: 1.02rem; margin-top: .15rem; }
+    .plan-checks input:checked + span { text-decoration: line-through; opacity: .5; }
+    /* 토이 맨 위 큰 제목 */
+    .toy-title { margin: 1.2rem 0 1.2rem; }
+    .toy-title h2 { font-weight: 800; font-size: 2rem; margin-bottom: .3rem; }
+    /* 입력: 번호 단계 + 넓은 간격 */
+    .plan-form .plan-step { position: relative; padding-left: 2.6rem; margin-bottom: 1.4rem; }
+    .plan-form .plan-no { position: absolute; left: 0; top: 0; width: 1.8rem; height: 1.8rem; border-radius: 50%;
+      border: 1.5px solid #FF9900; color: #FF9900; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+    .plan-form .plan-step > .shiny-input-container > label, .plan-form .plan-step > .form-group > label { font-weight: 600; }
+    /* 주요 행동 버튼 = 주황으로 채움 (이 버튼만) */
+    .btn-accent { background: #FF9900; color: #111111; border: 1.5px solid #FF9900; font-weight: 700; padding: .6rem 1rem; }
+    .btn-accent:hover, .btn-accent:focus, .btn-accent:active { background: #FFB240 !important; color: #111111 !important; border-color: #FFB240 !important; }
+    /* 먼저 할 일 (상태) + 근거 */
+    .plan-first, .plan-warn { height: 100%; border: 1px solid rgba(128,128,128,.3); border-radius: 12px; padding: 1.1rem 1.3rem;
+      background: var(--bs-card-bg, #161616); margin-bottom: 1rem; }
+    .plan-first .pf-label, .plan-warn .pw-label { font-size: .85rem; letter-spacing: .08em; text-transform: uppercase; opacity: .7;
+      display: flex; gap: .5rem; align-items: center; }
+    .plan-first .pf-job { font-size: 2.6rem; font-weight: 800; color: #FF9900; line-height: 1.1; margin-top: .3rem; }
+    .plan-first .pf-head { font-size: 1.25rem; font-weight: 700; margin-bottom: .8rem; }
+    .plan-first .pf-why { border-top: 1px solid rgba(128,128,128,.3); padding-top: .7rem; font-size: .98rem; }
+    .plan-first .pf-why ul { margin: .3rem 0 0; padding-left: 1.2rem; opacity: .85; }
+    /* 주의 카드: 숫자를 크게 */
+    .plan-warn { border-color: rgba(255,153,0,.6); }
+    .plan-warn .pw-label > i, .plan-warn .pw-label > svg { color: #FF9900; font-size: 1.1rem; }
+    .plan-warn .pw-big { font-size: 2.6rem; font-weight: 800; color: #FF9900; line-height: 1.1; margin: .3rem 0 .5rem; }
+    .plan-warn .pw-sub { font-size: 1.05rem; line-height: 1.5; }
+    .plan-warn .pw-note { font-size: .85rem; opacity: .65; margin-top: .4rem; }
+    .plan-warn.calm { border-color: rgba(128,128,128,.3); }
+    .plan-warn.calm .pw-big { color: inherit; }
 
     /* 읽기 쉬운 화면 (2026-12-03): 아이콘 칸 대신 '질문 -> 큰 답 -> 한 줄' 과 번호 목록
        answer-block = 탭 맨 위 큰 답 / big-list = 번호 + 큰 한 줄 + 작은 근거 / story-row = Home 이야기 3줄 */

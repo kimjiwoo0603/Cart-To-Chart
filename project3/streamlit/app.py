@@ -23,13 +23,12 @@ import streamlit as st
 
 import shoes                    # PCA 신발 계산과 그래프 (shoes.py)
 import ai_text                  # AI 페이지 글 (ai_text.py)
-import eot                      # Data 1 / Data 2 / Data 1+2 의 데이터와 그래프 (eot.py)
+import eot                      # Data 1 / Data 2 / Insight 의 데이터와 그래프 (eot.py)
 from design import FIXED, barcode, center, cheer_art, door, hero_art, line, sign
 
 st.set_page_config(page_title="Cart To Chart Mart", page_icon=":material/shopping_cart:",
                    layout="wide", initial_sidebar_state=250)   # 숫자 = 왼쪽 바 너비(px)
 
-MEMBERS = ["Kim Jiwoo", "Kim Dabin", "Jeong Seeun", "Nam Jiwon", "An Seoyeon"]
 HERE = Path(__file__).parent       # 이 파일이 있는 폴더
 KST = timezone(timedelta(hours=9))  # 영수증 시각은 한국 시간
 DASH = "-" * 38
@@ -39,7 +38,7 @@ ITEMS = [("Entrance", "Entrance", "Today's receipt and specials", ":material/sto
          ("PCA", "01  Shoes · PCA", "4,096 pixels become a few numbers.", ":material/footprint:"),
          ("Data 1", "02  Reviews · Data 1", "When and why reviews turn negative after a search spike.", ":material/reviews:"),
          ("Data 2", "03  Searches · Data 2", "Is this search spike truly unusual? 10 years, STL.", ":material/search_insights:"),
-         ("Insight", "04  Final insight · Data 1+2", "Our final insight, and a toy to plan for a spike.", ":material/lightbulb:"),
+         ("Insight", "04  Insight", "Our final insight, and a toy to plan for a spike.", ":material/lightbulb:"),
          ("AI", "05  Checkout · AI", "How we used AI, honestly.", ":material/point_of_sale:")]
 
 
@@ -65,7 +64,7 @@ def today_receipt():
         "03  SEARCHES (DATA 2)",
         line("    months of Google Trends", "120"),
         line("    toilet paper 2020 surprise", "32x"),
-        "04  FINAL INSIGHT (DATA 1+2)",
+        "04  INSIGHT (DATA 1 + DATA 2)",
         line("    early warning", "1-4 months"),
         "05  CHECKOUT (AI)",
         line("    honest AI receipt", "5 members"),
@@ -112,12 +111,12 @@ def cart_nav(current):
         st.progress(len(seen) / len(ITEMS))
 
 
-def page_header(no, section, title, question, owners):
-    """페이지 머리말: 통로 번호 + 제목 + 질문 + 담당자. 가격표(한 줄 결론) 자리를 돌려준다."""
+def page_header(no, section, title, question):
+    """페이지 머리말: 통로 번호 + 제목 + 질문. 가격표(한 줄 결론) 자리를 돌려준다.
+    (담당자 이름은 화면에 쓰지 않음, 2026-12-03 지우 요청)"""
     st.badge(f"AISLE {no}  ·  {section}", icon=":material/shopping_cart:", color="orange")
     st.title(title)
     st.markdown(f"##### {question}")
-    st.caption("SHELF STAFF  ·  " + "  ·  ".join(o.upper() for o in owners))
     return st.empty()
 
 
@@ -173,7 +172,7 @@ def page_entrance():
 
     cart_nav("Entrance")
     # 입구 = 이 사이트가 말하려는 이야기 한 편 (Shiny Home 과 같은 구성)
-    #   1) 배너: 최종 결론 한 문장 + 카트 캐릭터  2) 이야기 3줄 (Data 2 -> Data 1 -> Data 1+2)
+    #   1) 배너: 최종 결론 한 문장 + 카트 캐릭터  2) 3칸 카드 (Data 1 -> Data 2 -> Insight, 2026-12-03 지우 요청)
     #   3) 통로 바코드 카드  4) 영수증(접기)
     with st.container(border=True):
         art, words = st.columns([5, 7], vertical_alignment="center")
@@ -186,19 +185,7 @@ def page_entrance():
             st.caption("What shoppers put in their carts, turned into charts. For sellers and inventory planners.")
 
     st.subheader("How we know, in three steps")
-    r = eot.stl_ratio()
-    tp, wp = round(r.loc["TOILET_PAPER", "ratio"]), round(r.loc["SURFACE_CLEANING_WIPE", "ratio"])
-    story_row(f"{tp}x", "Data 2 · 10 years of Google searches",
-              "In spring 2020, searches for toilet paper jumped like never before.",
-              f"{tp}x bigger than any other surprise in 10 years (wipes {wp}x). "
-              "Cups and blankets had bigger surprises in other years.", "Data 2", "Data 2")
-    story_row("1-4 mo", "Data 1 · 553,604 Amazon reviews",
-              "Then reviews turned negative, but not all at once.",
-              "Hobby goods like puzzles right away (25% -> 36%). Stockpile goods like toilet paper 1-4 months later (33% -> 46%).",
-              "Data 1", "Data 1")
-    story_row("Plan", "Data 1 + 2 · the takeaway", "So a seller can prepare before reviews turn bad.",
-              "Pick your kind of product and the date searches jumped; get a dated checklist based on 2020.",
-              "Insight", "Data 1+2")
+    insight_cards(go=True)          # Insight 페이지 Final insight 와 같은 3칸 (Data 1 -> Data 2 -> Insight)
 
     st.subheader("Pick an aisle", divider="orange")
     st.caption("Hover a barcode to see the scanner line, then press Scan to walk in.")
@@ -226,8 +213,7 @@ def shoe_fig(v, title="", h=230, signed=False, key=None):
 
 def page_pca():
     cart_nav("PCA")
-    tag = page_header("01", "SHOES · PCA", "Shoes", "Can 34 numbers describe a shoe photo and find look-alikes?",
-                      ["Jeong Seeun", "An Seoyeon", "Kim Jiwoo"])
+    tag = page_header("01", "SHOES · PCA", "Shoes", "Can 34 numbers describe a shoe photo and find look-alikes?")
     acc = shoes.kacc(shoes.BEST_K)
     price_tag(tag, f"yes. Each 64 x 64 photo (4,096 pixels) becomes **34 PC scores**, and the 5 closest shoes guess the "
                    f"category right **{100 * acc:.1f}%** of the time (leave-one-out on 2,000 catalogue shoes).")
@@ -574,7 +560,7 @@ def pca_ours():
 
 
 # ============================================================
-# 공통 조각 (Data 1, Data 2, Data 1+2 에서 같이 씀)
+# 공통 조각 (Data 1, Data 2, Insight 에서 같이 씀)
 # ============================================================
 def answer_block(question, answer, note=None):
     """큰 답 블록: 질문(작은 주황) -> 답(아주 큰 글씨) -> 한 줄 메모. 아이콘 칸 대신 (Shiny answer_block 과 같음)."""
@@ -591,16 +577,6 @@ def big_list(items):
         no, text = st.columns([1, 14], vertical_alignment="center")
         no.markdown(f"## :orange[{i}]")
         text.markdown(f"#### {main}  \n:gray[{note}]")
-
-
-def story_row(big, label, text, sub, page, link):
-    """Home 이야기 한 줄: 큰 숫자 + 이름표 | 문장 + 설명 | 그 페이지로 가는 링크."""
-    st.divider()
-    a, b, c = st.columns([2.2, 7, 1.6], vertical_alignment="center")
-    a.markdown(f"## :orange[{big}]")
-    a.caption(label.upper())
-    b.markdown(f"#### {text}  \n:gray[{sub}]")
-    c.page_link(PAGES[page], label=link, icon=":material/arrow_forward:")
 
 
 def learned(main, *more):
@@ -646,8 +622,7 @@ pct = lambda x: f"{100 * x:.0f}%"
 def page_data1():
     cart_nav("Data 1")
     tag = page_header("02", "REVIEWS · DATA 1", "Reviews",
-                      "When Google searches for a product spike, do its reviews turn negative?",
-                      ["Nam Jiwon", "Kim Jiwoo"])
+                      "When Google searches for a product spike, do its reviews turn negative?")
     price_tag(tag, "**not where the spike is biggest.** Hobby goods got more negative right away (quality); "
                    "stockpile goods 5-16 weeks later (stock and delivery).")
     d = eot.load()
@@ -697,7 +672,7 @@ def page_data1():
                 show(eot.week_chart(d, [pt], h=220, peak=True), key=f"mini_{pt}")
         st.markdown(":gray[**How:** find each product's spring 2020 search spike, compare with the same weeks a year "
                     "earlier, classify every review with our classifier, test it, and recheck in winter 2020.]")
-        st.page_link(PAGES["Insight"], label="Make a plan for your product (Data 1+2 toy)", icon=":material/checklist:")
+        st.page_link(PAGES["Insight"], label="Make a plan for your product (Insight toy)", icon=":material/checklist:")
 
     # ---- 2. Our analysis: 6단계, 한 번에 한 단계 ----
     with analysis:
@@ -1028,8 +1003,7 @@ def page_data2():
     r = eot.stl_ratio()
     x = lambda pt: round(r.loc[pt, "ratio"])
     when = lambda pt: f"{pd.Timestamp(r.loc[pt, 'other_month']):%b %Y}"
-    tag = page_header("03", "SEARCHES · DATA 2", "Searches", "Was the spring 2020 search spike really unusual?",
-                      ["Kim Dabin"])
+    tag = page_header("03", "SEARCHES · DATA 2", "Searches", "Was the spring 2020 search spike really unusual?")
     price_tag(tag, f"for toilet paper (**{x('TOILET_PAPER')}x**) and wipes (**{x('SURFACE_CLEANING_WIPE')}x**), "
                    "nothing like it in 10 years. For cups and blankets, other trends were bigger.")
     answer_block("Was the spring 2020 search spike really unusual?",
@@ -1087,13 +1061,38 @@ def page_data2():
 
 
 # ============================================================
-# 04 Data 1+2  (김지우) — 최종 인사이트 + 토이
+# 04 Insight  (김지우) — 최종 인사이트(Data 1 + Data 2) + 토이
 # 탭 1 Final insight: 카트 캐릭터 배너, 큰 결론 한 줄, 3칸(신호 -> 시점 -> 할 일), How it works, 비교 표(접기)
 # 탭 2 Toy: 상품 정보를 넣으면 언제 무엇을 대비할지. 2020년 실제 결과의 그룹 평균 (예측 모델 아님)
 # ============================================================
+def insight_cards(go=False):
+    """3칸 카드: Data 1 -> Data 2 -> Insight 순서 (메뉴 순서와 같게). go=True (Home) 이면 칸마다 그 페이지로 가는 링크."""
+    tp = round(eot.stl_ratio().loc["TOILET_PAPER", "ratio"])
+    cards = [
+        ("calendar_month", "1. When complaints rise", "Data 1", "When do complaints come?",
+         ":gray-badge[Hobby goods] Right away (25% -> 36%)  \n\n:gray-badge[Stockpile goods] 5-16 weeks later (33% -> 46%)",
+         "schedule", "Data 1", "Data 1 · 553,604 reviews"),
+        ("query_stats", "2. Search spike", "Data 2", "Is interest suddenly rising?",
+         f"Toilet paper, spring 2020: **:orange[{tp}x]** bigger than any other surprise in 10 years.",
+         "trending_up", "Data 2", "Data 2 · 10 years of searches"),
+        ("inventory_2", "3. What to do", "Insight", "Be ready in advance!",
+         ":orange[:material/check_circle:] Check product quality  \n:orange[:material/check_circle:] Secure stock  \n"
+         ":orange[:material/check_circle:] Plan delivery schedule",
+         "package_2", "Insight", "Insight · plan for a spike")]
+    for col, (icon, head, src, q, body, big, page, link) in zip(st.columns(3), cards):
+        with col.container(border=True, height="stretch"):
+            st.markdown(f":orange[:material/{icon}: **{head}**] ({src})")
+            st.markdown(f"#### {q}")
+            text, pic = st.columns([4, 1], vertical_alignment="center")
+            text.markdown(body)
+            pic.markdown(f"## :orange[:material/{big}:]")
+            if go:
+                st.page_link(PAGES[page], label=link, icon=":material/arrow_forward:")
+
+
 def page_insight():
     cart_nav("Insight")
-    st.badge("AISLE 04  ·  DATA 1 + 2", icon=":material/shopping_cart:", color="orange")
+    st.badge("AISLE 04  ·  INSIGHT", icon=":material/shopping_cart:", color="orange")
     final, toy = st.tabs(["Final insight", "Toy: Plan for a spike"])
     r = eot.stl_ratio()
 
@@ -1107,24 +1106,8 @@ def page_insight():
                 st.markdown("# :orange[early warning.]")
                 st.markdown("#### Check quality now. Prepare stock and delivery for the next :orange[1-4 months.]")
                 st.badge("Stay ahead of the next spike!", icon=":material/campaign:", color="gray")
-        # 2) 3칸: 검색 급증(Data 2) -> 불만 시점(Data 1) -> 할 일
-        a, b, c = st.columns(3)
-        with a.container(border=True, height="stretch"):
-            st.markdown(":orange[:material/query_stats: **1. Search spike**] (Data 2)")
-            st.markdown("#### Is interest suddenly rising?")
-            st.markdown(f"Toilet paper, spring 2020: **:orange[{round(r.loc['TOILET_PAPER', 'ratio'])}x]** bigger "
-                        "than any other surprise in 10 years.")
-        with b.container(border=True, height="stretch"):
-            st.markdown(":orange[:material/calendar_month: **2. When complaints rise**] (Data 1)")
-            st.markdown("#### When do complaints come?")
-            st.markdown(":orange-badge[Hobby goods] Right away (25% -> 36%)  \n\n"
-                        ":gray-badge[Stockpile goods] 5-16 weeks later (33% -> 46%)")
-        with c.container(border=True, height="stretch"):
-            st.markdown(":orange[:material/inventory_2: **3. What to do**] (Action)")
-            st.markdown("#### Be ready in advance!")
-            st.markdown(":orange[:material/check_circle:] Check product quality  \n"
-                        ":orange[:material/check_circle:] Secure stock  \n"
-                        ":orange[:material/check_circle:] Plan delivery schedule")
+        # 2) 3칸: 불만 시점(Data 1) -> 검색 급증(Data 2) -> 할 일 (Home 에도 같은 3칸)
+        insight_cards()
         # 3) How it works: 3단계 + 응원하는 카트
         with st.container(border=True):
             st.markdown(":orange[:material/lightbulb:] **How it works**")
@@ -1147,58 +1130,81 @@ def page_insight():
                                       "Was the spike itself unusual?"]}).set_index(""))
 
     with toy:
-        st.markdown("##### Your product's searches just jumped. What should you prepare, and when?")
-        st.caption("A toy, not a forecast: it replays what happened to our six products in 2020.")
+        # 2026-12-03 지우 피드백: 큰 제목, 번호 단계 입력, Signal/Act now 대신 "먼저 할 일" 판단(상태)과 근거 분리,
+        #   주의 카드(숫자 크게), 체크리스트 정렬, 그래프 강조, 주황 버튼, 기준일 2026-12-08
+        st.markdown("## Searches just jumped? :orange[Know what to do first.]")
+        st.caption("A toy that replays what happened to our six products in 2020.")
         left, right = st.columns([4, 8], gap="large")
         with left.container(border=True):
             st.markdown("**Your product**")
             # form: Make my plan 을 누를 때만 다시 계산 (Shiny 의 eventReactive 와 같은 역할)
             with st.form("plan_form", border=False):
-                kind = st.radio("1. How do people use it?", ["Stockpile", "Stay-home hobby", "Steady"], format_func={
+                st.markdown(":orange[**1**]  ·  **How do people use it?**")
+                kind = st.radio("How do people use it?", ["Stockpile", "Stay-home hobby", "Steady"], format_func={
                     "Stockpile": "They stock up and store it (like toilet paper)",
                     "Stay-home hobby": "They use it for hours at home (like puzzles)",
-                    "Steady": "Neither, an everyday item (like cups)"}.get)
-                z = st.slider("2. How unusual is this week's search? (z)", 0, 60, 20,
-                              help="Same scale as the Data 1 clue chart: cups reached 2, puzzles 7, toilet paper 53 in spring 2020.")
-                usual = st.radio("3. Does it often jump anyway?", ["no", "yes"],
-                                 format_func={"no": "No, it is usually steady", "yes": "Yes, seasons or trends move it"}.get,
-                                 help="In 10 years of Google Trends, toilet paper and wipes never jumped like 2020, "
-                                      "while cups jumped more in a later fashion trend.")
-                start = st.date_input("Searches started jumping on", value=datetime(2020, 3, 15).date())
-                st.form_submit_button("Make my plan", icon=":material/checklist:")
-        level = "Watch" if z < 3 else "Check" if usual == "yes" else "Act"
+                    "Steady": "Neither, an everyday item (like cups)"}.get, label_visibility="collapsed")
+                st.space("small")
+                st.markdown(":orange[**2**]  ·  **How unusual is this week's search? (z)**",
+                            help="Same scale as the Data 1 clue chart: cups reached 2, puzzles 7, toilet paper 53 in spring 2020.")
+                z = st.slider("z", 0, 60, 20, label_visibility="collapsed")
+                st.space("small")
+                st.markdown(":orange[**3**]  ·  **Does it often jump anyway?**",
+                            help="In 10 years of Google Trends, toilet paper and wipes never jumped like 2020, "
+                                 "while cups jumped more in a later fashion trend.")
+                usual = st.radio("Does it often jump anyway?", ["no", "yes"], label_visibility="collapsed",
+                                 format_func={"no": "No, it is usually steady", "yes": "Yes, seasons or trends move it"}.get)
+                st.space("small")
+                st.markdown(":orange[**4**]  ·  **Searches started jumping on**")
+                start = st.date_input("Searches started jumping on", value=datetime(2026, 12, 8).date(),
+                                      label_visibility="collapsed")
+                st.space("small")
+                st.form_submit_button("Make my plan", icon=":material/checklist:", type="primary", width="stretch")
+        start = pd.Timestamp(start)
         with right:
-            strip("Signal", {"Watch": "Watch", "Check": "Check first", "Act": "Act now"}[level],
-                  {"Watch": "Small jump (z below 3, like cups in 2020). Keep an eye on reviews.",
-                   "Check": "Big jump, but this product often jumps with seasons or trends. Check it is not the usual pattern first.",
-                   "Act": "Big jump in a usually steady product: a real warning, like toilet paper in 2020."}[level],
-                  good=level == "Act")
-            # 순서 (2026-12-03 지우 피드백): 신호 -> 주의 한 줄 -> 체크리스트(눌러서 체크) -> 그래프(접어 둠)
-            weeks, dates, rise = eot.plan_peak(kind, pd.Timestamp(start))
-            if kind == "Steady":
-                st.markdown(f"#### No special warning: everyday goods rose only a few points (+{rise:.0f} pts) in 2020.")
-            else:
-                st.markdown(f"#### :orange[:material/warning:] Watch for negative reviews **{weeks}** ({dates}): "
-                            f"about :orange[+{rise:.0f} pts] vs last year.")
+            # 위: [먼저 할 일 (상태 + 근거) | 주의 카드 (숫자 크게)]
+            job, head, why = eot.plan_first(kind, z, usual)
+            weeks, dates, rise = eot.plan_peak(kind, start)
+            first, warn = st.columns([7, 5])
+            with first.container(border=True, height="stretch"):
+                st.caption("YOUR FIRST JOB")
+                st.markdown(f"# :orange[{job}]")
+                st.markdown(f"#### {head}")
+                st.divider()
+                st.markdown("**Why:**\n" + "\n".join(f"- {w}" for w in why))
+            with warn.container(border=True, height="stretch"):
+                if kind == "Steady":
+                    st.caption(":material/info: NEGATIVE REVIEWS")
+                    st.markdown(f"# +{rise:.0f} pts")
+                    st.markdown("Only a few points, like every product in 2020.")
+                else:
+                    st.caption(":orange[:material/warning:] WATCH OUT: NEGATIVE REVIEWS")
+                    st.markdown(f"# :orange[+{rise:.0f} pts]")
+                    st.markdown(f"**{weeks[0].upper() + weeks[1:]}**  \n{dates}")
+                    st.caption("vs the same weeks one year earlier")
+            # 체크리스트: 한 줄 = 테두리 상자 [체크박스 | 날짜(주황) + 업무(굵게) / 할 일]
             with st.container(border=True):
                 st.markdown(":orange[**Your checklist**] · tick what is done")
-                if level != "Act":
-                    st.caption("Weak signal: treat this as a watch list for now." if level == "Watch"
-                               else "Confirm the jump is unusual before acting.")
-                items = eot.plan_items(kind, pd.Timestamp(start))
+                if z < 3:
+                    st.caption("Weak signal: treat this as a watch list for now.")
+                items = eot.plan_items(kind, start)
                 done = 0
                 for k, (when_, who, what) in enumerate(items):
-                    # 체크하면 줄을 그어 '끝낸 일' 로 보이게 (계산에는 안 씀)
                     key = f"plan_{kind}_{k}"
-                    text = f":orange[{when_}] **{who}:** {what}"
-                    checked = st.session_state.get(key, False)
-                    done += checked
-                    st.checkbox(f"~~{text}~~" if checked else text, key=key)
+                    with st.container(border=True):
+                        box, text = st.columns([1, 14], vertical_alignment="center")
+                        checked = box.checkbox(who, key=key, label_visibility="collapsed")
+                        done += checked
+                        what = what[0].upper() + what[1:]
+                        if checked:   # 끝낸 일 = 회색 + 줄 긋기
+                            text.markdown(f"#### :gray[~~{when_}  {who}~~]\n:gray[~~{what}~~]")
+                        else:
+                            text.markdown(f"#### :orange[{when_}]  {who}\n{what}")
                 st.caption(f"{done} of {len(items)} done" if done else "Tick each task when it is done.")
             with st.expander("Why these dates? Negative reviews after the jump in 2020", icon=":material/show_chart:"):
-                show(eot.plan_chart(kind, pd.Timestamp(start)), key="plan")
+                show(eot.plan_chart(kind, start), key="plan")
                 st.caption("Orange = your kind of product; grey = everyday goods (everyone got a bit more negative in 2020). "
-                           "Values = average change vs one year earlier.")
+                           "Shaded = the complaint peak. Values = average change vs one year earlier.")
         with st.container(border=True):
             st.caption("**How far can you trust it?** The numbers are averages of 2 products per group in one event "
                        "(spring 2020). Good for showing the pattern; not tested on other products or other shocks.")
@@ -1212,7 +1218,7 @@ def page_ai():
     """Shiny 의 AI 탭과 같은 글 (ai_text.py). 윤리 선언 -> AI 와 우리 -> 각자 소감."""
     cart_nav("AI")
     tag = page_header("05", "CHECKOUT · AI", "Checkout",
-                      "How did we use AI, and what did we do ourselves?", MEMBERS)
+                      "How did we use AI, and what did we do ourselves?")
     price_tag(tag, "AI wrote first drafts and explained functions; we chose the data, checked every number and ran the apps.")
 
     st.subheader("Ethics statement", divider="orange")
@@ -1238,7 +1244,7 @@ PAGES = {
     "PCA": st.Page(page_pca, title="01 PCA", url_path="pca"),
     "Data 1": st.Page(page_data1, title="02 Data 1", url_path="data1"),
     "Data 2": st.Page(page_data2, title="03 Data 2", url_path="data2"),
-    "Insight": st.Page(page_insight, title="04 Data 1+2", url_path="insight"),
+    "Insight": st.Page(page_insight, title="04 Insight", url_path="insight"),
     "AI": st.Page(page_ai, title="05 AI", url_path="ai"),
 }
 st.navigation(list(PAGES.values()), position="hidden").run()
