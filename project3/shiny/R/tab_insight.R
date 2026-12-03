@@ -10,39 +10,98 @@
 # input/output ID는 모두 insight_ 로 시작
 # ============================================================
 
+# ---- 그림 도우미 (SVG 도형으로 직접 그림, 그림 파일 없음) ----
+# 배너 왼쪽: 점점 높아지는 막대 + 위로 꺾이는 선 + 끝에 빛나는 점 + 카트 로고
+ins_hero_art <- function() {
+  h <- c(30, 46, 62, 74, 92, 118)                       # 막대 높이 (오른쪽으로 갈수록 높게)
+  x <- 40 + (seq_along(h) - 1) * 46
+  pts <- data.frame(x = x + 14, y = 150 - h - 14)       # 선이 지나는 점 (막대 조금 위)
+  pts$y[5:6] <- pts$y[5:6] - c(6, 14)                   # 끝에서 급하게 오름 = 급증
+  tags$svg(viewBox = "0 -14 330 184", width = "100%", style = "max-height: 210px;",
+    lapply(seq_along(h), function(i) tags$rect(x = x[i], y = 150 - h[i], width = 28, height = h[i], rx = 3,
+                                               fill = if (i == length(h)) "#FF9900" else "#5A5148")),
+    tags$polyline(points = paste(pts$x, pts$y, sep = ",", collapse = " "), fill = "none",
+                  stroke = "#FF9900", `stroke-width` = 3.5, `stroke-linejoin` = "round"),
+    lapply(seq_len(nrow(pts)), function(i) tags$circle(cx = pts$x[i], cy = pts$y[i], r = 4.5, fill = "#FF9900")),
+    tags$circle(cx = pts$x[6], cy = pts$y[6], r = 11, fill = "#FF9900", opacity = .25),
+    tags$line(x1 = 20, y1 = 151, x2 = 320, y2 = 151, stroke = "#777", `stroke-width` = 2))
+}
+# 1번 칸 작은 막대 (마지막이 튐)
+ins_bars <- function() {
+  h <- c(18, 24, 30, 62)
+  tags$svg(viewBox = "0 0 90 70", width = 120, height = 93, class = "flex-none",
+    lapply(seq_along(h), function(i) tags$rect(x = 4 + (i - 1) * 22, y = 68 - h[i], width = 15, height = h[i], rx = 2,
+                                               fill = if (i == 4) "#FF9900" else "#5A5148")))
+}
+# How it works 한 단계: 동그라미 아이콘 + 제목 + 설명
+ins_how_step <- function(icon_name, title, note) {
+  div(class = "ins-step", div(class = "ins-circle", icon(icon_name)),
+      div(class = "ins-step-t", title), div(class = "ins-step-n", note))
+}
+
 insight_ui <- function() {
   nav_panel("Data 1+2", value = "insight",
    navset_underline(id = "insight_nav",
     # ---- 밑줄 탭 1: Final insight ----
     nav_panel("Final insight",
-    # 1) 최종 인사이트
-    card(class = "accent insight-hero",
-      card_body(
-        div(class = "k-label", "Final insight: Data 1 + Data 2"),
-        div(class = "insight-big",
-            "An unusual search spike is an early warning. ",
-            span(class = "accent-text", "Hobby goods: check quality now. "),
-            span(class = "accent-text", "Stockpile goods: prepare stock and delivery for the next 1-4 months.")),
-        div(class = "text-body-secondary mt-2", "For sellers and inventory planners: Google searches are free, daily and come before the reviews."))),
-    # 2) 신호 -> 시점 -> 대응
-    layout_columns(col_widths = c(4, 4, 4),
-      d1_key("magnifying-glass-chart", "1. Signal (Data 2)", "Is the spike unusual?",
-             sprintf("STL remainder: toilet paper in spring 2020 was %dx its biggest surprise in any other year; cups were not special.",
-                     d2_x("TOILET_PAPER"))),
-      d1_key("calendar-days", "2. Timing (Data 1)", "When do complaints come?",
-             "Hobby goods: right away (puzzles 25% -> 36% negative). Stockpile goods: 5-16 weeks later (toilet paper 33% -> 46%)."),
-      d1_key("people-carry-box", "3. Action", "Who prepares, and when",
-             "Quality team now for hobby goods; supply and delivery team for the following months for stockpile goods.")),
-    # 2-1) Data 1 과 Data 2 는 시계열을 어떻게 다르게 봤나 (d2_row 는 R/tab_data2.R)
-    card(class = "mt-2", card_header("How Data 1 and Data 2 read time differently"),
-      card_body(tags$table(class = "table mb-0",
-        tags$thead(tags$tr(tags$th(""), tags$th("Data 1 (reviews)"), tags$th(class = "accent-text", "Data 2 (searches)"))),
-        tags$tbody(
-          d2_row("Series", "Weekly share of negative reviews, 2018-2021", "Monthly Google searches, 2016-2025"),
-          d2_row("Role of Google Trends", "Only a calendar: when did the spike start?", "The thing we analyse"),
-          d2_row("How seasons are removed", "Seasonal difference: 2020 minus the same weeks of 2019", "STL: estimate the season and take it out"),
-          d2_row("What we look at", "Before / during / after the spike, tested", "The remainder: how big was the surprise?"),
-          d2_row("Question", "What happened AFTER the spike?", "Was the spike itself unusual?")))))
+      # 1) 큰 결론 배너: 왼쪽 그림(오르는 막대 + 선 + 카트 로고), 오른쪽 결론, 말풍선
+      div(class = "ins-hero",
+        div(class = "ins-art", ins_hero_art()),
+        div(class = "ins-text",
+          div(class = "ins-l1", "An unusual search spike is an"),
+          div(class = "ins-l2", "early warning."),
+          div(class = "ins-l3", "Check quality now. Prepare stock and delivery for the next ",
+              span(class = "accent-text", "1-4 months."))),
+        div(class = "ins-bubble", "Stay ahead of the next spike!")),
+      # 2) 3칸: 검색 급증(Data 2) -> 불만 시점(Data 1) -> 할 일
+      layout_columns(col_widths = c(4, 4, 4), class = "mt-3",
+        div(class = "ins-card",
+          div(class = "ins-head", icon("magnifying-glass-chart"),
+              span(span(class = "accent-text", "1. Search spike"), " (Data 2)")),
+          div(class = "ins-q", "Is interest suddenly rising?"),
+          div(class = "ins-row",
+            div(class = "ins-small", sprintf("Toilet paper, spring 2020: %dx bigger than any other surprise in 10 years.", d2_x("TOILET_PAPER"))),
+            ins_bars())),
+        div(class = "ins-card",
+          div(class = "ins-head", icon("calendar-days"),
+              span(span(class = "accent-text", "2. When complaints rise"), " (Data 1)")),
+          div(class = "ins-q", "When do complaints come?"),
+          div(class = "ins-row",
+            div(
+              div(class = "ins-pill-row", span(class = "ins-pill", "Hobby goods"), span("Right away (25% -> 36%)")),
+              div(class = "ins-pill-row", span(class = "ins-pill", "Stockpile goods"), span("5-16 weeks later (33% -> 46%)"))),
+            div(class = "ins-bigicon", icon("clock")))),
+        div(class = "ins-card",
+          div(class = "ins-head", icon("people-carry-box"),
+              span(span(class = "accent-text", "3. What to do"), " (Action)")),
+          div(class = "ins-q", "Be ready in advance!"),
+          div(class = "ins-row",
+            div(
+              div(class = "ins-check", icon("circle-check"), "Check product quality"),
+              div(class = "ins-check", icon("circle-check"), "Secure stock"),
+              div(class = "ins-check", icon("circle-check"), "Plan delivery schedule")),
+            div(class = "ins-bigicon", icon("box-open"))))),
+      # 3) How it works: 3단계 + 말풍선
+      div(class = "ins-how mt-3",
+        div(class = "ins-how-title", icon("lightbulb"), "How it works"),
+        div(class = "ins-how-row",
+          ins_how_step("magnifying-glass", "Analyse search data", "Spot a jump that is not just the season (STL)"),
+          div(class = "ins-arrow", icon("arrow-right")),
+          ins_how_step("chart-line", "Know the timing", "Hobby goods now, stockpile goods 1-4 months later"),
+          div(class = "ins-arrow", icon("arrow-right")),
+          ins_how_step("bell", "Take action", "Prepare early, before reviews turn bad"),
+          div(class = "ins-bubble ins-bubble-2", ctc_logo(40), "Turn search data into smarter decisions!"))),
+      # 4) 방법 비교 표는 접어 둠 (정보량 줄이기)
+      accordion(open = FALSE, class = "mt-3 mb-3",
+        accordion_panel("How Data 1 and Data 2 read time differently (click to open)", icon = icon("table"),
+          tags$table(class = "table mb-0",
+            tags$thead(tags$tr(tags$th(""), tags$th("Data 1 (reviews)"), tags$th(class = "accent-text", "Data 2 (searches)"))),
+            tags$tbody(
+              d2_row("Series", "Weekly share of negative reviews, 2018-2021", "Monthly Google searches, 2016-2025"),
+              d2_row("Role of Google Trends", "Only a calendar: when did the spike start?", "The thing we analyse"),
+              d2_row("How seasons are removed", "Seasonal difference: 2020 minus the same weeks of 2019", "STL: estimate the season and take it out"),
+              d2_row("What we look at", "Before / during / after the spike, tested", "The remainder: how big was the surprise?"),
+              d2_row("Question", "What happened AFTER the spike?", "Was the spike itself unusual?")))))
     ),
     # ---- 밑줄 탭 2: Toy (따로 분리) ----
     nav_panel("Toy: Plan for a spike",

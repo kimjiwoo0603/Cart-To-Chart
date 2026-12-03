@@ -165,6 +165,40 @@ ctc_theme <- bs_theme(
     /* Insight 탭: 최종 인사이트 큰 글씨 + TOY 배지 */
     .insight-hero .k-label { font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; opacity: .65; }
     .insight-big { font-size: 2rem; font-weight: 700; line-height: 1.35; margin-top: .4rem; }
+    /* Data 1+2 Final insight: 배너 + 3칸 + How it works */
+    .ins-hero { position: relative; display: grid; grid-template-columns: 5fr 7fr; gap: 1.5rem; align-items: center;
+                border: 1px solid rgba(255,153,0,.55); border-radius: 14px; padding: 1.4rem 1.6rem;
+                background: radial-gradient(circle at 18% 60%, rgba(255,153,0,.16), transparent 55%), var(--bs-card-bg, #161616); }
+    .ins-l1 { font-size: 2.1rem; font-weight: 700; line-height: 1.15; }
+    .ins-l2 { font-size: 3.6rem; font-weight: 800; color: #FF9900; line-height: 1.05; margin: .15rem 0 .6rem; }
+    .ins-l3 { font-size: 1.35rem; line-height: 1.4; opacity: .92; }
+    .ins-bubble { background: #F3E6D3; color: #1A1A1A; font-weight: 700; border-radius: 999px; padding: .7rem 1.2rem;
+                  display: inline-flex; align-items: center; gap: .4rem; }
+    .ins-hero > .ins-bubble { position: absolute; top: 1rem; right: 1.2rem; transform: rotate(-6deg); font-size: 1.05rem; }
+    .ins-card { height: 100%; border: 1px solid rgba(128,128,128,.3); border-radius: 12px; padding: 1.1rem 1.2rem; background: var(--bs-card-bg, #161616); }
+    .ins-head { display: flex; gap: .6rem; align-items: center; font-size: 1.02rem; }
+    .ins-head > i, .ins-head > svg { color: #FF9900; font-size: 1.5rem; }
+    .ins-q { font-size: 1.45rem; font-weight: 700; margin: .5rem 0 .7rem; line-height: 1.25; }
+    .ins-row { display: flex; gap: 1rem; align-items: center; justify-content: space-between; }
+    .ins-small { opacity: .8; }
+    .ins-pill-row { display: flex; gap: .6rem; align-items: center; margin-bottom: .5rem; }
+    .ins-pill { background: rgba(128,128,128,.25); border-radius: 999px; padding: .2rem .7rem; font-size: .9rem; white-space: nowrap; }
+    .ins-bigicon { color: #FF9900; font-size: 3.2rem; opacity: .9; }
+    .ins-check { display: flex; gap: .55rem; align-items: center; font-size: 1.05rem; margin-bottom: .35rem; }
+    .ins-check > i, .ins-check > svg { color: #FF9900; }
+    .ins-how { border: 1px solid rgba(128,128,128,.3); border-radius: 12px; padding: 1.1rem 1.3rem; background: var(--bs-card-bg, #161616); }
+    .ins-how-title { font-size: 1.3rem; font-weight: 700; display: flex; gap: .55rem; align-items: center; margin-bottom: .8rem; }
+    .ins-how-title > i, .ins-how-title > svg { color: #FF9900; }
+    .ins-how-row { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; }
+    .ins-step { text-align: center; max-width: 220px; }
+    .ins-circle { width: 84px; height: 84px; border-radius: 50%; margin: 0 auto .6rem; display: flex; align-items: center; justify-content: center;
+                  background: rgba(255,153,0,.12); border: 1px solid rgba(255,153,0,.5); color: #FF9900; font-size: 2rem; }
+    .ins-step-t { font-weight: 700; font-size: 1.08rem; }
+    .ins-step-n { font-size: .9rem; opacity: .75; }
+    .ins-arrow { color: rgba(128,128,128,.8); font-size: 1.4rem; }
+    .ins-bubble-2 { font-size: 1.15rem; border-radius: 22px; padding: 1rem 1.3rem; max-width: 330px; }
+    .ins-bubble-2 svg { color: #1A1A1A; flex: none; }
+    @media (max-width: 900px) { .ins-hero { grid-template-columns: 1fr; } .ins-l2 { font-size: 2.6rem; } .ins-hero > .ins-bubble { position: static; transform: none; } }
     .badge-toy { border: 1px solid #FF9900; color: #FF9900; border-radius: 4px; padding: .05rem .45rem; font-size: .8rem; font-weight: 700; letter-spacing: .08em; }
     .d1-plan-item .when { color: #FF9900; font-weight: 600; margin-right: .4rem; }
 
