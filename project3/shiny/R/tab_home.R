@@ -14,10 +14,13 @@ home_ui <- function(pca) {
 
   # 통로(aisle) 한 줄: 번호 + 제목 + 질문 + 바코드 + 화살표. 줄 전체가 버튼(actionLink)
   #   바코드에 마우스를 올리면 빨간 스캔선이 지나감 (ui_common.R 의 barcode() + CSS)
-  aisle <- function(no, title, question, link_id) {
+  #   tags: 질문 아래 작은 태그 (쓴 데이터, 의의 등). 없으면 생략
+  aisle <- function(no, title, question, link_id, tags = NULL) {
     actionLink(link_id, class = "aisle-row", label = tagList(
       span(class = "no", no),
-      div(div(class = "ttl", title), div(class = "q", question)),
+      div(div(class = "ttl", title), div(class = "q", question),
+          if (!is.null(tags)) div(class = "aisle-tags", lapply(names(tags), function(k)
+            span(class = "d1-tag", strong(k, " "), tags[[k]])))),
       barcode(as.integer(no)),
       span(class = "go", icon("arrow-right"))))
   }
@@ -42,7 +45,9 @@ home_ui <- function(pca) {
       card(
         card_header("Aisles"),
         aisle("01", "PCA", "How can 34 numbers describe a shoe photo and find look-alikes?", "home_go_pca"),
-        aisle("02", "Data 1", "When searches for a product spiked in 2020, did its reviews turn more negative, and why?", "home_go_data1"),
+        aisle("02", "Data 1", "When searches for a product spiked in 2020, did its reviews turn more negative, and why?", "home_go_data1",
+              tags = c(Data = "553,604 Amazon reviews + Google Trends",
+                       Use = "who should prepare for a demand spike, and when")),
         aisle("03", "Data 2", "What can we learn from a dataset we had not used before?", "home_go_data2"),
         aisle("04", "AI", "What did AI do, what did we do, and what did we learn?", "home_go_ai")
       )
