@@ -427,6 +427,28 @@ data1_ui <- function() {
                         plotOutput("data1_or_plot", height = 380),
                         footer = "Odds ratio from logistic regression with product fixed effects; bars = 95% CI. Before the spike the hobby value is below 1 only because the blanket and cup spikes came later (April-May), so their \"before\" weeks were already in lockdown.")
             ),
+            # Holm 보정 쉬운 설명 (펼쳐 보기). 표는 위에서 고른 기간의 실제 p값 6개로 계산
+            accordion(open = FALSE, class = "mb-3",
+              accordion_panel("What is the Holm correction? (click to open)", icon = icon("scale-balanced"),
+                layout_columns(col_widths = c(5, 7),
+                  div(class = "step-text",
+                    p(strong("Why we need it. "),
+                      "A p-value below 0.05 means a difference this big would happen by luck less than 1 time in 20.",
+                      "But we ran 24 tests at once (6 products x 4 periods). With 24 tries, the chance that at least one",
+                      "looks significant by pure luck grows to about 71%, the same way that rolling a die many times",
+                      "almost surely gives a six somewhere."),
+                    p(strong("What Holm does. "),
+                      "It makes the bar stricter for the first tests and relaxes it step by step:"),
+                    tags$ol(
+                      tags$li("Sort all 24 p-values from smallest to largest."),
+                      tags$li("The smallest must be below 0.05 / 24 = 0.0021."),
+                      tags$li("The next must be below 0.05 / 23, then 0.05 / 22, and so on."),
+                      tags$li("At the first one that fails, stop. It and every larger one count as not significant.")),
+                    p(class = "mb-0", "The Holm p-value in the table is the same rule written as one number: if it is below 0.05, the product passes.",
+                      "The winter recheck is a separate set of 6 tests, so there the first bar is 0.05 / 6.")),
+                  div(
+                    p(class = "small text-body-secondary mb-2", "The six products for the period chosen above. Rank = place among all the tests, smallest p-value first."),
+                    tableOutput("data1_holm"))))),
             d1_learned(
               "During the spike, puzzles went from 25% to 36% negative and baking pans from 13% to 22%. Toilet paper barely moved (36% to 38%, not significant).",
               "Compared with blankets and cups, hobby goods rose 1.40 times more (p = .001). Stockpile goods did not rise more (0.92, not significant).",
@@ -817,6 +839,25 @@ data1_server <- function(input, output, session) {
       labs(x = "Negative reviews (%)", y = NULL) +
       d1_theme(is_dark())
   }, bg = "transparent")
+
+  # Holm 보정 표: 고른 기간의 p값 6개를 작은 순서로 놓고 기준(0.05 / 남은 개수)과 비교
+  output$data1_holm <- renderTable({
+    # 노트북 13 과 같게: 급증 전후 4구간은 24개 검정을 한꺼번에, 겨울은 6개 검정을 따로 보정
+    all <- if (input$data1_phase == "winter") transform(d1_winter[, c("product_type", "p")], phase = "winter")
+           else d1_phases[, c("phase", "product_type", "p")]
+    all <- all[order(all$p), ]
+    m <- nrow(all)
+    all$rank <- seq_len(m)
+    all$bar  <- 0.05 / (m - all$rank + 1)                 # 1번째 0.05/m, 2번째 0.05/(m-1), ...
+    all$pass <- cumsum(all$p >= all$bar) == 0             # 처음 실패한 곳부터는 모두 실패
+    all$holm <- pmin(1, cummax((m - all$rank + 1) * all$p)) # Holm 보정 p값
+    d <- all[all$phase == input$data1_phase, ]
+    fmt <- function(x) ifelse(x < .001, "< .001", sprintf("%.3f", x))
+    data.frame(Rank = paste(d$rank, "of", m), Product = unname(d1_names[d$product_type]),
+               `p-value` = fmt(d$p), `Must be below` = sprintf("%.4f", d$bar),
+               `Holm p` = fmt(d$holm), Result = ifelse(d$pass, "Significant", "Not significant"),
+               check.names = FALSE)
+  }, striped = TRUE, width = "100%")
 
   output$data1_or_plot <- renderPlot({
     d <- d1_reg |> filter(term != "spike") |>
