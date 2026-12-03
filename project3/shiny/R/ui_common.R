@@ -91,6 +91,8 @@ ctc_theme <- bs_theme(
     .d1-big .text-body-secondary { font-size: .95rem; font-weight: 400; display: block; margin-bottom: .2rem; }
     .d1-big .d1-arrow { opacity: .5; }
     .d1-big .accent-text { color: #FF9900; }
+    .accent-text { color: #FF9900; }
+    .step-text > strong.accent-text { display: block; margin-bottom: .3rem; }
     .d1-tags { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0 .4rem; }
     .d1-tag { border: 1px solid rgba(128,128,128,.4); border-radius: 999px; padding: .2rem .75rem; font-size: .88rem; }
     .d1-tag strong { color: #FF9900; font-weight: 600; }
