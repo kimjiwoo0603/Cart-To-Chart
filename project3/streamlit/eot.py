@@ -392,9 +392,18 @@ def plan_chart(kind, start):
     fig.add_annotation(x=start, y=1, yref="paper", text="searches jump", showarrow=False, xanchor="left",
                        font=dict(color=ORANGE))
     fig.add_hline(y=0, line_color="#888")
-    fig.update_yaxes(title="Negative reviews (pts vs last year)")
-    fig.update_xaxes(tickformat="%b %d")
-    return style(fig, 320, legend=False)
+    # 불만 최고점 구간을 옅은 주황으로 칠하고 이름 붙임 (주요 변화 시점 강조)
+    if kind != "Steady":
+        pk = m.query("group == @kind and phase != 'pre8'").sort_values("diff").iloc[-1]
+        a, b = WEEKS[pk["phase"]]
+        fig.add_vrect(x0=start + pd.Timedelta(weeks=a), x1=start + pd.Timedelta(weeks=b), fillcolor=ORANGE, opacity=.12,
+                      line_width=0, annotation_text="<b>complaint peak</b>", annotation_position="bottom",
+                      annotation_font=dict(color=ORANGE, size=15))
+    big = dict(size=16, color=TEXT)
+    fig.update_yaxes(title=dict(text="<b>Negative reviews</b><br>(pts vs last year)", font=big), tickfont=dict(size=14))
+    fig.update_xaxes(title=dict(text="<b>Date</b> (weeks after searches jump)", font=big), tickformat="%b %d, %Y",
+                     tickfont=dict(size=14))
+    return style(fig, 360, legend=False)
 
 
 def plan_items(kind, start):
@@ -457,5 +466,26 @@ def plan_peak(kind, start):
     top = m.loc[m["diff"].idxmax()]
     a, b = WEEKS[top["phase"]]
     weeks = "right away" if a == 0 else f"{a + 1}-{b} weeks after the jump"
-    dates = f"{start + pd.Timedelta(weeks=a):%b %d} - {start + pd.Timedelta(weeks=b):%b %d}"
+    dates = f"{start + pd.Timedelta(weeks=a):%b %d} - {start + pd.Timedelta(weeks=b):%b %d, %Y}"
     return weeks, dates, top["diff"]
+
+
+def plan_first(kind, z, usual):
+    """토이 '먼저 할 일' 판단 (Shiny insight_plan_first 와 같은 규칙).
+    검색이 작게 튐(z < 3) -> 지켜보기 / 비축 상품 -> Supply / 집콕 취미 상품 -> Quality / 생활용품 -> 특별히 없음.
+    돌려주는 값: (할 일 한 단어, 한 줄, 근거 목록)."""
+    if z < 3:
+        return ("Keep watching", "No rush yet",
+                [f"This week's jump is small (z = {z}, below 3), like cups in 2020.",
+                 "Check again next week before buying extra stock or adding checks."])
+    job, head, why = {
+        "Stockpile": ("Supply", "Secure stock first",
+                      ["Stockpile goods: negative reviews rose 1-4 months after the jump in 2020 (33% -> 46%).",
+                       "The complaints were about out of stock, late parcels and substitute brands, and stock takes time to arrange."]),
+        "Stay-home hobby": ("Quality", "Check quality first",
+                            ["Hobby goods: negative reviews rose right away in 2020 (25% -> 36%).",
+                             "The complaints were about missing or broken parts, so check each batch before it ships."]),
+        "Steady": ("Neither", "No special action", ["Everyday goods got only a few points more negative in 2020."])}[kind]
+    if usual == "yes" and kind != "Steady":
+        why = why + ["This product often jumps with seasons or trends: first confirm this jump is bigger than usual (Data 2)."]
+    return job, head, why
