@@ -10,8 +10,8 @@
 #   13: 별점으로 학습한 부정 글 분류기, 리뷰 553,604건 (주 측정기)
 # input/output ID는 모두 data1_ 로 시작
 # 화면 구성 (밑줄 탭 4개):
-#   Your guess / Overview / Our analysis (6단계, 왼쪽 목록 + Previous/Next) / Try it yourself
-#   Your guess, Try it yourself = 사용자 참여형 (먼저 맞혀 보기, 직접 리뷰 써 보기)
+#   Your guess / Overview / Our analysis (6단계, 왼쪽 목록 + Previous/Next) / Try it yourself / Plan for a spike
+#   Your guess, Try it yourself, Plan for a spike = 사용자 참여형 (맞혀 보기, 리뷰 써 보기, 대비 계획 만들어 보기)
 # ============================================================
 
 library(dplyr)
@@ -161,12 +161,20 @@ d1_step <- function(icon_name, title, note) {
 d1_steps <- c("1. Question & data", "2. Measuring", "3. When?", "4. How much?", "5. About what?", "6. What we learned")
 # 단계 맨 위 "무엇을 했나" 글 (문단 여러 개)
 d1_how <- function(...) {
-  div(class = "step-text", strong(class = "accent-text", "How we did it"), lapply(list(...), p))
+  div(class = "step-text", strong(class = "accent-text", "How we did it"), lapply(list(...), function(x) p(class = "mb-1", x)))
 }
-# 단계 맨 아래 "무엇을 배웠나" 카드 (점 목록)
-d1_learned <- function(...) {
+# 단계 맨 아래 "무엇을 배웠나" 카드: 굵은 한 줄(main) + 작은 근거 점 목록(...)
+d1_learned <- function(main, ...) {
+  more <- list(...)
   card(class = "accent", card_header("What we learned"),
-       card_body(tags$ul(class = "step-text mb-0", lapply(list(...), tags$li))))
+       card_body(div(class = "d1-one", main),
+                 if (length(more) > 0) tags$ul(class = "small mb-0 text-body-secondary", lapply(more, tags$li))))
+}
+# 큰 단어 칸: 아이콘 + 작은 이름표 + 큰 단어 + 작은 설명 (Overview, What we learned 에서 사용)
+d1_key <- function(icon_name, label, big, small = NULL) {
+  card(card_body(div(class = "d1-key", icon(icon_name),
+    div(div(class = "k-label", label), div(class = "k-big", big),
+        if (!is.null(small)) div(class = "k-small", small)))))
 }
 # 참고 자료 한 줄: 저자(연도). 제목(링크, 새 탭으로 열림). 어디에 썼는지
 d1_ref <- function(cite, title, url, used) {
@@ -276,10 +284,17 @@ data1_ui <- function() {
         uiOutput("data1_guess_result")
       ),
 
-      # ---- 1. Overview: 한눈에 보는 결론 (두 그룹 비교 카드 2개 + 방법 4단계 한 줄) ----
+      # ---- 1. Overview: 한눈에 보는 결론 (데이터 / 답 / 경영 의의 3칸 + 두 그룹 비교 카드 + 방법 한 줄) ----
       nav_panel("Overview",
         tab_intro("When Google searches for a product spike, do its reviews turn negative?",
                   "Yes, but not where the search spike is biggest. The timing and the target differ."),
+        layout_columns(col_widths = c(4, 4, 4),
+          d1_key("database", "Data", "553,604 Amazon reviews + Google Trends",
+                 "6 household products, July 2018 - December 2021"),
+          d1_key("lightbulb", "Answer", "Not the biggest spike",
+                 "How the product is used decides when and what people complain about"),
+          d1_key("briefcase", "So what", "Who prepares, and when",
+                 "Hobby goods: quality, right away. Stockpile goods: stock and delivery, 1-4 months later")),
         layout_columns(col_widths = c(6, 6),
           d1_story_card("Stay-home hobby goods", "Puzzles", "25%", "36%",
                         "Right away", "The product: missing pieces, poor quality",
@@ -291,129 +306,135 @@ data1_ui <- function() {
         card(card_body(class = "d1-steps",
           d1_step("magnifying-glass-chart", "Find each product's search spike", "Google Trends, spring 2020"),
           d1_step("calendar-days", "Compare with the same weeks", "52 weeks earlier"),
-          d1_step("robot", "Classify 553,604 reviews", "classifier F1 0.84"),
-          d1_step("square-check", "Test", "Holm correction, regression"),
+          d1_step("robot", "Classify 553,604 reviews", "our classifier"),
+          d1_step("square-check", "Test", "is it more than luck?"),
           d1_step("rotate", "Check again", "winter 2020: same pattern")
         )),
-        actionButton("data1_overview_next", "See how we found it, step by step", icon = icon("arrow-right"), class = "btn-primary mb-3")
+        div(class = "d-flex gap-2 flex-wrap mb-3",
+          actionButton("data1_overview_next", "See how we found it, step by step", icon = icon("arrow-right"), class = "btn-primary"),
+          actionButton("data1_overview_plan", "Make a plan for your product", icon = icon("clipboard-list"), class = "btn-ghost"))
       ),
 
-      # ---- 2. Our analysis: 분석 과정을 한 단계씩 (예전 Weekly trend / Before·During·After / Why / How we measured 를 합침) ----
-      #   단계마다: 무엇을 했나(How) -> 그래프 -> 무엇을 배웠나(What we learned)
-      #   단계 제목은 아래 d1_steps 와 같아야 함 (Previous/Next 버튼이 이 이름으로 움직임)
+      # ---- 2. Our analysis: 분석 과정을 한 단계씩 ----
+      #   단계마다: 무엇을 했나(짧게 1~2줄) -> 그래프 -> 무엇을 배웠나(굵은 한 줄)
+      #   단계 제목은 d1_steps 와 같아야 함 (Previous/Next 버튼이 이 이름으로 움직임)
       nav_panel("Our analysis",
         tab_intro("How did we get from 553,604 reviews to the answer?",
-                  "Six steps, from the question to what we learned. Use the list on the left or Previous / Next."),
+                  "Six short steps. Use the list on the left or Previous / Next."),
         navset_pill_list(id = "data1_steps", widths = c(2, 10), well = FALSE,
 
           # 1단계: 질문과 데이터
           nav_panel(d1_steps[1],
             d1_how(
-              "We picked six household products from Amazon and collected all their reviews from July 2018 to December 2021 (553,604 reviews, Amazon Reviews 2023).",
-              "From Google Trends we found the week in spring 2020 when searches for each product jumped the most. The four weeks from that point are the product's search spike.",
-              "We then sorted the six products by why people suddenly wanted them."),
+              "Reviews: all 553,604 reviews of six products, July 2018 - December 2021 (Amazon Reviews 2023).",
+              "Spike: the 4 weeks after each product's biggest Google search jump in spring 2020."),
             layout_columns(col_widths = c(7, 5),
               plot_card("How much did Google searches jump in spring 2020?",
                         plotOutput("data1_a_search", height = 320),
-                        footer = "z = how many standard deviations above the same weeks of 2016-2019. Colour = product group."),
+                        footer = "z = how unusual the jump was (standard deviations above the same weeks of 2016-2019)."),
               card(card_header("Three kinds of products"),
                 card_body(class = "d1-groups",
                   d1_group_tile("boxes-stacked", "Stockpile", "Toilet paper, Wipes", c("Panic buying", "Stored at home")),
                   d1_group_tile("puzzle-piece", "Stay-home hobby", "Puzzles, Baking pan", c("Used for hours", "Lockdown hobby")),
                   d1_group_tile("mug-hot", "Steady", "Blanket, Cup", c("Little change", "Baseline"))))
             ),
-            d1_learned(
-              "The search shock was very different in size: toilet paper jumped z = 53, puzzles z = 7, cups only z = 2.",
-              "So the question became sharper: does a bigger search shock mean more unhappy buyers?")
+            d1_learned("Search shocks differed hugely: toilet paper z = 53, puzzles z = 7, cups z = 2.",
+                       "Question: does a bigger search shock mean more unhappy buyers?")
           ),
 
-          # 2단계: 부정 리뷰를 어떻게 셌나
+          # 2단계: 부정 리뷰를 어떻게 셌나 (우리 분류기 = 주인공, VADER·LLM = 비교 기준)
           nav_panel(d1_steps[2],
-            d1_how(
-              "Nobody can read half a million reviews, so we needed a computer to decide which reviews are negative. We tried three ways and checked each against 48 reviews that two of us labelled by hand.",
-              "The classifier turns each review into 73,550 word and word-pair columns (TF-IDF) and fits a logistic regression on 51,680 reviews. That is more columns than rows (p > n), so the weights are shrunk (regularized) to keep them from growing too large."),
-            layout_columns(col_widths = c(4, 4, 4), class = "mb-3",
-              d1_method(1, "VADER", "A word dictionary",
-                "Each word has a fixed score. Add them up; at or below -0.05 counts as negative.",
-                d1_screen(
-                  div(class = "in", "\"Returned it. Two pieces were not in the box.\""),
-                  div("no word in the dictionary"),
-                  div(class = "out", "score 0.00  ->  not negative")),
-                "Found 39% of the negative reviews", img = "methods/vader.png"),
-              d1_method(2, "LLM (Mistral-7B)", "An AI that reads the review",
-                "We give it instructions and a review; it names each emotion and the words that caused it. A real answer from our run:",
-                d1_screen(
-                  div("emotion: Anger"),
-                  div(class = "in", "trigger: \"...the first 2 puzzles we did were missing pieces. What a waste of time.\""),
-                  div(class = "out", "Anger is a negative emotion  ->  negative")),
-                "Found 39% of the negative reviews", img = "methods/llm.png"),
-              d1_method(3, "Our classifier", "Learned from 2018 star ratings",
-                "Words get weights from 51,680 reviews whose stars we know. The weights add up to a chance of 1-2 stars.",
-                d1_screen(
-                  div(class = "in", "\"Returned it. Two pieces were not in the box.\""),
-                  div(with(head(d1_score("Returned it. Two pieces were not in the box.")$words[, c("term", "contrib")], 3),
-                           paste(sprintf("%s %+.1f", term, contrib), collapse = "   "))),
-                  div(class = "out", sprintf("chance %.0f%%  ->  negative", 100 * d1_score("Returned it. Two pieces were not in the box.")$p))),
-                "Found 78% of the negative reviews", img = "methods/classifier.png", best = TRUE)
+            d1_how("Goal: tell which reviews are negative without reading half a million of them.",
+                   "Main tool: our own classifier. Two ready-made tools are only baselines."),
+            card(class = "accent",
+              card_header("Our classifier: learned from 2018 star ratings"),
+              card_body(layout_columns(col_widths = c(7, 5),
+                div(
+                  div(class = "d1-mini-steps",
+                    d1_step("graduation-cap", "1. Learn", "51,680 reviews from 2018 with stars: 1-2 stars = negative, 4-5 = positive"),
+                    d1_step("scale-balanced", "2. Weigh the words", "each of 73,550 words and word pairs gets a weight (more columns than reviews, p > n)"),
+                    d1_step("check", "3. Decide", "add up the weights -> chance of 1-2 stars; above 50% = negative")),
+                  d1_screen(
+                    div(class = "in", "\"Returned it. Two pieces were not in the box.\""),
+                    div(with(head(d1_score("Returned it. Two pieces were not in the box.")$words[, c("term", "contrib")], 3),
+                             paste(sprintf("%s %+.1f", term, contrib), collapse = "   "))),
+                    div(class = "out", sprintf("chance %.0f%%  ->  negative", 100 * d1_score("Returned it. Two pieces were not in the box.")$p))),
+                  div(class = "d1-one accent-text mt-3 mb-0", "Finds 8 in 10 negative reviews (F1 0.84)")),
+                tags$img(src = "methods/classifier.png", class = "d1-flow mt-0", alt = "Classifier steps")))),
+            layout_columns(col_widths = c(6, 6),
+              plot_card("Out of 10 truly negative reviews, how many did each tool find?",
+                        plotOutput("data1_recall", height = 230),
+                        footer = "48 toilet paper reviews that two of us labelled by hand."),
+              card(class = "muted-accent", card_header("Baselines (ready-made tools)"),
+                card_body(
+                  d1_step("book", "VADER: a word dictionary", "Gives the review above 0 points (no dictionary word) -> missed"),
+                  div(class = "mt-3"),
+                  d1_step("robot", "LLM: Mistral-7B, asked (not trained)", "Names the emotion in each review; careful but misses most negatives"),
+                  p(class = "small text-body-secondary mt-3 mb-0", "Both were right when they flagged a review, but missed 6 in 10.")))
             ),
-            layout_columns(col_widths = c(7, 5),
-              plot_card("Accuracy of each measure",
-                        tableOutput("data1_perf"),
-                        footer = "Hand labels: 48 toilet paper reviews where both labellers agreed. Held-out test: 20% of 2018 reviews, star rating as the answer."),
-              plot_card("Words the classifier relies on most",
-                        plotOutput("data1_words", height = 420),
-                        footer = "Orange words push a review towards 1-2 stars, grey words away from it.")
-            ),
-            # 로지스틱 회귀가 리뷰 한 문장을 확률로 바꾸는 과정
-            plot_card("How the classifier scores one review (logistic regression)",
-              radioButtons("data1_reg_text", NULL, choices = d1_reg_examples, selected = d1_reg_examples[2], width = "100%"),
-              layout_columns(col_widths = c(7, 5),
-                plotOutput("data1_reg_steps", height = 340),
-                plotOutput("data1_reg_curve", height = 340)),
-              uiOutput("data1_reg_text_out"),
-              footer = paste("Left: the score starts at the intercept, and each word adds its TF-IDF value times its weight.",
-                             "Right: the total score goes through the logistic curve, which turns any number into a chance between 0 and 1.")),
             accordion(open = FALSE, class = "mb-3",
-              accordion_panel("We also asked an LLM for emotions (click to open)", icon = icon("robot"),
-                selectInput("data1_llm_product", NULL, choices = d1_choices, selected = "BAKING_PAN", width = "300px"),
+              accordion_panel("Inside the classifier: how one review becomes a chance (logistic regression)", icon = icon("calculator"),
+                radioButtons("data1_reg_text", NULL, choices = d1_reg_examples, selected = d1_reg_examples[2], width = "100%"),
+                layout_columns(col_widths = c(7, 5),
+                  plotOutput("data1_reg_steps", height = 340),
+                  plotOutput("data1_reg_curve", height = 340)),
+                uiOutput("data1_reg_text_out"),
+                p(class = "small text-body-secondary mb-0",
+                  "Left: start at the intercept, each word adds TF-IDF x weight. Right: the logistic curve turns the total into a chance.")),
+              accordion_panel("Words the classifier relies on most", icon = icon("font"),
+                plotOutput("data1_words", height = 420),
+                p(class = "small text-body-secondary mb-0", "Orange words push a review towards 1-2 stars, grey words away from it.")),
+              accordion_panel("How the two baselines work", icon = icon("book"),
+                layout_columns(col_widths = c(6, 6),
+                  d1_method(1, "VADER", "A word dictionary",
+                    "Each word has a fixed score. Add them up; at or below -0.05 counts as negative.",
+                    d1_screen(
+                      div(class = "in", "\"Returned it. Two pieces were not in the box.\""),
+                      div("no word in the dictionary"),
+                      div(class = "out", "score 0.00  ->  not negative")),
+                    "Found 39% of the negative reviews", img = "methods/vader.png"),
+                  d1_method(2, "LLM (Mistral-7B)", "An AI that reads the review",
+                    "We give it instructions and a review; it names each emotion and the words that caused it. A real answer from our run:",
+                    d1_screen(
+                      div("emotion: Anger"),
+                      div(class = "in", "trigger: \"...the first 2 puzzles we did were missing pieces. What a waste of time.\""),
+                      div(class = "out", "Anger is a negative emotion  ->  negative")),
+                    "Found 39% of the negative reviews", img = "methods/llm.png")),
+                selectInput("data1_llm_product", "LLM emotions by product", choices = d1_choices, selected = "BAKING_PAN", width = "300px"),
                 plotOutput("data1_llm_plot", height = 300),
-                p(class = "small text-body-secondary",
-                  "Mistral-7B named the emotions in 100 reviews per product and period. With only 100 reviews per bar, only large changes are significant (baking pan joy 87% -> 72%, p = .014). The pilot result from Project 1 (anger 5 -> 18 in toilet paper) did not repeat."))),
-            d1_learned(
-              "The classifier found 78% of the hand-labelled negative reviews (F1 0.84). VADER and the LLM found only 39% (F1 0.56 and 0.55).",
-              "When VADER and the LLM flagged a review it was almost always really negative, but they missed more than half of the negative reviews. So VADER undercounts negative reviews (try the VADER button in step 3).",
-              "From here on, a negative review means one the classifier gives more than a 50% chance of being a 1-2 star review.")
+                p(class = "small text-body-secondary mb-0",
+                  "100 reviews per product and period, so only large changes are significant (baking pan joy 87% -> 72%, p = .014).")),
+              accordion_panel("Full accuracy table", icon = icon("table"),
+                tableOutput("data1_perf"),
+                p(class = "small text-body-secondary mb-0", "Held-out test: 20% of 2018 reviews, star rating as the answer."))),
+            d1_learned("Our classifier finds twice as many negative reviews as the baselines.",
+                       "From here on, negative review = classifier chance above 50%.")
           ),
 
           # 3단계: 언제 늘었나 (주별 그래프)
           nav_panel(d1_steps[3],
-            d1_how(
-              "For each product we drew the share of negative reviews every week, smoothed over 4 weeks.",
-              "Reviews have seasons (for example, gifts at Christmas), so we laid 2020 (orange) over the same calendar weeks of 2019 (grey). If the orange line leaves the grey line, something changed in 2020."),
+            d1_how("Each week's share of negative reviews: 2020 (orange) laid over the same weeks of 2019 (grey).",
+                   "Same weeks = seasons cancel out. A gap = something changed in 2020."),
             toolbar(col_widths = c(5, 4, 3),
               selectInput("data1_product", info_label("Product", "Stockpile = bought in panic, Stay-home hobby = used for hours at home, Steady = small search change (baseline)."),
                           choices = d1_choices, selected = "PUZZLES"),
               radioButtons("data1_measure", info_label("Negative review measured by",
-                           "Classifier = trained on 2018 star ratings (more accurate). VADER = word dictionary (misses many negatives)."),
+                           "Classifier = our main measure. VADER = baseline word dictionary (misses many negatives)."),
                            choices = c("Classifier" = "neg_rate4", "VADER" = "neg_vader_rate4"), inline = TRUE),
               checkboxInput("data1_all", "Show all 6 products", FALSE)
             ),
             uiOutput("data1_strip"),
             plot_card("Share of negative reviews, 2019 vs 2020 (4-week moving average)",
                       uiOutput("data1_week_box"),
-                      footer = "Same calendar weeks on the x-axis, so seasonal patterns line up. Orange band = this product's spring 2020 search spike."),
-            d1_learned(
-              "Puzzles and baking pans: the orange line rises right inside the spike band and stays above 2019.",
-              "Toilet paper and wipes: the lines stay close during the spike, even though their search jump was the biggest. The gap opens about a month later.",
-              "Blankets and cups: a small rise. Most products were a little more negative in 2020.")
+                      footer = "Orange band = this product's spring 2020 search spike."),
+            d1_learned("Hobby goods rose right away. Stockpile goods rose about a month later.",
+                       "Blankets and cups rose a little: everyone was slightly more negative in 2020.")
           ),
 
           # 4단계: 얼마나, 통계적으로 의미 있나
           nav_panel(d1_steps[4],
-            d1_how(
-              "We cut the weeks around each spike into periods: 8 weeks before, the 4-week spike, 5-16 weeks after and 17-30 weeks after. For each period we compared 2020 with the same weeks of 2019 and tested the difference (Holm-corrected, because we ran 24 tests at once: 6 products x 4 periods).",
-              "Because every product got a little more negative in 2020, we also ran a logistic regression that compares each group's rise with the rise in blankets and cups. An odds ratio above 1 means the group rose more than the baseline.",
-              "Finally we checked the second COVID wave (winter 2020) to see if the same pattern came back."),
+            d1_how("Periods: 8 weeks before, the 4-week spike, 5-16 and 17-30 weeks after. 2020 vs 2019 in each.",
+                   "Is it more than luck? A test per product (24 tests, so Holm-corrected) and a regression against blankets and cups."),
             toolbar(col_widths = c(12),
               radioButtons("data1_phase", info_label("Period (weeks from the start of each product's spike)",
                            "8 weeks before checks that the lines were parallel before the spike."),
@@ -423,94 +444,73 @@ data1_ui <- function() {
             layout_columns(col_widths = c(7, 5),
               plot_card("Negative reviews: 2019 (grey) -> 2020 (orange)",
                         plotOutput("data1_dumbbell", height = 380),
-                        footer = "* = significant after Holm correction (p < .05)."),
+                        footer = "* = more than luck (significant after Holm correction)."),
               plot_card("Extra rise compared with blankets and cups",
                         plotOutput("data1_or_plot", height = 380),
-                        footer = "Odds ratio from logistic regression with product fixed effects; bars = 95% CI. Before the spike the hobby value is below 1 only because the blanket and cup spikes came later (April-May), so their \"before\" weeks were already in lockdown.")
+                        footer = "Above 1 = rose more than blankets and cups. Bars = 95% CI.")
             ),
-            # Holm 보정 쉬운 설명 (펼쳐 보기). 표는 위에서 고른 기간의 실제 p값 6개로 계산
+            # Holm 보정 쉬운 설명 (펼쳐 보기). 표는 위에서 고른 기간의 실제 p값으로 계산
             accordion(open = FALSE, class = "mb-3",
               accordion_panel("What is the Holm correction? (click to open)", icon = icon("scale-balanced"),
                 layout_columns(col_widths = c(5, 7),
                   div(class = "step-text",
-                    p(strong("Why we need it. "),
-                      "A p-value below 0.05 means a difference this big would happen by luck less than 1 time in 20.",
-                      "But we ran 24 tests at once (6 products x 4 periods). With 24 tries, the chance that at least one",
-                      "looks significant by pure luck grows to about 71%, the same way that rolling a die many times",
-                      "almost surely gives a six somewhere."),
-                    p(strong("What Holm does. "),
-                      "It makes the bar stricter for the first tests and relaxes it step by step:"),
-                    tags$ol(
-                      tags$li("Sort all 24 p-values from smallest to largest."),
-                      tags$li("The smallest must be below 0.05 / 24 = 0.0021."),
-                      tags$li("The next must be below 0.05 / 23, then 0.05 / 22, and so on."),
-                      tags$li("At the first one that fails, stop. It and every larger one count as not significant.")),
-                    p(class = "mb-0", "The Holm p-value in the table is the same rule written as one number: if it is below 0.05, the product passes.",
-                      "The winter recheck is a separate set of 6 tests, so there the first bar is 0.05 / 6.")),
+                    p(strong("Why. "), "24 tests at once: about a 71% chance that at least one looks significant by pure luck, like rolling a die many times and getting a six."),
+                    p(strong("How. "), "Sort the 24 p-values. The smallest must beat 0.05 / 24 = 0.0021, the next 0.05 / 23, and so on. Stop at the first fail."),
+                    p(class = "mb-0 small text-body-secondary", "Winter recheck = a separate set of 6 tests (first bar 0.05 / 6).")),
                   div(
-                    p(class = "small text-body-secondary mb-2", "The six products for the period chosen above. Rank = place among all the tests, smallest p-value first."),
+                    p(class = "small text-body-secondary mb-2", "The six products for the period chosen above. Rank = place among all the tests."),
                     tableOutput("data1_holm"))))),
-            d1_learned(
-              "During the spike, puzzles went from 25% to 36% negative and baking pans from 13% to 22%. Toilet paper barely moved (36% to 38%, not significant).",
-              "Compared with blankets and cups, hobby goods rose 1.40 times more (p = .001). Stockpile goods did not rise more (0.92, not significant).",
-              "5-16 weeks after the spike, stockpile goods caught up: toilet paper 33% -> 46%, wipes 18% -> 33%.",
-              "In winter 2020 hobby goods again rose more than the baseline (1.20 times, p = .017), so the pattern was not a one-off.")
+            d1_learned("Hobby goods rose 1.4 times more than the baseline during the spike. Stockpile goods caught up 5-16 weeks later.",
+                       "Spike: puzzles 25% -> 36%, baking pans 13% -> 22%, toilet paper 36% -> 38% (not significant).",
+                       "5-16 weeks after: toilet paper 33% -> 46%, wipes 18% -> 33%.",
+                       "Winter 2020: hobby goods again 1.2 times more (p = .017). Not a one-off.")
           ),
 
           # 5단계: 무엇에 대한 불만인가
           nav_panel(d1_steps[5],
-            d1_how(
-              "A higher share of negative reviews does not tell us what people complained about. So we made a short word list for each topic (for example 'missing piece', 'out of stock', 'shipping', 'covid') and counted how many reviews mention it, in 2020 and in the same weeks of 2019.",
-              "Hobby goods are checked during their spike, stockpile goods 5-16 weeks after, when their negativity rose. Real 2020 reviews are shown on the right."),
+            d1_how("Topic word lists (e.g. 'missing piece', 'out of stock', 'shipping', 'covid'): how many reviews mention each, 2020 vs 2019."),
             toolbar(col_widths = c(6, 6),
               selectInput("data1_why_product", "Product",
                           choices = d1_choices[c(3, 4, 1, 2)], selected = "PUZZLES"),
               p(class = "small text-body-secondary mt-2",
-                "Hobby goods: the 4-week spike. Stockpile goods: 5-16 weeks after the spike.")
+                "Hobby goods: the 4-week spike. Stockpile goods: 5-16 weeks after.")
             ),
             uiOutput("data1_why_strip"),
             layout_columns(col_widths = c(7, 5),
               plot_card("How often reviews mention each topic",
                         plotOutput("data1_why_plot", height = 360),
-                        footer = "Share of all reviews that match the word list for each topic. * = significant after Holm correction."),
+                        footer = "* = more than luck (significant after Holm correction)."),
               card(card_header("In their own words (2020 reviews)"),
                    uiOutput("data1_quotes"))
             ),
-            d1_learned(
-              "Puzzles: reviews saying pieces were missing more than doubled (4.5% -> 10.7%). The complaint is about the product itself.",
-              "Toilet paper: quality complaints did not change (22% -> 23%). What appeared was out of stock (0% -> 11%), delivery (7% -> 12%) and COVID (0% -> 13%).",
-              "Toilet paper brands that first appeared after the spike, the substitutes people bought when their usual brand was gone, got 78% negative reviews, against 42% for the brands sold before.")
+            d1_learned("Puzzles: complaints about the product. Toilet paper: complaints about buying it.",
+                       "Puzzles: 'missing pieces' 4.5% -> 10.7% of reviews.",
+                       "Toilet paper: out of stock 0% -> 11%, delivery 7% -> 12%, COVID 0% -> 13%; quality unchanged.",
+                       "Substitute toilet paper brands (first sold after the spike): 78% negative vs 42%.")
           ),
 
-          # 6단계: 결론, 인사이트, 한계
+          # 6단계: 배운 것 (큰 단어 3칸) + 왜 쓰나 (한 줄) + 다음에 해 볼 것, 한계 (한 줄씩)
           nav_panel(d1_steps[6],
-            layout_columns(col_widths = c(6, 6),
-              card(class = "accent", card_header("What we learned"),
-                card_body(tags$ol(class = "step-text mb-0",
-                  tags$li("A bigger search spike did not mean more unhappy buyers. Toilet paper had the biggest jump but no extra negativity during it."),
-                  tags$li("Goods people used for hours at home turned negative right away, and the complaints were about the product itself, such as missing puzzle pieces."),
-                  tags$li("Stockpile goods turned negative 1-4 months later, and the complaints were about buying: empty shelves, late delivery and unfamiliar substitute brands."),
-                  tags$li("The way we measure matters. In our hand check a word dictionary missed six in ten negative reviews, so we trained our own classifier on star ratings and checked it by hand.")))),
-              card(card_header("What it means"),
-                card_body(
-                  p(class = "step-text", "When demand suddenly jumps, look at how the product is used, not only how much it is searched."),
-                  p(class = "step-text", "For goods used every day at home, the risk is quality: more use finds more defects. A seller should check quality control during the rush."),
-                  p(class = "step-text mb-0", "For goods bought in a panic, the risk comes later and is about stock and delivery. A seller should plan the weeks after the rush, not only the rush itself.")))
-            ),
-            card(card_header("What we would try next"),
-              card_body(tags$ol(class = "step-text mb-0",
-                tags$li(strong("Test the first-time buyer idea. "),
-                        "Join the reviews with purchase histories (the MIT Open E-commerce data we used in Project 1) to see whether 2020 buyers of these products had bought them before."),
-                tags$li(strong("Check the topic word lists by hand. "),
-                        "Read a random sample of the extra negative reviews and count how many the word lists label correctly, as we did for the classifier."),
-                tags$li(strong("Look for the same pattern in other shocks. "),
-                        "For example the 2021 supply chain shortages: do panic-bought goods again get delivery complaints weeks later?")))),
-            card(class = "muted-accent",
-              card_body(
-                p(class = "mb-0", strong("Limit. "),
-                  paste("This shows when and about what complaints rose, not that the search spike caused them.",
-                        "For example, more first-time buyers in 2020 could also raise negativity;",
-                        "95% of reviewers had no earlier review in the same category, so we could not test this."))))
+            layout_columns(col_widths = c(4, 4, 4),
+              d1_key("chart-line", "Learned 1", "Bigger spike is not more complaints",
+                     "Toilet paper: biggest jump, no extra negativity during it"),
+              d1_key("puzzle-piece", "Learned 2", "Hobby goods: quality, right away",
+                     "Used for hours at home, so defects show up fast"),
+              d1_key("truck", "Learned 3", "Stockpile goods: stock and delivery, 1-4 months later",
+                     "Empty shelves, late parcels, substitute brands")),
+            card(class = "accent", card_body(
+              div(class = "d1-why", span(class = "accent-text", "Why use it: "),
+                  "Google searches are free and daily. They tell a seller who should prepare, and when, before reviews turn bad."),
+              actionButton("data1_learned_plan", "Try it: make a plan for a spike", icon = icon("clipboard-list"), class = "btn-primary mt-3"))),
+            layout_columns(col_widths = c(7, 5),
+              card(card_header("What we would try next"),
+                card_body(tags$ul(class = "mb-0",
+                  tags$li(strong("First-time buyers? "), "join with purchase histories (MIT Open E-commerce)"),
+                  tags$li(strong("Check word lists "), "by hand, like the classifier"),
+                  tags$li(strong("Other shocks "), "e.g. 2021 supply shortages")))),
+              card(class = "muted-accent", card_header("Limit"),
+                card_body(p(class = "mb-0", "Shows when and about what complaints rose, not that the search spike caused them.",
+                            span(class = "small text-body-secondary", "(First-time buyers could not be tested: 95% of reviewers had no earlier review in the category.)")))))
           )
         ),
         # 단계 이동 버튼
@@ -573,6 +573,35 @@ data1_ui <- function() {
           )
         )
       ),
+      # ---- 4. Plan for a spike: 상품 정보를 넣으면 언제 무엇을 대비할지 보여 주는 토이 ----
+      #   숫자는 2020년 실제 결과(그룹별 평균 변화, eot_phases.csv)를 그대로 씀. 예측 모델이 아니라 경험칙
+      #   버튼을 눌렀을 때만 계산 (eventReactive)
+      nav_panel("Plan for a spike",
+        tab_intro("Your product's searches just jumped. What should you prepare, and when?",
+                  "Answer three questions. The plan uses what happened to our six products in 2020: a rule of thumb, not a forecast."),
+        layout_columns(col_widths = c(4, 8),
+          card(card_header("Your product"),
+            radioButtons("data1_plan_type", "1. How do people use it?",
+                         choices = c("They stock up and store it (like toilet paper)" = "Stockpile",
+                                     "They use it for hours at home (like puzzles)" = "Stay-home hobby",
+                                     "Neither, an everyday item (like cups)" = "Steady"),
+                         selected = "Stockpile"),
+            sliderInput("data1_plan_z", info_label("2. How unusual is this week's search? (z)",
+                        "Same scale as the clue chart: cups reached 2, puzzles 7, toilet paper 53 in spring 2020."),
+                        min = 0, max = 60, value = 20, step = 1),
+            radioButtons("data1_plan_usual", info_label("3. Does it often jump anyway?",
+                         "Seasons or fashion trends. In 10 years of Google Trends, toilet paper and wipes never jumped like 2020, while cups jumped more in a later fashion trend."),
+                         choices = c("No, it is usually steady" = "no", "Yes, seasons or trends move it" = "yes"), inline = FALSE),
+            dateInput("data1_plan_date", "Searches started jumping on", value = as.Date("2020-03-15")),
+            actionButton("data1_plan_go", "Make my plan", icon = icon("clipboard-list"), class = "btn-primary")),
+          div(
+            uiOutput("data1_plan_strip"),
+            plot_card("Expected rise in negative reviews after the jump (based on 2020)",
+                      plotOutput("data1_plan_plot", height = 300),
+                      footer = "Orange = your kind of product; grey = everyday goods (everyone got a bit more negative in 2020). Values = average change vs one year earlier."),
+            card(card_header("Your checklist"), card_body(uiOutput("data1_plan_list"))))
+        )
+      ),
     )
   )
 }
@@ -630,6 +659,8 @@ data1_server <- function(input, output, session) {
   }, bg = "transparent")
   observeEvent(input$data1_guess_next, nav_select("data1_nav", "Overview"))
   observeEvent(input$data1_overview_next, nav_select("data1_nav", "Our analysis"))
+  observeEvent(input$data1_overview_plan, nav_select("data1_nav", "Plan for a spike"))
+  observeEvent(input$data1_learned_plan,  nav_select("data1_nav", "Plan for a spike"))
   # Our analysis 의 [Previous]/[Next] 버튼 (R/ui_common.R)
   step_nav_server(input, "data1_steps", d1_steps, "data1_prev", "data1_next")
 
@@ -764,6 +795,89 @@ data1_server <- function(input, output, session) {
       labs(x = "Towards 1-2 stars (+) or away (-)", y = NULL) +
       d1_theme(is_dark())
   }, bg = "transparent")
+
+  # ---- 2. Our analysis, 2단계: 10개 중 몇 개를 찾았나 (사람 라벨 48건의 recall) ----
+  output$data1_recall <- renderPlot({
+    d <- d1_perf[grepl("50", d1_perf$test), ] |>
+      mutate(tool = ifelse(model == "VADER", "VADER (baseline)",
+                    ifelse(grepl("LLM", model), "LLM (baseline)", "Our classifier")),
+             found = recall * 10, ours = tool == "Our classifier")
+    ggplot(d, aes(x = found, y = reorder(tool, found), fill = ours)) +
+      geom_col(width = .6) +
+      geom_text(aes(label = sprintf("%.1f of 10", found)), hjust = -.1, size = 5.5,
+                color = if (is_dark()) "#E5E5E5" else "#222222") +
+      scale_fill_manual(values = c(`TRUE` = "#FF9900", `FALSE` = "#6B6B6B"), guide = "none") +
+      scale_x_continuous(limits = c(0, 12.5), breaks = c(0, 5, 10)) +
+      labs(x = "Negative reviews found (out of 10)", y = NULL) +
+      d1_theme(is_dark())
+  }, bg = "transparent")
+
+  # ---- 4. Plan for a spike ----
+  # 그룹별 구간 평균 변화(2020 - 2019, %p): 노트북 13 결과 eot_phases.csv
+  plan_means <- d1_phases |>
+    mutate(group = c(scarcity = "Stockpile", home_hobby = "Stay-home hobby", steady = "Steady")[group]) |>
+    group_by(group, phase) |> summarise(diff = 100 * mean(diff), .groups = "drop")
+  plan_weeks <- data.frame(phase = c("pre8", "spike4", "post5_16", "post17_30"),
+                           from = c(-8, 0, 4, 16), to = c(0, 4, 16, 30))
+  plan <- eventReactive(input$data1_plan_go, {
+    list(type = input$data1_plan_type, z = input$data1_plan_z,
+         usual = input$data1_plan_usual, date = input$data1_plan_date)
+  }, ignoreNULL = FALSE)
+  # 경보 수준: z 가 3 미만이면 지켜보기, 평소에도 자주 튀는 상품이면 확인, 아니면 진짜 경보
+  plan_level <- reactive({
+    x <- plan()
+    if (x$z < 3) "Watch" else if (x$usual == "yes") "Check" else "Act"
+  })
+  output$data1_plan_strip <- renderUI({
+    x <- plan(); lv <- plan_level()
+    msg <- switch(lv,
+      Watch = "Small jump (z below 3, like cups in 2020). Keep an eye on reviews.",
+      Check = "Big jump, but this product often jumps with seasons or trends. Check it is not the usual pattern first.",
+      Act   = "Big jump in a usually steady product: a real warning, like toilet paper in 2020.")
+    result_strip("Signal", c(Watch = "Watch", Check = "Check first", Act = "Act now")[[lv]], msg, ok = lv == "Act")
+  })
+  output$data1_plan_plot <- renderPlot({
+    x <- plan()
+    d <- plan_means |> inner_join(plan_weeks, by = "phase") |>
+      filter(group %in% c(x$type, "Steady")) |>
+      mutate(mine = group == x$type,
+             d_from = x$date + 7 * from, d_to = x$date + 7 * to)
+    ink <- if (is_dark()) "#E5E5E5" else "#222222"
+    lab <- d |> filter(mine)
+    ggplot(d) +
+      geom_hline(yintercept = 0, color = "#888888") +
+      geom_vline(xintercept = x$date, linetype = "dashed", color = "#FF9900") +
+      geom_segment(aes(x = d_from, xend = d_to, y = diff, yend = diff, color = mine), linewidth = 3) +
+      geom_text(data = lab, aes(x = d_from + (d_to - d_from) / 2, y = diff, label = sprintf("%+.0f pts", diff)),
+                vjust = -1, size = 5, color = ink) +
+      annotate("text", x = x$date, y = Inf, label = "searches jump", vjust = 1.5, hjust = -.05, color = "#FF9900", size = 4.5) +
+      scale_color_manual(values = c(`TRUE` = "#FF9900", `FALSE` = "#6B6B6B"), guide = "none") +
+      scale_y_continuous(expand = expansion(mult = c(.1, .3))) +
+      scale_x_date(date_labels = "%b %d") +
+      labs(x = NULL, y = "Negative reviews (pts vs last year)") +
+      d1_theme(is_dark())
+  }, bg = "transparent")
+  output$data1_plan_list <- renderUI({
+    x <- plan()
+    rng <- function(a, b) paste(format(x$date + 7 * a, "%b %d"), "-", format(x$date + 7 * b, "%b %d"))
+    item <- function(when, who, what) div(class = "d1-plan-item", span(class = "when", when), strong(paste0(who, ": ")), what)
+    items <- switch(x$type,
+      "Stockpile" = list(
+        item(paste("Now,", rng(0, 4)), "Supply", "secure 1-4 months of stock with suppliers and delivery partners."),
+        item(paste("Now,", rng(0, 4)), "Quality", "check substitute brands before listing them (they got 78% negative reviews in 2020)."),
+        item(rng(4, 16), "Delivery", "the complaint peak: out of stock, late parcels. Show honest delivery dates."),
+        item(rng(4, 16), "Reviews", "watch for 'out of stock', 'shipping', 'not the brand I ordered'.")),
+      "Stay-home hobby" = list(
+        item(paste("Now,", rng(0, 4)), "Quality", "the complaint peak starts now: check every batch for missing or broken parts before shipping."),
+        item(paste("Now,", rng(0, 4)), "Reviews", "watch for 'missing', 'broken', 'cheap'."),
+        item(rng(4, 30), "Quality", "keep the checks: negativity stayed above last year for months.")),
+      "Steady" = list(
+        item(rng(0, 16), "Reviews", "no special action; everyone got slightly more negative in 2020 (a few points).")))
+    tagList(
+      if (plan_level() != "Act") p(class = "small text-body-secondary",
+        if (plan_level() == "Watch") "Weak signal: treat this as a watch list for now." else "Confirm the jump is unusual before acting."),
+      items)
+  })
 
   # ---- 1. Overview 작은 그래프 ----
   output$data1_mini_hobby <- renderPlot(d1_mini_plot("PUZZLES", is_dark()), bg = "transparent")

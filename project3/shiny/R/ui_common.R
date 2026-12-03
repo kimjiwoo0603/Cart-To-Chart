@@ -143,6 +143,19 @@ ctc_theme <- bs_theme(
     .aisle-row .ttl { font-weight: 600; }
     .aisle-row .q { font-size: .88rem; opacity: .7; }
     .aisle-row .go { color: #FF9900; }
+    .aisle-tags { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .4rem; }
+    .aisle-tags .d1-tag { font-size: .78rem; padding: .1rem .55rem; }
+    /* Data 1: 큰 단어 칸 (아이콘 + 큰 단어 + 작은 설명) */
+    .d1-key { display: flex; gap: .9rem; align-items: flex-start; height: 100%; }
+    .d1-key > i, .d1-key > svg { color: #FF9900; font-size: 1.7rem; width: 2rem; margin-top: .25rem; flex: none; }
+    .d1-key .k-label { font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; opacity: .65; }
+    .d1-key .k-big { font-size: 1.25rem; font-weight: 700; line-height: 1.3; margin: .1rem 0 .25rem; }
+    .d1-key .k-small { font-size: .9rem; opacity: .8; }
+    .d1-one { font-size: 1.2rem; font-weight: 700; line-height: 1.45; margin-bottom: .3rem; }
+    .d1-why { font-size: 1.15rem; font-weight: 600; }
+    .d1-mini-steps { display: flex; flex-direction: column; gap: .7rem; margin: .6rem 0 1rem; }
+    .d1-plan-item { margin-bottom: .55rem; }
+    .d1-plan-item .when { color: #FF9900; font-weight: 600; margin-right: .4rem; }
 
     /* Our Shoes 신발장: 검정 무광 장 + 칸마다 위에서 비추는 따뜻한 조명 + 얇은 호두나무 선반 + 유리문 두 짝
        (문은 탭을 열 때마다 양쪽으로 열림. 신발 사진은 배경을 지운 PNG, build/build_shoe_cutouts.R) */
