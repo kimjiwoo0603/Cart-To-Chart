@@ -1,16 +1,14 @@
 # ============================================================
 # tab_home.R  (담당: 김지우)  - Home 탭 (첫 화면)
 # ------------------------------------------------------------
-# 1) 왼쪽: 큰 제목 + 소개 + 핵심 숫자 4개
-# 2) 오른쪽: 통로(aisle) 목록 4줄, 줄을 누르면 해당 탭으로 이동
+# 1) 왼쪽: 큰 제목 + 소개 + 통로별 Data / Use (크게)
+# 2) 오른쪽: 통로(aisle) 목록 5줄, 줄을 누르면 해당 탭으로 이동
 # 3) 용어 설명 accordion
 # input/output ID는 모두 home_ 으로 시작
 # ============================================================
 
 home_ui <- function(pca) {
-  # 숫자는 앱을 켤 때 이미 계산된 값(pca.rds, weekly_reviews.csv)에서 바로 가져온다
-  acc34 <- with(pca$k_accuracy, majority[K == 34 & method == "euclidean"])
-  n_weeks <- length(unique(read.csv("data/weekly_reviews.csv")$week))
+  # 사진 수는 앱을 켤 때 이미 계산된 pca.rds 에서 바로 가져온다
 
   # 통로(aisle) 한 줄: 번호 + 제목 + 질문 + 바코드 + 화살표. 줄 전체가 버튼(actionLink)
   #   바코드에 마우스를 올리면 빨간 스캔선이 지나감 (ui_common.R 의 barcode() + CSS)
@@ -24,32 +22,36 @@ home_ui <- function(pca) {
       barcode(as.integer(no)),
       span(class = "go", icon("arrow-right"))))
   }
-  # 큰 숫자 + 짧은 오렌지 밑줄 + 설명
-  stat <- function(value, label) div(class = "stat", div(class = "num", value), div(label))
+  # 통로 이름 + 큰 데이터 이름(Data) + 쓰임(Use)
+  #   final = TRUE 이면 최종 결론 줄 (오렌지 글씨)
+  home_use <- function(name, data, use, tag1 = "Data", tag2 = "Use", final = FALSE) {
+    div(class = paste("home-use", if (final) "final"),
+        div(class = "hu-name", name),
+        div(class = "hu-data", span(class = "hu-tag", tag1), data),
+        div(class = "hu-for", span(class = "hu-tag", tag2), use))
+  }
 
   nav_panel("Home", value = "home",
-    # 왼쪽: 큰 제목 + 소개 + 숫자 2x2 / 오른쪽: 통로 목록 (눌러서 이동)
+    # 왼쪽: 큰 제목 + 소개 + 통로별 Data / Use / 오른쪽: 통로 목록 (눌러서 이동)
     layout_columns(col_widths = c(7, 5), class = "my-4",
       div(
         ctc_logo(56),
         div(class = "home-title mt-3", "Cart To", br(), span(class = "accent-text", "Chart")),
-        p(class = "lead mt-3", "What shoppers put in their carts, turned into charts:",
-          "shoe photos summarised by PCA, and Amazon reviews before and during COVID-19."),
-        layout_columns(col_widths = c(6, 6, 6, 6), class = "mt-4",
-          stat(format(nrow(pca$meta), big.mark = ","), "shoe photos, 64 x 64 pixels"),
-          stat("34", "PCs kept out of 4,096 pixels"),
-          stat(paste0(round(100 * acc34, 1), "%"), "category accuracy (top-5 vote)"),
-          stat(n_weeks, "weeks of Amazon reviews")
-        )
+        p(class = "lead mt-3", "What shoppers put in their carts, turned into charts."),
+        # 각 통로가 쓴 데이터(Data)와 쓰임(Use)을 크게
+        div(class = "home-uses mt-4",
+          home_use("Data 1", "553,604 Amazon reviews", "when and why reviews turn negative after a search spike"),
+          home_use("Data 2", "10 years of Google searches", "is this search spike truly unusual?"),
+          home_use("Data 1 + 2", "An unusual search spike is an early warning: quality now, stock later.",
+                   "sellers and inventory planners", tag1 = "Insight", tag2 = "For", final = TRUE))
       ),
       card(
         card_header("Aisles"),
         aisle("01", "PCA", "How can 34 numbers describe a shoe photo and find look-alikes?", "home_go_pca"),
-        aisle("02", "Data 1", "When searches for a product spiked in 2020, did its reviews turn more negative, and why?", "home_go_data1",
-              tags = c(Data = "553,604 Amazon reviews + Google Trends",
-                       Use = "who should prepare for a demand spike, and when")),
-        aisle("03", "Data 2", "What can we learn from a dataset we had not used before?", "home_go_data2"),
-        aisle("04", "AI", "What did AI do, what did we do, and what did we learn?", "home_go_ai")
+        aisle("02", "Data 1", "When searches for a product spiked in 2020, did its reviews turn more negative, and why?", "home_go_data1"),
+        aisle("03", "Data 2", "Was the 2020 search spike really unusual? 10 years of Google searches, split by STL.", "home_go_data2"),
+        aisle("04", "Data 1+2", "Our final insight, and a toy to plan for a spike.", "home_go_insight"),
+        aisle("05", "AI", "What did AI do, what did we do, and what did we learn?", "home_go_ai")
       )
     ),
     # 용어 설명 (안서연 작성, 김지우 보완): 쉬운 설명 -> 그림 -> 대표 수식 1개 순서
@@ -99,5 +101,6 @@ home_server <- function(input, output, session) {
   })
   observeEvent(input$home_go_data1, nav_select("main_nav", "Data 1"))
   observeEvent(input$home_go_data2, nav_select("main_nav", "Data 2"))
+  observeEvent(input$home_go_insight, nav_select("main_nav", "insight"))
   observeEvent(input$home_go_ai,    nav_select("main_nav", "AI"))
 }
