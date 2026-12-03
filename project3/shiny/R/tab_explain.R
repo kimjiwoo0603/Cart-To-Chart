@@ -212,10 +212,21 @@ explain_ui <- function() {
                   "which matches their small % of explained difference."))),
         # PC1 과 사진 밝기 (data/photo_brightness.csv, build/build_photo_brightness.R 로 미리 계산)
         plot_card("Is PC1 just brightness?", plotOutput("explain_bright", height = 360),
-          footer = explain_note(
-            paste("Each dot is one catalogue photo, with its brightness (the mean of its 4,096 pixels, 0 = black, 255 = white)",
-                  "against its PC1 score and coloured by category. The black line is the straight-line fit."),
-            textOutput("explain_bright_text", container = span))),
+          footer = tagList(
+            explain_note(
+              paste("Each dot is one catalogue photo, with its brightness (the mean of its 4,096 pixels, 0 = black, 255 = white)",
+                    "against its PC1 score and coloured by category. The black line is the straight-line fit."),
+              textOutput("explain_bright_text", container = span)),
+            # 위 문장에 나온 두 통계량의 짧은 설명
+            div(class = "mt-3 small",
+              div("* ", tags$strong("Pearson correlation coefficient (r)"), " : how closely two values move together along a",
+                  "straight line, from -1 to 1. Close to 1 or -1 means the dots lie near one line, and 0 means no straight-line",
+                  "relation. The sign gives the direction, so r is negative here because a brighter photo gets a lower PC1 score.",
+                  "\\( r = \\frac{\\text{cov}(x, y)}{s_x \\, s_y} \\)"),
+              div(class = "mt-1", "* ", tags$strong("R squared (\\(R^2\\))"), " : the share of the differences in PC1 scores",
+                  "that the straight line on brightness explains, from 0 to 1. With one variable it is simply \\(r^2\\), so",
+                  "r = -0.94 gives about 0.89, meaning 89% of the PC1 differences follow brightness and the other 11%",
+                  "come from something else, mostly shape.")))),
         # 밝기와의 상관을 PC1 ~ PC6 에서 비교 (PC1 이 가장 큰지 참고로 확인)
         plot_card("Which PC follows brightness?", plotOutput("explain_bright_pcs", height = 300),
           footer = explain_note(
