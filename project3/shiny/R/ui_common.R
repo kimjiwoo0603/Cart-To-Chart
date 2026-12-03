@@ -147,6 +147,7 @@ ctc_theme <- bs_theme(
     .home-use .hu-name { color: #FF9900; font-weight: 700; font-size: .95rem; letter-spacing: .04em; text-transform: uppercase; }
     .home-use .hu-data { font-size: 1.6rem; font-weight: 700; line-height: 1.3; margin: .2rem 0; }
     .home-use .hu-for { font-size: 1.15rem; opacity: .85; }
+    .home-use.final .hu-data { color: #FF9900; }
     .home-use .hu-tag { display: inline-block; border: 1px solid #FF9900; color: #FF9900; border-radius: 4px;
                         font-size: .72rem; font-weight: 700; padding: 0 .35rem; margin-right: .55rem; vertical-align: middle; }
     .aisle-tags { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .4rem; }

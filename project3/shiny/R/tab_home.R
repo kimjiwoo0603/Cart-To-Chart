@@ -23,11 +23,12 @@ home_ui <- function(pca) {
       span(class = "go", icon("arrow-right"))))
   }
   # 통로 이름 + 큰 데이터 이름(Data) + 쓰임(Use)
-  home_use <- function(name, data, use) {
-    div(class = "home-use",
+  #   final = TRUE 이면 최종 결론 줄 (오렌지 글씨)
+  home_use <- function(name, data, use, tag1 = "Data", tag2 = "Use", final = FALSE) {
+    div(class = paste("home-use", if (final) "final"),
         div(class = "hu-name", name),
-        div(class = "hu-data", span(class = "hu-tag", "Data"), data),
-        div(class = "hu-for", span(class = "hu-tag", "Use"), use))
+        div(class = "hu-data", span(class = "hu-tag", tag1), data),
+        div(class = "hu-for", span(class = "hu-tag", tag2), use))
   }
 
   nav_panel("Home", value = "home",
@@ -39,16 +40,17 @@ home_ui <- function(pca) {
         p(class = "lead mt-3", "What shoppers put in their carts, turned into charts."),
         # 각 통로가 쓴 데이터(Data)와 쓰임(Use)을 크게
         div(class = "home-uses mt-4",
-          home_use("PCA", "2,000 shoe photos", "for shoppers looking for look-alike shoes"),
-          home_use("Data 1", "553,604 Amazon reviews + Google Trends", "for sellers: who should prepare for a demand spike, and when"),
-          home_use("Data 2", "10 years of Google searches", "for spotting a spike that is truly unusual, not just the season"))
+          home_use("Data 1", "553,604 Amazon reviews", "when and why reviews turn negative after a search spike"),
+          home_use("Data 2", "10 years of Google searches", "is this search spike truly unusual?"),
+          home_use("Data 1 + 2", "An unusual search spike is an early warning: quality now, stock later.",
+                   "sellers and inventory planners", tag1 = "Insight", tag2 = "For", final = TRUE))
       ),
       card(
         card_header("Aisles"),
         aisle("01", "PCA", "How can 34 numbers describe a shoe photo and find look-alikes?", "home_go_pca"),
         aisle("02", "Data 1", "When searches for a product spiked in 2020, did its reviews turn more negative, and why?", "home_go_data1"),
         aisle("03", "Data 2", "Was the 2020 search spike really unusual? 10 years of Google searches, split by STL.", "home_go_data2"),
-        aisle("04", "Insight", "Data 1 + Data 2: what should a seller do when searches spike? Try the plan toy.", "home_go_insight"),
+        aisle("04", "Data 1+2", "Our final insight, and a toy to plan for a spike.", "home_go_insight"),
         aisle("05", "AI", "What did AI do, what did we do, and what did we learn?", "home_go_ai")
       )
     ),
@@ -99,6 +101,6 @@ home_server <- function(input, output, session) {
   })
   observeEvent(input$home_go_data1, nav_select("main_nav", "Data 1"))
   observeEvent(input$home_go_data2, nav_select("main_nav", "Data 2"))
-  observeEvent(input$home_go_insight, nav_select("main_nav", "Insight"))
+  observeEvent(input$home_go_insight, nav_select("main_nav", "insight"))
   observeEvent(input$home_go_ai,    nav_select("main_nav", "AI"))
 }

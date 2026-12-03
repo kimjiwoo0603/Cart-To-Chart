@@ -3,7 +3,7 @@
 # ------------------------------------------------------------
 # 1) 최종 인사이트 한 문장 (큰 글씨)
 # 2) 신호(Data 2) -> 시점(Data 1) -> 대응 3칸 + Data 1 vs Data 2 시계열 방법 비교 표
-# 3) 토이 Plan for a spike: 상품 정보를 넣으면 언제 누가 무엇을 대비할지
+# 3) 토이 Plan for a spike (밑줄 탭으로 분리): 상품 정보를 넣으면 언제 누가 무엇을 대비할지
 #    숫자는 2020년 실제 결과(eot_phases.csv 그룹 평균)를 그대로 씀. 예측 모델이 아니라 경험칙
 #    버튼을 눌렀을 때만 계산 (eventReactive)
 # Data 1(R/tab_data1.R)의 d1_phases, d1_theme, d1_key 와 Data 2(R/tab_data2.R)의 d2_x 를 씀
@@ -11,7 +11,10 @@
 # ============================================================
 
 insight_ui <- function() {
-  nav_panel("Insight",
+  nav_panel("Data 1+2", value = "insight",
+   navset_underline(id = "insight_nav",
+    # ---- 밑줄 탭 1: Final insight ----
+    nav_panel("Final insight",
     # 1) 최종 인사이트
     card(class = "accent insight-hero",
       card_body(
@@ -39,12 +42,12 @@ insight_ui <- function() {
           d2_row("Role of Google Trends", "Only a calendar: when did the spike start?", "The thing we analyse"),
           d2_row("How seasons are removed", "Seasonal difference: 2020 minus the same weeks of 2019", "STL: estimate the season and take it out"),
           d2_row("What we look at", "Before / during / after the spike, tested", "The remainder: how big was the surprise?"),
-          d2_row("Question", "What happened AFTER the spike?", "Was the spike itself unusual?"))))),
-
-    # 3) 토이
-    div(class = "d-flex align-items-center gap-2 mt-2 mb-2",
-        span(class = "badge-toy", "TOY"), h4(class = "mb-0", "Plan for a spike")),
-    p(class = "text-body-secondary", "Your product's searches just jumped. Answer three questions and get a dated plan. Based on what happened to our six products in 2020: a rule of thumb, not a forecast."),
+          d2_row("Question", "What happened AFTER the spike?", "Was the spike itself unusual?")))))
+    ),
+    # ---- 밑줄 탭 2: Toy (따로 분리) ----
+    nav_panel("Toy: Plan for a spike",
+    tab_intro("Your product's searches just jumped. What should you prepare, and when?",
+              "A toy, not a forecast: it replays what happened to our six products in 2020."),
         layout_columns(col_widths = c(4, 8),
           card(card_header("Your product"),
             radioButtons("insight_plan_type", "1. How do people use it?",
@@ -66,7 +69,13 @@ insight_ui <- function() {
                       plotOutput("insight_plan_plot", height = 300),
                       footer = "Orange = your kind of product; grey = everyday goods (everyone got a bit more negative in 2020). Values = average change vs one year earlier."),
             card(card_header("Your checklist"), card_body(uiOutput("insight_plan_list"))))
-        )
+        ),
+        # 믿을 만한가: 근거와 한계를 짧게
+        card(class = "muted-accent", card_body(p(class = "small mb-0",
+          strong("How far can you trust it? "),
+          "The numbers are averages of 2 products per group in one event (spring 2020). Good for showing the pattern; not tested on other products or other shocks.")))
+    )
+   )
   )
 }
 

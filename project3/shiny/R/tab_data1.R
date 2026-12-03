@@ -632,8 +632,8 @@ data1_server <- function(input, output, session) {
   observeEvent(input$data1_guess_next, nav_select("data1_nav", "Overview"))
   observeEvent(input$data1_overview_next, nav_select("data1_nav", "Our analysis"))
   # Plan for a spike 토이는 Insight 탭(R/tab_insight.R)에 있음
-  observeEvent(input$data1_overview_plan, nav_select("main_nav", "Insight"))
-  observeEvent(input$data1_learned_plan,  nav_select("main_nav", "Insight"))
+  observeEvent(input$data1_overview_plan, { nav_select("main_nav", "insight"); nav_select("insight_nav", "Toy: Plan for a spike") })
+  observeEvent(input$data1_learned_plan,  { nav_select("main_nav", "insight"); nav_select("insight_nav", "Toy: Plan for a spike") })
   # Our analysis 의 [Previous]/[Next] 버튼 (R/ui_common.R)
   step_nav_server(input, "data1_steps", d1_steps, "data1_prev", "data1_next")
 

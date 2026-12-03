@@ -51,7 +51,7 @@ server <- function(input, output, session) {
     tags$ol(
       tags$li("PCA: pick a shoe photo and see how 34 numbers find look-alike shoes."),
       tags$li("Data 1 / Data 2: Amazon reviews and 10 years of Google searches, and what we learned."),
-      tags$li("Insight: our final takeaway and a toy to plan for a search spike."),
+      tags$li("Data 1+2: our final takeaway, plus a toy to plan for a search spike."),
       tags$li("Hover over the ", icon("circle-info"), " icons for short explanations.")
     ),
     easyClose = TRUE, footer = modalButton("Start")
