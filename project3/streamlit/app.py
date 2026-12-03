@@ -843,18 +843,32 @@ def page_insight():
                    "Check": "Big jump, but this product often jumps with seasons or trends. Check it is not the usual pattern first.",
                    "Act": "Big jump in a usually steady product: a real warning, like toilet paper in 2020."}[level],
                   good=level == "Act")
+            # 순서 (2026-12-03 지우 피드백): 신호 -> 주의 한 줄 -> 체크리스트(눌러서 체크) -> 그래프(접어 둠)
+            weeks, dates, rise = eot.plan_peak(kind, pd.Timestamp(start))
+            if kind == "Steady":
+                st.markdown(f"#### No special warning: everyday goods rose only a few points (+{rise:.0f} pts) in 2020.")
+            else:
+                st.markdown(f"#### :orange[:material/warning:] Watch for negative reviews **{weeks}** ({dates}): "
+                            f"about :orange[+{rise:.0f} pts] vs last year.")
             with st.container(border=True):
-                st.markdown("**Expected rise in negative reviews after the jump (based on 2020)**")
-                show(eot.plan_chart(kind, pd.Timestamp(start)), key="plan")
-                st.caption("Orange = your kind of product; grey = everyday goods (everyone got a bit more negative in 2020). "
-                           "Values = average change vs one year earlier.")
-            with st.container(border=True):
-                st.markdown("**Your checklist**")
+                st.markdown(":orange[**Your checklist**] · tick what is done")
                 if level != "Act":
                     st.caption("Weak signal: treat this as a watch list for now." if level == "Watch"
                                else "Confirm the jump is unusual before acting.")
-                for when_, who, what in eot.plan_items(kind, pd.Timestamp(start)):
-                    st.markdown(f":orange-badge[{when_}] **{who}:** {what}")
+                items = eot.plan_items(kind, pd.Timestamp(start))
+                done = 0
+                for k, (when_, who, what) in enumerate(items):
+                    # 체크하면 줄을 그어 '끝낸 일' 로 보이게 (계산에는 안 씀)
+                    key = f"plan_{kind}_{k}"
+                    text = f":orange[{when_}] **{who}:** {what}"
+                    checked = st.session_state.get(key, False)
+                    done += checked
+                    st.checkbox(f"~~{text}~~" if checked else text, key=key)
+                st.caption(f"{done} of {len(items)} done" if done else "Tick each task when it is done.")
+            with st.expander("Why these dates? Negative reviews after the jump in 2020", icon=":material/show_chart:"):
+                show(eot.plan_chart(kind, pd.Timestamp(start)), key="plan")
+                st.caption("Orange = your kind of product; grey = everyday goods (everyone got a bit more negative in 2020). "
+                           "Values = average change vs one year earlier.")
         with st.container(border=True):
             st.caption("**How far can you trust it?** The numbers are averages of 2 products per group in one event "
                        "(spring 2020). Good for showing the pattern; not tested on other products or other shocks.")

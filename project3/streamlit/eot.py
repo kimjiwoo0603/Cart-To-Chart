@@ -448,3 +448,14 @@ def emotion_chart(rows):
 def star_perf():
     s = pd.read_csv(HERE / "data" / "eot_star_perf.csv").set_index("metric")["value"]
     return round(s["star_mae"], 2), round(100 * s["star_within1"])
+
+
+def plan_peak(kind, start):
+    """토이 주의 한 줄: 내 상품 종류에서 부정 리뷰가 가장 많이 늘었던 기간(급증 전 8주 제외).
+    돌려주는 값: (몇 주 뒤 글, 날짜 범위 글, 늘어난 %p)."""
+    m = plan_means().query("group == @kind and phase != 'pre8'")
+    top = m.loc[m["diff"].idxmax()]
+    a, b = WEEKS[top["phase"]]
+    weeks = "right away" if a == 0 else f"{a + 1}-{b} weeks after the jump"
+    dates = f"{start + pd.Timedelta(weeks=a):%b %d} - {start + pd.Timedelta(weeks=b):%b %d}"
+    return weeks, dates, top["diff"]

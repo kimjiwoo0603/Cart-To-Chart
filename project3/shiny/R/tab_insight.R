@@ -122,12 +122,16 @@ insight_ui <- function() {
                          choices = c("No, it is usually steady" = "no", "Yes, seasons or trends move it" = "yes"), inline = FALSE),
             dateInput("insight_plan_date", "Searches started jumping on", value = as.Date("2020-03-15")),
             actionButton("insight_plan_go", "Make my plan", icon = icon("clipboard-list"), class = "btn-primary")),
+          # 오른쪽 순서 (2026-12-03 지우 피드백): 신호 -> 주의 한 줄 -> 체크리스트(눌러서 체크) -> 그래프(접어 둠)
           div(
             uiOutput("insight_plan_strip"),
-            plot_card("Expected rise in negative reviews after the jump (based on 2020)",
-                      plotOutput("insight_plan_plot", height = 300),
-                      footer = "Orange = your kind of product; grey = everyday goods (everyone got a bit more negative in 2020). Values = average change vs one year earlier."),
-            card(card_header("Your checklist"), card_body(uiOutput("insight_plan_list"))))
+            uiOutput("insight_plan_alert"),
+            card(class = "accent", card_header("Your checklist (tick what is done)"), card_body(uiOutput("insight_plan_list"))),
+            accordion(open = FALSE, class = "mb-3",
+              accordion_panel("Why these dates? Negative reviews after the jump in 2020", icon = icon("chart-line"),
+                plotOutput("insight_plan_plot", height = 280),
+                p(class = "small text-body-secondary mb-0",
+                  "Orange = your kind of product; grey = everyday goods (everyone got a bit more negative in 2020). Values = average change vs one year earlier."))))
         ),
         # 믿을 만한가: 근거와 한계를 짧게
         card(class = "muted-accent", card_body(p(class = "small mb-0",
@@ -185,10 +189,26 @@ insight_server <- function(input, output, session) {
       labs(x = NULL, y = "Negative reviews (pts vs last year)") +
       d1_theme(is_dark())
   }, bg = "transparent")
+  # 주의 한 줄: 내 상품 종류에서 부정 리뷰가 가장 많이 늘었던 기간 (급증 전 8주는 제외)
+  output$insight_plan_alert <- renderUI({
+    x <- plan()
+    m <- plan_means |> inner_join(plan_weeks, by = "phase") |> filter(group == x$type, phase != "pre8")
+    top <- m[which.max(m$diff), ]
+    when <- paste(format(x$date + 7 * top$from, "%b %d"), "-", format(x$date + 7 * top$to, "%b %d"))
+    weeks <- if (top$from == 0) "right away" else sprintf("%d-%d weeks after the jump", top$from + 1, top$to)
+    if (x$type == "Steady")
+      div(class = "plan-alert calm", "No special warning: everyday goods rose only a few points (+", round(top$diff), " pts) in 2020.")
+    else
+      div(class = "plan-alert", icon("triangle-exclamation"),
+          # HTML 한 덩어리로 만들어 괄호 앞뒤에 빈칸이 생기지 않게 함
+          span(HTML(sprintf('Watch for negative reviews <strong>%s</strong> (%s): about <span class="accent-text">+%.0f pts</span> vs last year.',
+                            weeks, when, top$diff))))
+  })
   output$insight_plan_list <- renderUI({
     x <- plan()
     rng <- function(a, b) paste(format(x$date + 7 * a, "%b %d"), "-", format(x$date + 7 * b, "%b %d"))
-    item <- function(when, who, what) div(class = "d1-plan-item", span(class = "when", when), strong(paste0(who, ": ")), what)
+    # 체크리스트 한 줄 = 날짜 + 누가 + 무엇 (체크박스 이름으로 씀)
+    item <- function(when, who, what) tagList(span(class = "when", when), strong(paste0(who, ": ")), what)
     items <- switch(x$type,
       "Stockpile" = list(
         item(paste("Now,", rng(0, 4)), "Supply", "secure 1-4 months of stock with suppliers and delivery partners."),
@@ -204,6 +224,13 @@ insight_server <- function(input, output, session) {
     tagList(
       if (plan_level() != "Act") p(class = "small text-body-secondary",
         if (plan_level() == "Watch") "Weak signal: treat this as a watch list for now." else "Confirm the jump is unusual before acting."),
-      items)
+      # 눌러서 체크하는 목록 (계산에는 안 쓰고, 보는 사람이 할 일을 지워 나가는 용도)
+      div(class = "plan-checks",
+        checkboxGroupInput("insight_plan_done", NULL, choiceNames = items, choiceValues = seq_along(items), width = "100%")),
+      uiOutput("insight_plan_count"))
+  })
+  output$insight_plan_count <- renderUI({
+    n <- length(input$insight_plan_done)
+    p(class = "small text-body-secondary mb-0", if (n == 0) "Tick each task when it is done." else sprintf("%d done", n))
   })
 }
