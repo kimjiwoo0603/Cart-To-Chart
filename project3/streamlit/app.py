@@ -21,6 +21,8 @@ from datetime import datetime, timedelta, timezone
 import pandas as pd
 import streamlit as st
 
+import shoes                    # PCA 신발 계산과 그래프 (shoes.py)
+import ai_text                  # AI 페이지 글 (ai_text.py)
 import eot                      # Data 1 / Data 2 / Data 1+2 의 데이터와 그래프 (eot.py)
 from design import FIXED, barcode, center, cheer_art, door, hero_art, line, sign
 
@@ -209,38 +211,366 @@ def page_entrance():
 
 
 # ============================================================
-# 01 PCA  (정세은: 심화 / 안서연: 설명)
+# 01 PCA  (정세은: Shoe Search 심화 / 안서연: Explain PCA 설명 / 김지우: Our Shoes)
+# Shiny 의 PCA 메뉴(Shoe Search, Explain PCA, Our Shoes)와 같은 내용. 계산은 shoes.py
 # ============================================================
+EX_STEPS = ["1. Average", "2. Score map", "3. Eigenshoes", "4. Scores", "5. Rebuild", "6. Why K = 34?"]
+
+
+def shoe_fig(v, title="", h=230, signed=False, key=None):
+    """사진 한 장. 제목은 그림 밖 글자로 (긴 제목이 잘리지 않고 줄바꿈되게)."""
+    if title:
+        st.markdown(f"**{title}**")
+    st.plotly_chart(shoes.shoe(v, "", h, signed), config=FIXED, key=key)
+
+
 def page_pca():
     cart_nav("PCA")
-    tag = page_header("01", "SHOES · PCA", "Shoes", "Can a few numbers describe a shoe photo?",
-                      ["Jeong Seeun", "An Seoyeon"])
-    price_tag(tag, "(main finding, e.g. how many components are enough)")
-
-    st.subheader("How a photo goes through the till", divider="orange")
-    a, b, c = st.columns(3)
-    with a.container(border=True):
-        st.markdown("**:orange[STEP 1]** · **Scan the photo**  \nA 64 x 64 grayscale shoe photo.")
-    with b.container(border=True):
-        st.markdown("**:orange[STEP 2]** · **4,096 numbers**  \nEvery pixel becomes one number in a row.")
-    with c.container(border=True):
-        st.markdown("**:orange[STEP 3]** · **A few PC scores**  \nPCA keeps the directions where shoes differ most.")
-
-    left, right = st.columns([1, 2])
-    with left.container(border=True):
-        st.markdown("**Controls**")
-        st.slider("Number of components (K)", 1, 100, 34)
-        st.selectbox("Photo", ["(photos will be added)"])
-    with right.container(border=True):
-        st.markdown("**Result**")
-        st.info("PCA results will appear here (read from a precomputed file).", icon=":material/hourglass_top:")
-
-    st.subheader("Shelf labels · key terms", divider="orange")
-    t1, t2, t3 = st.columns(3)
-    t1.container(border=True).markdown("**Eigenshoe**  \n(to be written)")
-    t2.container(border=True).markdown("**PC1 / PC2**  \n(to be written)")
-    t3.container(border=True).markdown("**Score vs weight**  \n(to be written)")
+    tag = page_header("01", "SHOES · PCA", "Shoes", "Can 34 numbers describe a shoe photo and find look-alikes?",
+                      ["Jeong Seeun", "An Seoyeon", "Kim Jiwoo"])
+    acc = shoes.kacc(shoes.BEST_K)
+    price_tag(tag, f"yes. Each 64 x 64 photo (4,096 pixels) becomes **34 PC scores**, and the 5 closest shoes guess the "
+                   f"category right **{100 * acc:.1f}%** of the time (leave-one-out on 2,000 catalogue shoes).")
+    search, explain, ours = st.tabs(["Shoe Search", "Explain PCA", "Our Shoes"])
+    with search:
+        pca_search()
+    with explain:
+        pca_explain()
+    with ours:
+        pca_ours()
     footer("PCA")
+
+
+def pca_search():
+    d = shoes.load()
+    st.markdown("##### Can 34 PCA scores find shoes that look like a chosen photo, and guess its category?")
+    # form: Search 를 눌렀을 때만 다시 계산 (Shiny 의 eventReactive 와 같은 역할)
+    with st.form("search_form"):
+        a, b, c, e = st.columns([3, 4, 3, 2], vertical_alignment="bottom")
+        src = a.radio("Photo source", ["Catalogue", "Upload"], horizontal=True,
+                      help="Catalogue searches exclude the selected shoe itself. Upload: one shoe on a plain background (JPG/PNG).")
+        cat_id = a.number_input("Catalogue id", 1, 2000, 1)
+        up = a.file_uploader("Upload a shoe photo", type=["jpg", "jpeg", "png"])
+        K = b.slider("Number of PCs (K)", 1, 100, shoes.BEST_K,
+                     help="Each photo (4,096 pixels) is summarised by its first K PC scores. K = 34 gave the best leave-one-out accuracy.")
+        method = c.selectbox("Distance", ["euclidean", "cosine"], format_func=str.title,
+                             help="Euclidean = straight-line distance between score vectors. Cosine = 1 - cosine similarity (compares direction only).")
+        go_ = e.form_submit_button("Search", icon=":material/search:", width="stretch")
+    if go_ or "pca_sel" not in st.session_state:
+        if src == "Upload" and up is None:
+            st.warning("Upload a photo first, or pick Catalogue.", icon=":material/upload:")
+        elif src == "Upload":
+            st.session_state.pca_sel = dict(x=shoes.prepare_upload(up), exclude=None, truth=None, label="Uploaded photo",
+                                            K=K, method=method)
+        else:
+            i = int(cat_id) - 1
+            st.session_state.pca_sel = dict(x=d["photos"][i].astype(float), exclude=i, truth=d["cat"][i],
+                                            label=f"Catalogue id {i + 1}", K=K, method=method)
+    sel = st.session_state.pca_sel
+    m = shoes.find_matches(sel["x"], sel["K"], exclude=sel["exclude"], method=sel["method"])
+    pred = shoes.predict(m)
+
+    res, expl, accu = st.tabs(["Search results", "PC score explanation", "Accuracy comparison"])
+    with res:
+        ok = sel["truth"] is not None and pred == sel["truth"]
+        note = ("Correctness: unknown (no reference category)." if sel["truth"] is None
+                else f"Actual category: {sel['truth']} · {'Correct' if ok else 'Incorrect'}")
+        strip("Predicted category", pred, note, f"Best match: catalogue id {m['Id'].iloc[0]} · K = {sel['K']}", good=ok)
+        a, b, c = st.columns(3)
+        with a.container(border=True):
+            shoe_fig(sel["x"], f"Selected photo · {sel['label']}", key="s_sel")
+        with b.container(border=True):
+            shoe_fig(d["photos"][m["Id"].iloc[0] - 1], "Best match", key="s_best")
+        with c.container(border=True):
+            shoe_fig(shoes.reconstruct(sel["x"], sel["K"]), f"Rebuilt photo (first {sel['K']} PCs)", key="s_reb")
+        with st.container(border=True):
+            st.markdown("**Top 5 closest shoes**")
+            ph, tb = st.tabs(["Photos", "Table"])
+            with ph:
+                st.plotly_chart(shoes.grid([d["photos"][i - 1] for i in m["Id"]],
+                                           [f"{r.Rank}. {r.Category}" for r in m.itertuples()], 5, 220,
+                                           bottom=[f"id {r.Id} · {r.Distance:.2f}" for r in m.itertuples()]),
+                                config=FIXED, key="s_top5")
+            with tb:
+                st.caption("Distance = " + ("straight-line distance between score vectors." if sel["method"] == "euclidean"
+                                            else "1 - cosine similarity of score vectors."))
+                st.dataframe(m.round({"Distance": 3}), hide_index=True, width="stretch")
+        st.caption("Prediction uses the most frequent category in the top 5. Ties use the nearest shoe among tied categories.")
+
+    with expl:
+        a, b = st.columns([3, 9])
+        j = a.number_input("Principal component", 1, sel["K"], 1,
+                           help="Which PC to explain (1 = PC1). Uses the photo chosen above.") - 1
+        con = shoes.contributions(sel["x"], j)
+        a.metric(f"PC{j + 1} score", f"{con.sum():.1f}")
+        with b:
+            p1, p2 = st.columns(2)
+            with p1.container(border=True):
+                shoe_fig(sel["x"], "Selected photo", 260, key="s_ex_photo")
+            with p2.container(border=True):
+                shoe_fig(con, "Pixel contributions (blue = negative, red = positive)", 260, signed=True, key="s_ex_con")
+        st.caption("Pixel contribution = (pixel intensity - catalogue mean) x PC weight. "
+                   "The sum of all contributions is the PC score.")
+
+    with accu:
+        # Shiny 는 Self-check 사진으로 비교. Streamlit 에는 Self-check 사진이 없어서 카탈로그 자기 제외 정확도로 비교
+        st.caption("The same comparison on the 2,000 catalogue photos: each shoe is searched against the other 1,999 "
+                   "(leave-one-out). The Shiny app also runs it on our labelled Self-check photos.")
+        a = d["kacc"]
+        t = a[a["K"].isin([5, 10, 20, 34, 50])].copy()
+        t = t.assign(Distance=t["method"].str.title(), **{"Top-5 majority": (100 * t["majority"]).round(1),
+                                                           "Best match only": (100 * t["nearest"]).round(1)})
+        best = t.loc[t["Top-5 majority"].idxmax()]
+        strip("Best setting", f"K = {best['K']} · {best['Distance']} · top-5 majority",
+              f"{best['Top-5 majority']}% of catalogue shoes get the right category.", good=True)
+        st.dataframe(t[["K", "Distance", "Top-5 majority", "Best match only"]].rename(
+            columns={"Top-5 majority": "Top-5 majority (%)", "Best match only": "Best match only (%)"}),
+            hide_index=True, width="stretch")
+
+
+def math(*parts):
+    """수식은 접어 둠 (Shiny explain_math 와 같음). 문자열은 글, r'$$...$$' 는 st.latex."""
+    with st.expander("The math", icon=":material/function:"):
+        for p in parts:
+            if p.startswith("$$"):
+                st.latex(p.strip("$"))
+            else:
+                st.markdown(p)
+
+
+def note(shows, means=None):
+    st.caption(f"**What does this graph show?** {shows}" + (f"  \n**What we see:** {means}" if means else ""))
+
+
+PC_MEANING = [
+    "PC1 is mostly about how dark and filled the shoe is. A high PC1 means a dark, low, wide shoe such as a slipper or loafer; a low PC1 means a light, thin shoe such as a white tall boot. Its scores follow overall brightness very closely (correlation -0.94), so PC1 is as much about colour as about shape. This is why bright shoes are sometimes mistaken for slippers.",
+    "PC2 is about height. A high PC2 means the shoe covers the ankle or stands on a high heel (ankle boots, wedges, heeled sandals); a low PC2 means a flat, long shoe (ballet flats, moccasins, slides). Boots have the highest average PC2 and slippers the lowest.",
+    "PC3 separates long, low shoes with a dark sole and toe (sneaker-like, high PC3) from shoes whose upper rises at the ankle (low PC3). Shoes score highest on average, boots lowest.",
+] + ["PC4 to PC6 capture smaller, local details, such as whether the heel area is open or the top of the foot is covered. They explain only a few percent each and do not match one simple feature, so we do not give them a single name."] * 3
+END_MEANING = {
+    0: ("Low PC1 (top row): light, thin shoes, mostly white tall boots.",
+        "High PC1 (bottom row): dark, low, wide shoes, mostly slippers.", "PC1 reacts to brightness as much as to shape."),
+    1: ("Low PC2 (top row): flat, long shoes such as ballet flats and moccasins.",
+        "High PC2 (bottom row): shoes that cover the ankle or stand on a high heel, such as ankle boots and wedges.", None)}
+
+
+def pca_explain():
+    d = shoes.load()
+    if "pca_sel" not in st.session_state:
+        st.session_state.pca_sel = dict(x=d["photos"][0].astype(float), exclude=0, truth=d["cat"][0],
+                                        label="Catalogue id 1", K=shoes.BEST_K, method="euclidean")
+    sel = st.session_state.pca_sel
+    x, K = sel["x"], sel["K"]
+    st.markdown("##### For the photo chosen in Shoe Search, how does PCA turn 4,096 pixels into a few scores and find the match?")
+    st.caption(f"Using: {sel['label']}, K = {K} (change them in Shoe Search).")
+    if "ex_step" not in st.session_state:
+        st.session_state.ex_step = EX_STEPS[0]
+
+    def move(k):
+        i = EX_STEPS.index(st.session_state.ex_step or EX_STEPS[0])
+        st.session_state.ex_step = EX_STEPS[min(max(i + k, 0), len(EX_STEPS) - 1)]
+
+    step = st.pills("Step", EX_STEPS, key="ex_step", label_visibility="collapsed",
+                    format_func=lambda s: s.replace(". ", "\\. ", 1)) or EX_STEPS[0]
+    pct = 100 * d["var"]
+
+    if step == EX_STEPS[0]:
+        st.markdown("PCA starts from the average shoe, which is the pixel-by-pixel mean of all 2,000 catalogue photos. "
+                    "Everything after this works on how a photo differs from this average.")
+        math("Each photo is a row of 4,096 pixel values $x_i = (x_{i1}, \\dots, x_{i,4096})$, each between 0 (black) and 255 (white). "
+             "The average shoe is the mean of each pixel over the $n = 2{,}000$ catalogue photos:",
+             r"$$\bar{x} = \frac{1}{n} \sum_{i=1}^{n} x_i$$",
+             "Centering, the first step of PCA, subtracts this average from every photo:",
+             r"$$\tilde{x}_i = x_i - \bar{x}$$",
+             "We do not divide by each pixel's standard deviation, because every pixel already has the same unit (0 to 255).")
+        a, b = st.columns([4, 8])
+        with a.container(border=True, height="stretch"):
+            shoe_fig(d["mean"], "Average shoe", 240, key="ex_mean")
+            note("Each pixel is the mean brightness of that pixel over the 2,000 catalogue photos (dark = most shoes cover this pixel).",
+                 "The darkest part is the sole and the lower body, where almost every shoe has something. The faint shape rising at the back "
+                 "comes from boots only, and the outline is blurry because all four categories are averaged together. No real shoe looks like this.")
+        with b.container(border=True, height="stretch"):
+            p1, p2 = st.columns(2)
+            with p1:
+                shoe_fig(x, "My photo", 240, key="ex_me")
+            with p2:
+                st.plotly_chart(shoes.shoe(x - d["mean"], "My photo minus the average", 240, signed=True), config=FIXED, key="ex_diff")
+            note("Red pixels are brighter than the average shoe, blue pixels are darker, white pixels are the same.",
+                 "Large coloured areas mean this photo is far from a typical shoe. They usually appear around the ankle (taller or lower "
+                 "than average) and over the whole body (darker or lighter than average). These are the two differences PC1 and PC2 pick up next.")
+
+    elif step == EX_STEPS[1]:
+        st.markdown(f"Every catalogue shoe placed by its first two scores. PC1 and PC2 together explain {pct[0] + pct[1]:.0f}% of the "
+                    "difference between shoes, so shoes that look alike tend to land close to each other.")
+        with st.container(border=True):
+            st.markdown("**What is a PC score?** A PC score is a coordinate. Drop a perpendicular line from the photo onto each PC axis, "
+                        "and the point where it lands is the score on that PC. Far out on the axis means the photo differs from the average "
+                        "shoe strongly in the way that PC describes; a negative score means it differs the opposite way.")
+            st.plotly_chart(shoes.score_toy(), config=FIXED, key="ex_toy")
+            note("A toy example with only 2 pixels, already centered. Grey dots are other photos, and PC1 points the way they spread out most. "
+                 "Left: the photo is projected at right angles onto the PC1 and PC2 axes. Right: the same photo drawn on the PC axes at its two scores.",
+                 "PCA does not move the photos; it only turns the axes we read them on. The map below is the right-hand picture for all 2,000 shoes.")
+        math("The score of shoe $i$ on PC $j$ is the inner product of the centered photo and the $j$-th eigenvector $v_j$:",
+             r"$$z_{ij} = \langle \tilde{x}_i, v_j \rangle = \sum_{k=1}^{4096} (x_{ik} - \bar{x}_k)\, v_{kj}$$",
+             "For all shoes and all PCs at once, with $V = (v_1, v_2, \\dots)$:", r"$$Z = \tilde{X} V$$")
+        with st.container(border=True):
+            st.plotly_chart(shoes.score_map(shoes.get_scores(x, 2)), config=FIXED, key="ex_map")
+            note("One dot is one catalogue shoe, coloured by category; the gold circle is the photo chosen in Shoe Search.",
+                 "Boots stand apart most clearly. They fill the upper part of the map (92% of boots have PC2 above 0), while sandals, shoes "
+                 "and slippers overlap in the lower part. Slippers and shoes lean to the right (high PC1), boots to the left.")
+        with st.container(border=True):
+            st.markdown("**What do the ends of PC1 and PC2 look like?**")
+            pc = st.pills("PC", ["PC1", "PC2"], default="PC1", label_visibility="collapsed") or "PC1"
+            j = int(pc[-1]) - 1
+            st.plotly_chart(shoes.ends(j), config=FIXED, key="ex_ends")
+            lo, hi, extra = END_MEANING[j]
+            st.markdown(f"- {lo}\n- {hi}" + (f"\n\n{extra}" if extra else ""))
+            note("The 5 catalogue shoes with the lowest score (top row) and the highest score (bottom row). The number under each photo is its score.")
+        with st.container(border=True):
+            st.markdown(":orange[**Putting the two together, why do boots stand apart?**]  \n"
+                        "The highest-PC2 shoes are ankle boots and wedges, shoes whose upper rises above the ankle. Boots are the only category "
+                        "that almost always does this, so almost all of them get a high PC2 and move up on the map. Of the 200 shoes with the "
+                        "highest PC2, 158 are boots; of the 200 with the lowest, none are boots. Sandals, shoes and slippers are all low and flat "
+                        "and differ in smaller details, so they overlap. Telling them apart needs more PCs, which is why Shoe Search uses K = 34 instead of 2.")
+
+    elif step == EX_STEPS[2]:
+        st.markdown("**What is an eigenshoe? An eigenshoe is an eigenvector of the catalogue photos, drawn as a picture.**  \n"
+                    "An eigenvector is a list of 4,096 numbers, one per pixel, that points in a direction in which shoe photos differ the most. "
+                    "Put back into a 64 x 64 grid it becomes a picture, the eigenshoe. When a photo's score on a PC is high, the eigenshoe's red "
+                    "pixels get brighter and its blue pixels get darker.")
+        math("PCA looks at the covariance matrix of the centered photos:", r"$$S = \frac{1}{n-1} \tilde{X}^{\top} \tilde{X}$$",
+             "The eigenvectors $v_j$ of $S$ are the eigenshoes, and the eigenvalues $\\lambda_j$ say how much the scores vary along them:",
+             r"$$S\, v_j = \lambda_j v_j, \qquad \lVert v_j \rVert = 1$$",
+             "The % next to each PC is its share of the total variance:", r"$$\text{explained}_j = \frac{\lambda_j}{\sum_k \lambda_k}$$")
+        with st.container(border=True):
+            st.plotly_chart(shoes.eigen6(), config=FIXED, key="ex_eig")
+            note("Each picture is one eigenvector. Red = positive loading, blue = negative, white = close to 0.",
+                 "PC1 is almost one colour over the whole shoe, so it changes the whole shoe at once. PC2 has opposite colours at the ankle "
+                 "and at the toe and heel, so it trades height against length. From PC3 on the colours break into smaller patches.")
+        with st.container(border=True):
+            st.markdown("**What does one PC change?**")
+            j = int((st.selectbox("Pick a PC", [f"PC{i}" for i in range(1, 7)], key="ex_pc")[2:])) - 1
+            st.plotly_chart(shoes.pc_change(j), config=FIXED, key="ex_change")
+            st.markdown(f"PC{j + 1} ({pct[j]:.1f}%): {PC_MEANING[j]}")
+            note("The average shoe with this eigenshoe subtracted (left) or added (right), at 2 standard deviations of the catalogue's scores.")
+        bs = shoes.brightness_stats()
+        a, b = st.columns(2)
+        with a.container(border=True, height="stretch"):
+            st.plotly_chart(shoes.bright_chart(), config=FIXED, key="ex_bright")
+            w = bs["within"]
+            note("Each dot is one catalogue photo: its brightness against its PC1 score. The line is the straight-line fit.",
+                 f"PC1 follows brightness very closely (r = {bs['r']:.2f}, 95% CI {bs['lo']:.2f} to {bs['hi']:.2f}), and inside every "
+                 f"category too (r = {min(w):.2f} to {max(w):.2f}). But as a direction PC1 only partly overlaps pure brightness "
+                 f"(cosine similarity {bs['cos_b']:.2f}): it ignores the white background and puts its weight on the shoe body. "
+                 "At the same brightness, a thin tall boot gets a lower PC1 than a low wide shoe.")
+        with b.container(border=True, height="stretch"):
+            st.plotly_chart(shoes.bright_pcs_chart(), config=FIXED, key="ex_bpcs")
+            note("Size of the correlation |r| between photo brightness and each PC's scores, with 95% CI.",
+                 "PC1 has by far the largest correlation; the intervals do not overlap, so brightness is collected almost entirely on PC1.")
+        with st.container(border=True):
+            st.plotly_chart(shoes.scree(), config=FIXED, key="ex_scree")
+            note("Bars = % of the shoe-to-shoe difference each PC explains; line = running total.",
+                 f"PC1 alone explains {pct[0]:.1f}% and PC1 + PC2 {pct[0] + pct[1]:.0f}%. The first 34 PCs explain "
+                 f"{pct[:34].sum():.0f}% and all 100 stored PCs {pct.sum():.0f}%.")
+
+    elif step == EX_STEPS[3]:
+        st.markdown("A score says how much of each eigenshoe is in this photo. These K numbers replace the 4,096 pixels and are what "
+                    "Shoe Search compares to find the closest shoes.")
+        math(r"$$z_j = \langle x - \bar{x}, v_j \rangle, \quad j = 1, \dots, K$$",
+             "Shoe Search then measures distance with these $K$ numbers instead of 4,096 pixels:",
+             r"$$d(x, x_i) = \lVert z - z_i \rVert = \sqrt{\sum_{j=1}^{K} (z_j - z_{ij})^2}$$")
+        with st.container(border=True):
+            st.plotly_chart(shoes.score_bars(x, K), config=FIXED, key="ex_scores")
+            note("One bar per PC. Red = positive score, blue = negative score.",
+                 "The first few bars are usually the longest, because the first PCs carry the biggest differences between shoes. "
+                 "Two photos with similar bars are what Shoe Search calls look-alikes.")
+
+    elif step == EX_STEPS[4]:
+        st.markdown("Reconstruction rebuilds a photo as the average shoe plus score x eigenshoe, using only the first K PCs. "
+                    "More PCs give a closer copy of the original.")
+        math(r"$$\hat{x}^{(K)} = \bar{x} + \sum_{j=1}^{K} z_j\, v_j$$",
+             "The % under each picture is the share of variance kept by the first $K$ PCs:",
+             r"$$\frac{\lambda_1 + \dots + \lambda_K}{\sum_k \lambda_k}$$")
+        with st.container(border=True):
+            st.plotly_chart(shoes.rebuild(x, K), config=FIXED, key="ex_rebuild")
+            note("Left is the original; the others are rebuilt from the first K PCs. Star = K chosen in Shoe Search.",
+                 "Already with 5 PCs the blurry outline usually shows what kind of shoe it is. Going to 34 PCs sharpens the edges. "
+                 "Even 100 PCs miss fine texture such as laces, but those details are not needed to find the category.")
+
+    else:
+        st.markdown("We searched every catalogue shoe against the other 1,999 (leaving itself out) and counted how often the predicted "
+                    "category was right, for each K. Too few PCs miss shape details; too many add pixel noise to the distance.")
+        math(r"$$\text{Acc}(K) = \frac{1}{n} \sum_{i=1}^{n} \mathbf{1}\big[\hat{y}_i^{(K)} = y_i\big], \qquad K^{*} = \arg\max_K \text{Acc}(K) = 34$$")
+        a = shoes.kacc(K)
+        if a is not None:
+            st.markdown(f"## :orange[{100 * a:.1f}%]")
+            st.markdown(f"With K = {K}, Euclidean distance + top-5 majority was right for {100 * a:.1f}% of the 2,000 catalogue shoes.")
+        with st.container(border=True):
+            st.plotly_chart(shoes.kacc_chart(K), config=FIXED, key="ex_kacc")
+            note("Each line is one way of searching (distance x prediction rule). Gold line = K chosen in Shoe Search, dashed = best K.",
+                 "With 1 PC the search is right only about 30% of the time. Accuracy climbs to about 69% at K = 10 and peaks at 75.5% at K = 34, "
+                 "then drops slightly. Cosine distance gives almost the same curve, so the number of PCs matters much more than the distance.")
+        with st.container(border=True):
+            st.plotly_chart(shoes.catacc_chart(K), config=FIXED, key="ex_cat")
+            note("The same search, with accuracy counted separately for the 500 photos of each category.",
+                 "Boots jump from 41% to 81% with only 2 PCs (PC2 = does the shoe rise above the ankle?). The other three need many more PCs; "
+                 "sandals are best at K = 18 and fall at K = 100, while slippers keep improving. K = 34 is the best balance across categories.")
+
+    p, _, n = st.columns([1, 4, 1])
+    p.button("Previous", icon=":material/arrow_back:", on_click=lambda: _ex_move(-1), width="stretch", key="ex_prev")
+    n.button("Next step", icon=":material/arrow_forward:", on_click=lambda: _ex_move(1), width="stretch", key="ex_next")
+
+
+def _ex_move(k):
+    i = EX_STEPS.index(st.session_state.get("ex_step") or EX_STEPS[0])
+    st.session_state.ex_step = EX_STEPS[min(max(i + k, 0), len(EX_STEPS) - 1)]
+
+
+def pca_ours():
+    d = shoes.load()
+    st.markdown("##### Can our app recognize real shoes it has never seen?")
+    st.caption("Pick a shoe from our shoe cabinet. Its photo is converted to 64 x 64 grayscale and searched in the catalogue.")
+    rows = shoes.our_shoes()
+    if "our_pick" not in st.session_state:
+        st.session_state.our_pick = 0
+
+    def pick(i):
+        st.session_state.our_pick = i
+
+    left, right = st.columns([6, 6], gap="large")
+    with left.container(border=True):
+        st.markdown("**Our shoe cabinet**")
+        people = list(dict.fromkeys(r["name"] for r in rows))
+        for person in people:          # 사람마다 선반 한 칸
+            st.caption(person.upper())
+            mine = [(i, r) for i, r in enumerate(rows) if r["name"] == person]
+            for col, (i, r) in zip(st.columns(3), mine):
+                col.image(r["file"], width="stretch")
+                col.button(f"{r['category']}" + (" ✓" if i == st.session_state.our_pick else ""), key=f"our_{i}",
+                           on_click=pick, args=(i,), width="stretch",
+                           type="secondary" if i != st.session_state.our_pick else "tertiary")
+    with right:
+        K = st.slider("Number of PCs (K)", 1, 100, shoes.BEST_K, key="our_K",
+                      help="Separate from Shoe Search. Default 34 = the same value.")
+        r = rows[st.session_state.our_pick]
+        m = shoes.find_matches(r["vec"], K)
+        pred = shoes.predict(m)
+        ok = pred == r["category"]
+        strip("Prediction", pred, f"Truth: {r['category']} ({r['name']})", "Correct" if ok else "Wrong", good=ok)
+        a, b = st.columns(2)
+        with a.container(border=True):
+            shoe_fig(r["vec"], f"{r['name']}'s shoe (64 x 64)", key="our_me")
+        with b.container(border=True):
+            shoe_fig(d["photos"][m["Id"].iloc[0] - 1], f"Best match · {m['Category'].iloc[0]}", key="our_best")
+        with st.container(border=True):
+            st.markdown("**Top 5**")
+            ph, tb = st.tabs(["Photos", "Table"])
+            with ph:
+                st.plotly_chart(shoes.grid([d["photos"][i - 1] for i in m["Id"]],
+                                           [f"{x.Rank}. {x.Category}" for x in m.itertuples()], 5, 200),
+                                config=FIXED, key="our_top5")
+            with tb:
+                st.dataframe(m.round({"Distance": 2}), hide_index=True, width="stretch")
 
 
 # ============================================================
@@ -879,35 +1209,25 @@ def page_insight():
 # 05 AI  (김지우) — 계산대
 # ============================================================
 def page_ai():
+    """Shiny 의 AI 탭과 같은 글 (ai_text.py). 윤리 선언 -> AI 와 우리 -> 각자 소감."""
     cart_nav("AI")
     tag = page_header("05", "CHECKOUT · AI", "Checkout",
-                      "How did we use AI, and what did we do ourselves?", ["Kim Jiwoo"])
-    price_tag(tag, "(our honest summary)")
+                      "How did we use AI, and what did we do ourselves?", MEMBERS)
+    price_tag(tag, "AI wrote first drafts and explained functions; we chose the data, checked every number and ran the apps.")
 
-    left, right = st.columns([3, 2], gap="large")
-    with left:
-        with st.container(border=True):
-            st.markdown("**Ethics statement**")
-            st.write("(Statement)")
-            st.caption("Signed: " + " · ".join(MEMBERS))
-        st.markdown("**:orange[AI vs. us]** · section by section")
-        st.dataframe(pd.DataFrame({"Section": ["01 PCA", "02 Data 1", "03 Data 2", "04 Data 1+2", "05 AI"],
-                                   "What AI did": [""] * 5, "What we did": [""] * 5}),
-                     hide_index=True, width="stretch")
-    with right:   # 팀 영수증 (기여는 문장으로만, 비율 숫자 없음)
-        st.markdown("**:orange[Team receipt]** · who did what")
-        lines = [center("CART TO CHART MART"), center("TEAM RECEIPT"), DASH]
-        for name in MEMBERS:
-            lines += [name.upper(), "    (what this member did)", ""]
-        lines += [DASH, center("THANK YOU FOR SHOPPING!")]
-        st.code("\n".join(lines), language=None)
+    st.subheader("Ethics statement", divider="orange")
+    with st.container(border=True):
+        st.write(ai_text.ETHICS)
+        st.caption(ai_text.SIGNED)
 
-    st.subheader("Reflections", divider="orange")
-    cols = st.columns(len(MEMBERS))
-    for col, name in zip(cols, MEMBERS):
-        with col.container(border=True, height="stretch"):
-            st.markdown(f"**{name}**")
-            st.write("(1-2 paragraphs)")
+    st.subheader("What AI did and what we did", divider="orange")
+    st.table(pd.DataFrame(ai_text.AI_TABLE).set_index("Tab"))   # 긴 글이 줄바꿈되도록 st.table
+
+    st.subheader("Reflection", divider="orange")
+    r = ai_text.REFLECTION
+    for name, text in zip(r["Member"], r["Reflection"]):
+        with st.expander(f"**{name}**", expanded=False):
+            st.write(text)
     footer("AI")
 
 
