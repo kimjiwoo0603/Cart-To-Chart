@@ -202,6 +202,29 @@ ctc_theme <- bs_theme(
     .badge-toy { border: 1px solid #FF9900; color: #FF9900; border-radius: 4px; padding: .05rem .45rem; font-size: .8rem; font-weight: 700; letter-spacing: .08em; }
     .d1-plan-item .when { color: #FF9900; font-weight: 600; margin-right: .4rem; }
 
+    /* 읽기 쉬운 화면 (2026-12-03): 아이콘 칸 대신 '질문 -> 큰 답 -> 한 줄' 과 번호 목록
+       answer-block = 탭 맨 위 큰 답 / big-list = 번호 + 큰 한 줄 + 작은 근거 / story-row = Home 이야기 3줄 */
+    .answer-block { padding: 1.4rem 0 1.1rem; border-bottom: 1px solid rgba(128,128,128,.25); margin-bottom: 1.2rem; }
+    .answer-block .ab-q { color: #FF9900; font-weight: 600; font-size: 1.05rem; margin-bottom: .35rem; }
+    .answer-block .ab-a { font-size: 2.1rem; font-weight: 800; line-height: 1.2; max-width: 980px; }
+    .answer-block .ab-note { font-size: 1.05rem; opacity: .75; margin-top: .55rem; max-width: 980px; }
+    .big-list { margin: .2rem 0 1rem; }
+    .big-list .bl-row { display: grid; grid-template-columns: 3.2rem 1fr; gap: .4rem 1rem; padding: .9rem 0;
+                        border-top: 1px solid rgba(128,128,128,.22); }
+    .big-list .bl-row:first-child { border-top: none; }
+    .big-list .bl-no { font-size: 2rem; font-weight: 800; color: #FF9900; line-height: 1; }
+    .big-list .bl-main { font-size: 1.35rem; font-weight: 700; line-height: 1.3; }
+    .big-list .bl-note { font-size: .98rem; opacity: .75; margin-top: .2rem; }
+    .story-row { display: grid; grid-template-columns: 11rem 1fr auto; gap: 1.4rem; align-items: center;
+                 padding: 1.3rem 0; border-top: 1px solid rgba(128,128,128,.25); }
+    .story-row .sr-big { font-size: 2.7rem; font-weight: 800; color: #FF9900; line-height: 1; }
+    .story-row .sr-label { font-size: .85rem; letter-spacing: .08em; text-transform: uppercase; opacity: .65; }
+    .story-row .sr-text { font-size: 1.3rem; font-weight: 600; line-height: 1.35; }
+    .story-row .sr-sub { font-size: 1rem; opacity: .75; margin-top: .25rem; }
+    .home-eyebrow { font-size: .95rem; letter-spacing: .12em; text-transform: uppercase; opacity: .7; margin-bottom: .6rem; }
+    .home-more { opacity: .8; padding-top: 1rem; border-top: 1px solid rgba(128,128,128,.25); }
+    @media (max-width: 900px) { .story-row { grid-template-columns: 1fr; gap: .5rem; } .answer-block .ab-a { font-size: 1.6rem; } }
+
     /* Our Shoes 신발장: 검정 무광 장 + 칸마다 위에서 비추는 따뜻한 조명 + 얇은 호두나무 선반 + 유리문 두 짝
        (문은 탭을 열 때마다 양쪽으로 열림. 신발 사진은 배경을 지운 PNG, build/build_shoe_cutouts.R) */
     .cabinet { position: relative; perspective: 1600px; padding: 10px; border-radius: 12px;
@@ -279,6 +302,20 @@ tab_intro <- function(question, answer = NULL) {
       if (!is.null(answer)) p(class = "text-body-secondary mb-0 mt-1", answer)
     )
   )
+}
+
+# 큰 답 블록: 질문(작은 주황) -> 답(아주 큰 글씨) -> 한 줄 메모. 아이콘 없음
+answer_block <- function(question, answer, note = NULL) {
+  div(class = "answer-block",
+      div(class = "ab-q", question), div(class = "ab-a", answer),
+      if (!is.null(note)) div(class = "ab-note", note))
+}
+# 번호 목록: list(c("큰 한 줄", "작은 근거"), ...) -> 1 / 2 / 3 이 크게
+big_list <- function(items) {
+  div(class = "big-list", lapply(seq_along(items), function(i)
+    div(class = "bl-row", div(class = "bl-no", i),
+        div(div(class = "bl-main", items[[i]][1]),
+            if (length(items[[i]]) > 1) div(class = "bl-note", items[[i]][2])))))
 }
 
 # ---- 3. 입력 이름 + ⓘ 설명 -------------------------------------
