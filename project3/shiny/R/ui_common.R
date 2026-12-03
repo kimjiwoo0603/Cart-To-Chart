@@ -201,6 +201,15 @@ ctc_theme <- bs_theme(
     @media (max-width: 900px) { .ins-hero { grid-template-columns: 1fr; } .ins-l2 { font-size: 2.6rem; } .ins-hero > .ins-bubble { position: static; transform: none; } }
     .badge-toy { border: 1px solid #FF9900; color: #FF9900; border-radius: 4px; padding: .05rem .45rem; font-size: .8rem; font-weight: 700; letter-spacing: .08em; }
     .d1-plan-item .when { color: #FF9900; font-weight: 600; margin-right: .4rem; }
+    /* 토이: 주의 한 줄 + 체크박스 목록 */
+    .plan-alert { font-size: 1.3rem; font-weight: 600; line-height: 1.4; padding: .4rem 0 1rem; display: flex; gap: .6rem; align-items: baseline; }
+    .plan-alert > i, .plan-alert > svg { color: #FF9900; }
+    .plan-alert.calm { font-weight: 500; opacity: .85; }
+    .plan-checks .checkbox { margin-bottom: .7rem; }
+    .plan-checks .checkbox label { font-size: 1.05rem; line-height: 1.45; }
+    .plan-checks .when { color: #FF9900; font-weight: 600; margin-right: .4rem; }
+    .plan-checks input[type=checkbox] { accent-color: #FF9900; transform: scale(1.25); margin-right: .45rem; }
+    .plan-checks input:checked + span { text-decoration: line-through; opacity: .55; }
 
     /* 읽기 쉬운 화면 (2026-12-03): 아이콘 칸 대신 '질문 -> 큰 답 -> 한 줄' 과 번호 목록
        answer-block = 탭 맨 위 큰 답 / big-list = 번호 + 큰 한 줄 + 작은 근거 / story-row = Home 이야기 3줄 */
