@@ -103,6 +103,7 @@ ctc_theme <- bs_theme(
     .d1-screen .in { opacity: .75; margin-bottom: .3rem; }
     .d1-method .card-body { display: flex; flex-direction: column; }
     .d1-method .card-body > p:last-child { margin-top: auto !important; padding-top: .6rem; }
+    .d1-flow { width: 100%; border-radius: 6px; margin-top: .8rem; }
     .d1-screen .out { color: #FF9900; font-weight: 600; margin-top: .3rem; }
     .step-text > strong.accent-text { display: block; margin-bottom: .3rem; }
     .d1-tags { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0 .4rem; }

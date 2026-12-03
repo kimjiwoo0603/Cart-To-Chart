@@ -215,12 +215,14 @@ d1_group_tile <- function(icon_name, name, products, words) {
           div(class = "d1-tags mt-1 mb-0", lapply(words, function(w) span(class = "d1-tag", w)))))
 }
 # 측정 방법 카드: 큰 번호 + 이름 + 한 줄 설명 + 예시 화면 + 결과 (best = 우리가 고른 방법)
-d1_method <- function(num, name, kind, how, screen, result, best = FALSE) {
+# img = www/methods 의 순서도 (build/build_method_images.R 로 만듦)
+d1_method <- function(num, name, kind, how, screen, result, img, best = FALSE) {
   card(class = paste("d1-method", if (best) "accent" else "muted-accent"),
     card_body(
       div(class = "d1-method-head", span(class = "d1-num", num), div(strong(name), div(class = "small text-body-secondary", kind))),
       p(class = "small mt-2", how),
       screen,
+      tags$img(src = img, class = "d1-flow", alt = paste(name, "steps")),
       p(class = if (best) "mb-0 mt-2 accent-text fw-bold" else "mb-0 mt-2 fw-bold", result)))
 }
 # 예시 화면 (입력 -> 처리 -> 결과), 글자는 고정폭
@@ -337,15 +339,14 @@ data1_ui <- function() {
                   div(class = "in", "\"Returned it. Two pieces were not in the box.\""),
                   div("no word in the dictionary"),
                   div(class = "out", "score 0.00  ->  not negative")),
-                "Found 39% of the negative reviews"),
+                "Found 39% of the negative reviews", img = "methods/vader.png"),
               d1_method(2, "LLM (Mistral-7B)", "An AI that reads the review",
-                "We ask it to name each emotion and the words that caused it. A real answer from our run:",
+                "We give it instructions and a review; it names each emotion and the words that caused it. A real answer from our run:",
                 d1_screen(
-                  div(class = "in", "\"...the first 2 puzzles we did were missing pieces. What a waste of time.\""),
                   div("emotion: Anger"),
-                  div("cause: amount / size"),
-                  div(class = "out", "negative emotion  ->  negative")),
-                "Found 39% of the negative reviews"),
+                  div(class = "in", "trigger: \"...the first 2 puzzles we did were missing pieces. What a waste of time.\""),
+                  div(class = "out", "Anger is a negative emotion  ->  negative")),
+                "Found 39% of the negative reviews", img = "methods/llm.png"),
               d1_method(3, "Our classifier", "Learned from 2018 star ratings",
                 "Words get weights from 51,680 reviews whose stars we know. The weights add up to a chance of 1-2 stars.",
                 d1_screen(
@@ -353,7 +354,7 @@ data1_ui <- function() {
                   div(with(head(d1_score("Returned it. Two pieces were not in the box.")$words[, c("term", "contrib")], 3),
                            paste(sprintf("%s %+.1f", term, contrib), collapse = "   "))),
                   div(class = "out", sprintf("chance %.0f%%  ->  negative", 100 * d1_score("Returned it. Two pieces were not in the box.")$p))),
-                "Found 78% of the negative reviews", best = TRUE)
+                "Found 78% of the negative reviews", img = "methods/classifier.png", best = TRUE)
             ),
             layout_columns(col_widths = c(7, 5),
               plot_card("Accuracy of each measure",
