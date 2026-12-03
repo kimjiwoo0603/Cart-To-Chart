@@ -143,6 +143,12 @@ ctc_theme <- bs_theme(
     .aisle-row .ttl { font-weight: 600; }
     .aisle-row .q { font-size: .88rem; opacity: .7; }
     .aisle-row .go { color: #FF9900; }
+    .home-use { padding: .9rem 0; border-top: 1px solid rgba(128,128,128,.25); }
+    .home-use .hu-name { color: #FF9900; font-weight: 700; font-size: .95rem; letter-spacing: .04em; text-transform: uppercase; }
+    .home-use .hu-data { font-size: 1.6rem; font-weight: 700; line-height: 1.3; margin: .2rem 0; }
+    .home-use .hu-for { font-size: 1.15rem; opacity: .85; }
+    .home-use .hu-tag { display: inline-block; border: 1px solid #FF9900; color: #FF9900; border-radius: 4px;
+                        font-size: .72rem; font-weight: 700; padding: 0 .35rem; margin-right: .55rem; vertical-align: middle; }
     .aisle-tags { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .4rem; }
     .aisle-tags .d1-tag { font-size: .78rem; padding: .1rem .55rem; }
     /* Data 1: 큰 단어 칸 (아이콘 + 큰 단어 + 작은 설명) */

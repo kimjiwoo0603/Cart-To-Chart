@@ -69,17 +69,7 @@ data2_ui <- function() {
       d1_key("bullseye", "Question", "Was 2020 a one-time shock?",
              "Compare the spring 2020 surprise with the biggest surprise in any other year")),
 
-    # Data 1 과 시계열 분석 방법이 어떻게 다른지
-    card(card_header("Two ways to remove seasons: Data 1 vs Data 2"),
-      card_body(tags$table(class = "table mb-0",
-        tags$thead(tags$tr(tags$th(""), tags$th("Data 1 (reviews)"), tags$th(class = "accent-text", "Data 2 (searches)"))),
-        tags$tbody(
-          d2_row("Series", "Weekly share of negative reviews, 2018-2021", "Monthly Google searches, 2016-2025"),
-          d2_row("Role of Google Trends", "Only a calendar: when did the spike start?", "The thing we analyse"),
-          d2_row("How seasons are removed", "Seasonal difference: 2020 minus the same weeks of 2019", "STL: estimate the season and take it out"),
-          d2_row("What we look at", "Before / during / after the spike, tested", "The remainder: how big was the surprise?"),
-          d2_row("Question", "What happened AFTER the spike?", "Was the spike itself unusual?"))))),
-
+    # Data 1 과 시계열 방법 비교 표는 Insight 탭(R/tab_insight.R)으로 옮김 (d2_row 는 위에 그대로)
     # STL 4단 그래프
     toolbar(col_widths = c(5, 7),
       selectInput("data2_product", "Product", choices = d2_choices, selected = "PUZZLES"),

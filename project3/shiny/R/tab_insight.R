@@ -2,7 +2,7 @@
 # tab_insight.R  (담당: 김지우)  - Insight 탭: Data 1 + Data 2 를 합친 최종 인사이트
 # ------------------------------------------------------------
 # 1) 최종 인사이트 한 문장 (큰 글씨)
-# 2) 신호(Data 2) -> 시점(Data 1) -> 대응 3칸
+# 2) 신호(Data 2) -> 시점(Data 1) -> 대응 3칸 + Data 1 vs Data 2 시계열 방법 비교 표
 # 3) 토이 Plan for a spike: 상품 정보를 넣으면 언제 누가 무엇을 대비할지
 #    숫자는 2020년 실제 결과(eot_phases.csv 그룹 평균)를 그대로 씀. 예측 모델이 아니라 경험칙
 #    버튼을 눌렀을 때만 계산 (eventReactive)
@@ -30,6 +30,17 @@ insight_ui <- function() {
              "Hobby goods: right away (puzzles 25% -> 36% negative). Stockpile goods: 5-16 weeks later (toilet paper 33% -> 46%)."),
       d1_key("people-carry-box", "3. Action", "Who prepares, and when",
              "Quality team now for hobby goods; supply and delivery team for the following months for stockpile goods.")),
+    # 2-1) Data 1 과 Data 2 는 시계열을 어떻게 다르게 봤나 (d2_row 는 R/tab_data2.R)
+    card(class = "mt-2", card_header("How Data 1 and Data 2 read time differently"),
+      card_body(tags$table(class = "table mb-0",
+        tags$thead(tags$tr(tags$th(""), tags$th("Data 1 (reviews)"), tags$th(class = "accent-text", "Data 2 (searches)"))),
+        tags$tbody(
+          d2_row("Series", "Weekly share of negative reviews, 2018-2021", "Monthly Google searches, 2016-2025"),
+          d2_row("Role of Google Trends", "Only a calendar: when did the spike start?", "The thing we analyse"),
+          d2_row("How seasons are removed", "Seasonal difference: 2020 minus the same weeks of 2019", "STL: estimate the season and take it out"),
+          d2_row("What we look at", "Before / during / after the spike, tested", "The remainder: how big was the surprise?"),
+          d2_row("Question", "What happened AFTER the spike?", "Was the spike itself unusual?"))))),
+
     # 3) 토이
     div(class = "d-flex align-items-center gap-2 mt-2 mb-2",
         span(class = "badge-toy", "TOY"), h4(class = "mb-0", "Plan for a spike")),
