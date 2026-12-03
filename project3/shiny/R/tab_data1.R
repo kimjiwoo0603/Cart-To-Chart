@@ -110,6 +110,12 @@ d1_examples <- c(
   Praise    = "Love this puzzle! Great quality, the pieces fit perfectly and my kids had so much fun.",
   Mixed     = "I was happy with how evenly the pan bakes, but the coating started peeling after a month. Disappointed.")
 
+# 2단계 회귀 설명용 짧은 예시 3개 (부정 확률이 아주 낮음 / 중간 / 아주 높음)
+d1_reg_examples <- c(
+  "Fun puzzle for the family, nice quality.",
+  "Great puzzle, but one piece was missing.",
+  "The puzzle was fine but two pieces were missing.")
+
 # 구간 이름 (화면용)
 d1_phase_names <- c(pre8 = "8 weeks before", spike4 = "Spike (4 weeks)",
                     post5_16 = "5-16 weeks after", post17_30 = "17-30 weeks after")
@@ -304,6 +310,15 @@ data1_ui <- function() {
                         plotOutput("data1_words", height = 420),
                         footer = "Orange words push a review towards 1-2 stars, grey words away from it.")
             ),
+            # 로지스틱 회귀가 리뷰 한 문장을 확률로 바꾸는 과정
+            plot_card("How the classifier scores one review (logistic regression)",
+              radioButtons("data1_reg_text", NULL, choices = d1_reg_examples, selected = d1_reg_examples[2], width = "100%"),
+              layout_columns(col_widths = c(7, 5),
+                plotOutput("data1_reg_steps", height = 340),
+                plotOutput("data1_reg_curve", height = 340)),
+              uiOutput("data1_reg_text_out"),
+              footer = paste("Left: the score starts at the intercept, and each word adds its TF-IDF value times its weight.",
+                             "Right: the total score goes through the logistic curve, which turns any number into a chance between 0 and 1.")),
             accordion(open = FALSE, class = "mb-3",
               accordion_panel("We also asked an LLM for emotions (click to open)", icon = icon("robot"),
                 selectInput("data1_llm_product", NULL, choices = d1_choices, selected = "BAKING_PAN", width = "300px"),
@@ -406,6 +421,14 @@ data1_ui <- function() {
                   p(class = "step-text", "For goods used every day at home, the risk is quality: more use finds more defects. A seller should check quality control during the rush."),
                   p(class = "step-text mb-0", "For goods bought in a panic, the risk comes later and is about stock and delivery. A seller should plan the weeks after the rush, not only the rush itself.")))
             ),
+            card(card_header("What we would try next"),
+              card_body(tags$ol(class = "step-text mb-0",
+                tags$li(strong("Test the first-time buyer idea. "),
+                        "Join the reviews with purchase histories (the MIT Open E-commerce data we used in Project 1) to see whether 2020 buyers of these products had bought them before."),
+                tags$li(strong("Check the topic word lists by hand. "),
+                        "Read a random sample of the extra negative reviews and count how many the word lists label correctly, as we did for the classifier."),
+                tags$li(strong("Look for the same pattern in other shocks. "),
+                        "For example the 2021 supply chain shortages: do panic-bought goods again get delivery complaints weeks later?")))),
             card(class = "muted-accent",
               card_body(
                 p(class = "mb-0", strong("Limit. "),
@@ -547,6 +570,54 @@ data1_server <- function(input, output, session) {
       d1_theme(is_dark())
   }, bg = "transparent")
 
+  # ---- 2. Our analysis, 2단계: 로지스틱 회귀 계산 과정 ----
+  # 단어 기여(TF-IDF x 가중치)를 절편부터 차례로 쌓은 폭포 그림 + 로지스틱 곡선 위의 위치
+  reg_result <- reactive(d1_score(input$data1_reg_text))
+  output$data1_reg_steps <- renderPlot({
+    w <- reg_result()$words
+    top <- head(w, 6)                                     # 영향이 큰 단어 6개
+    rest <- sum(w$contrib) - sum(top$contrib)             # 나머지 단어들 합
+    d <- data.frame(label = c("Intercept", top$term, "Other words", "Total"),
+                    value = c(d1_intercept, top$contrib, rest, NA))
+    d$end   <- cumsum(ifelse(is.na(d$value), 0, d$value))
+    d$start <- c(0, head(d$end, -1))
+    d$start[nrow(d)] <- 0                                 # 합계 막대는 0부터
+    d$kind  <- ifelse(d$label == "Total", "total", ifelse(d$end > d$start, "up", "down"))
+    d$x     <- factor(d$label, levels = d$label)
+    ink <- if (is_dark()) "#E5E5E5" else "#222222"
+    ggplot(d, aes(x = x)) +
+      geom_hline(yintercept = 0, color = "#888888") +
+      geom_rect(aes(xmin = as.numeric(x) - .35, xmax = as.numeric(x) + .35, ymin = start, ymax = end, fill = kind)) +
+      geom_text(aes(y = pmax(start, end), label = sprintf("%+.1f", end - start)), vjust = -.4, size = 4.2, color = ink) +
+      scale_fill_manual(values = c(up = "#FF9900", down = "#6B6B6B", total = "#BFBFBF"), guide = "none") +
+      scale_y_continuous(expand = expansion(mult = c(.08, .15))) +
+      labs(x = NULL, y = "Score (log odds)") +
+      d1_theme(is_dark()) + theme(axis.text.x = element_text(angle = 30, hjust = 1))
+  }, bg = "transparent")
+  output$data1_reg_curve <- renderPlot({
+    z <- d1_intercept + sum(reg_result()$words$contrib)
+    lim <- max(8, abs(z) + 1)
+    curve <- data.frame(z = seq(-lim, lim, length.out = 200))
+    ggplot(curve, aes(z, plogis(z))) +
+      geom_hline(yintercept = .5, linetype = "dashed", color = "#888888") +
+      geom_line(linewidth = 1.1, color = "#9AA3AD") +
+      annotate("point", x = z, y = plogis(z), size = 5, color = "#FF9900") +
+      annotate("text", x = z, y = plogis(z), label = sprintf("%.0f%%", 100 * plogis(z)),
+               hjust = -.35, size = 5, color = "#FF9900") +
+      scale_y_continuous(labels = function(x) paste0(100 * x, "%"), limits = c(0, 1)) +
+      labs(x = "Total score", y = "Chance of 1-2 stars") +
+      d1_theme(is_dark())
+  }, bg = "transparent")
+  output$data1_reg_text_out <- renderUI({
+    w <- reg_result()$words
+    z <- d1_intercept + sum(w$contrib)
+    k <- w[which.max(abs(w$contrib)), ]                   # 점수를 가장 크게 움직인 단어
+    p(class = "step-text mb-0",
+      sprintf("Total score = %.1f, so the chance is 1 / (1 + e^(%.1f)) = %.0f%%. ", z, -z, 100 * plogis(z)),
+      sprintf("The word '%s' adds %+.1f, which multiplies the odds of a negative review by e^%.1f = %.1f.",
+              k$term, k$contrib, k$contrib, exp(k$contrib)))
+  })
+
   # ---- 5. Try it yourself ----
   # 채점할 글: 버튼(Read my review)을 누르거나 예시 버튼을 누를 때만 바뀜
   try_text <- reactiveVal(d1_examples[["Complaint"]])
@@ -600,7 +671,12 @@ data1_server <- function(input, output, session) {
           span(class = "d1-big", sprintf("%.1f", r$star), span(class = "d1-of", " / 5"))),
       div(class = "d1-tone",
           div(class = "pos", style = paste0("width:", 100 - neg, "%"), d1_tone_label("Positive", 100 - neg)),
-          div(class = "neg", style = paste0("width:", neg, "%"), d1_tone_label("Negative", neg))))
+          div(class = "neg", style = paste0("width:", neg, "%"), d1_tone_label("Negative", neg))),
+      # 본 분석과 연결: 확률이 50%를 넘으면 Our analysis 에서 부정 리뷰로 셈
+      p(class = "small mb-1",
+        if (r$p > .5) strong(class = "accent-text", "Our analysis: counted as negative")
+        else strong("Our analysis: not counted as negative"),
+        sprintf(" (1-2 star chance %d%%, cut-off 50%%)", neg)))
   })
   output$data1_try_words <- renderPlot({
     w <- head(try_result()$words, 6)
