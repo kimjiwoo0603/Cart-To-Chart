@@ -150,7 +150,8 @@ d1_story_card <- function(group, product, before, after, when, about, plot_id, a
           span(class = "d1-tag", strong("When "), when),
           span(class = "d1-tag", strong("About "), about)),
       plotOutput(plot_id, height = 170),
-      p(class = "small text-body-secondary mb-0", "Dark band = search spike (4 weeks), light band = 5-16 weeks after.")))
+      p(class = "small text-body-secondary mb-0", paste("Dark band = search spike (4 weeks), light band = 5-16 weeks after.",
+                                                  if (!accent) "Dashed line = the week 2020 was furthest above 2019."))))
 }
 # 방법 한 단계: 아이콘 + 굵은 한 줄 + 작은 한 줄
 d1_step <- function(icon_name, title, note) {
@@ -207,12 +208,34 @@ d1_refs <- function() card(
         d1_ref("scikit-learn", "TfidfVectorizer",
                "https://scikit-learn.org/1.8/modules/generated/sklearn.feature_extraction.text.TfidfVectorizer.html",
                "turning reviews into word columns for the classifier"))))))
+# 품목 그룹 한 칸: 아이콘 + 이름 + 상품 + 핵심 단어 태그
+d1_group_tile <- function(icon_name, name, products, words) {
+  div(class = "d1-group", icon(icon_name),
+      div(strong(name), div(class = "small text-body-secondary", products),
+          div(class = "d1-tags mt-1 mb-0", lapply(words, function(w) span(class = "d1-tag", w)))))
+}
+# 측정 방법 카드: 큰 번호 + 이름 + 한 줄 설명 + 예시 화면 + 결과 (best = 우리가 고른 방법)
+d1_method <- function(num, name, kind, how, screen, result, best = FALSE) {
+  card(class = paste("d1-method", if (best) "accent" else "muted-accent"),
+    card_body(
+      div(class = "d1-method-head", span(class = "d1-num", num), div(strong(name), div(class = "small text-body-secondary", kind))),
+      p(class = "small mt-2", how),
+      screen,
+      p(class = if (best) "mb-0 mt-2 accent-text fw-bold" else "mb-0 mt-2 fw-bold", result)))
+}
+# 예시 화면 (입력 -> 처리 -> 결과), 글자는 고정폭
+d1_screen <- function(...) div(class = "d1-screen", ...)
 # 작은 주별 그래프: 2019(회색) vs 2020(오렌지), 급증 4주 = 진한 띠, 급증 후 5~16주 = 옅은 띠
-d1_mini_plot <- function(pt, dark) {
+# peak = TRUE 이면 2020년이 2019년보다 가장 많이 높았던 주에 점선과 이름표를 그림
+d1_mini_plot <- function(pt, dark, peak = FALSE) {
   d  <- d1_weekly |> filter(product_type == pt, year %in% c("2019", "2020"))
   w  <- d1_windows[d1_windows$product_type == pt, ]
   x1 <- as.numeric(format(w$spike_start, "%j"))
-  ggplot(d, aes(day, neg_rate4 * 100, color = year)) +
+  # 2020 각 주와 날짜가 가장 가까운 2019 주를 짝지어 차이 계산
+  d20 <- d[d$year == "2020", ];  d19 <- d[d$year == "2019", ]
+  gap <- 100 * (d20$neg_rate4 - sapply(d20$day, function(x) d19$neg_rate4[which.min(abs(d19$day - x))]))
+  top <- which.max(gap)
+  g <- ggplot(d, aes(day, neg_rate4 * 100, color = year)) +
     annotate("rect", xmin = x1, xmax = x1 + 27, ymin = -Inf, ymax = Inf, fill = "#FF9900", alpha = .22) +
     annotate("rect", xmin = x1 + 28, xmax = x1 + 111, ymin = -Inf, ymax = Inf, fill = "#FF9900", alpha = .08) +
     geom_line(linewidth = 1, na.rm = TRUE) +
@@ -220,6 +243,12 @@ d1_mini_plot <- function(pt, dark) {
     scale_x_continuous(breaks = c(1, 91, 182, 274), labels = c("Jan", "Apr", "Jul", "Oct")) +
     labs(x = NULL, y = "% negative") +
     d1_theme(dark) + theme(legend.position = "right", text = element_text(size = 12))
+  if (peak) g <- g +
+    geom_vline(xintercept = d20$day[top], linetype = "dashed", color = "#FF9900") +
+    annotate("label", x = d20$day[top], y = Inf, vjust = 1.1, size = 4.2, color = "#FF9900",
+             fill = if (dark) "#161616" else "#FFFFFF", label.size = 0,
+             label = sprintf("Biggest gap: %s (+%.0f pts)", format(d20$week[top], "%b %d"), gap[top]))
+  g
 }
 
 
@@ -286,10 +315,10 @@ data1_ui <- function() {
                         plotOutput("data1_a_search", height = 320),
                         footer = "z = how many standard deviations above the same weeks of 2016-2019. Colour = product group."),
               card(card_header("Three kinds of products"),
-                card_body(
-                  p(strong(class = "accent-text", "Stockpile: "), "toilet paper and wipes. People bought them in a panic and stored them."),
-                  p(strong(class = "accent-text", "Stay-home hobby: "), "puzzles and baking pans. People used them for hours at home during lockdown."),
-                  p(class = "mb-0", strong(class = "accent-text", "Steady: "), "blankets and cups. Searches barely moved, so we use them as the baseline: they show how much every product changed in 2020 anyway.")))
+                card_body(class = "d1-groups",
+                  d1_group_tile("boxes-stacked", "Stockpile", "Toilet paper, Wipes", c("Panic buying", "Stored at home")),
+                  d1_group_tile("puzzle-piece", "Stay-home hobby", "Puzzles, Baking pan", c("Used for hours", "Lockdown hobby")),
+                  d1_group_tile("mug-hot", "Steady", "Blanket, Cup", c("Little change", "Baseline"))))
             ),
             d1_learned(
               "The search shock was very different in size: toilet paper jumped z = 53, puzzles z = 7, cups only z = 2.",
@@ -300,8 +329,32 @@ data1_ui <- function() {
           nav_panel(d1_steps[2],
             d1_how(
               "Nobody can read half a million reviews, so we needed a computer to decide which reviews are negative. We tried three ways and checked each against 48 reviews that two of us labelled by hand.",
-              "VADER is a word dictionary with a score for each word. The LLM (Mistral-7B) reads each review and names its emotions. The classifier learns from 2018 reviews, where the star rating already tells us which reviews are negative (1-2 stars) and which are positive (4-5 stars).",
               "The classifier turns each review into 73,550 word and word-pair columns (TF-IDF) and fits a logistic regression on 51,680 reviews. That is more columns than rows (p > n), so the weights are shrunk (regularized) to keep them from growing too large."),
+            layout_columns(col_widths = c(4, 4, 4), class = "mb-3",
+              d1_method(1, "VADER", "A word dictionary",
+                "Each word has a fixed score. Add them up; at or below -0.05 counts as negative.",
+                d1_screen(
+                  div(class = "in", "\"Returned it. Two pieces were not in the box.\""),
+                  div("no word in the dictionary"),
+                  div(class = "out", "score 0.00  ->  not negative")),
+                "Found 39% of the negative reviews"),
+              d1_method(2, "LLM (Mistral-7B)", "An AI that reads the review",
+                "We ask it to name each emotion and the words that caused it. A real answer from our run:",
+                d1_screen(
+                  div(class = "in", "\"...the first 2 puzzles we did were missing pieces. What a waste of time.\""),
+                  div("emotion: Anger"),
+                  div("cause: amount / size"),
+                  div(class = "out", "negative emotion  ->  negative")),
+                "Found 39% of the negative reviews"),
+              d1_method(3, "Our classifier", "Learned from 2018 star ratings",
+                "Words get weights from 51,680 reviews whose stars we know. The weights add up to a chance of 1-2 stars.",
+                d1_screen(
+                  div(class = "in", "\"Returned it. Two pieces were not in the box.\""),
+                  div(with(head(d1_score("Returned it. Two pieces were not in the box.")$words[, c("term", "contrib")], 3),
+                           paste(sprintf("%s %+.1f", term, contrib), collapse = "   "))),
+                  div(class = "out", sprintf("chance %.0f%%  ->  negative", 100 * d1_score("Returned it. Two pieces were not in the box.")$p))),
+                "Found 78% of the negative reviews", best = TRUE)
+            ),
             layout_columns(col_widths = c(7, 5),
               plot_card("Accuracy of each measure",
                         tableOutput("data1_perf"),
@@ -691,7 +744,7 @@ data1_server <- function(input, output, session) {
 
   # ---- 1. Overview 작은 그래프 ----
   output$data1_mini_hobby <- renderPlot(d1_mini_plot("PUZZLES", is_dark()), bg = "transparent")
-  output$data1_mini_stock <- renderPlot(d1_mini_plot("TOILET_PAPER", is_dark()), bg = "transparent")
+  output$data1_mini_stock <- renderPlot(d1_mini_plot("TOILET_PAPER", is_dark(), peak = TRUE), bg = "transparent")
 
   # ---- 2. Our analysis, 3단계: 주별 그래프 ----
   # 고른 품목(또는 전체)의 주별 데이터: 입력이 바뀔 때만 다시 거른다

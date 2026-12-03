@@ -92,6 +92,18 @@ ctc_theme <- bs_theme(
     .d1-big .d1-arrow { opacity: .5; }
     .d1-big .accent-text { color: #FF9900; }
     .accent-text { color: #FF9900; }
+    .d1-groups { display: flex !important; flex-direction: column !important; gap: 1rem; justify-content: center; }
+    .d1-group { display: flex; gap: .9rem; align-items: flex-start; }
+    .d1-group > i, .d1-group > svg { color: #FF9900; font-size: 1.9rem; width: 2.2rem; margin-top: .2rem; }
+    .d1-method-head { display: flex; gap: .8rem; align-items: center; }
+    .d1-num { font-size: 2rem; font-weight: 700; color: #FF9900; line-height: 1; border: 2px solid #FF9900; border-radius: 50%;
+              width: 2.8rem; height: 2.8rem; display: flex; align-items: center; justify-content: center; flex: none; }
+    .d1-screen { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .8rem; background: rgba(128,128,128,.12);
+                 border: 1px solid rgba(128,128,128,.35); border-radius: 6px; padding: .6rem .7rem; line-height: 1.5; }
+    .d1-screen .in { opacity: .75; margin-bottom: .3rem; }
+    .d1-method .card-body { display: flex; flex-direction: column; }
+    .d1-method .card-body > p:last-child { margin-top: auto !important; padding-top: .6rem; }
+    .d1-screen .out { color: #FF9900; font-weight: 600; margin-top: .3rem; }
     .step-text > strong.accent-text { display: block; margin-bottom: .3rem; }
     .d1-tags { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0 .4rem; }
     .d1-tag { border: 1px solid rgba(128,128,128,.4); border-radius: 999px; padding: .2rem .75rem; font-size: .88rem; }
