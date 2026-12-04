@@ -105,6 +105,11 @@ ctc_theme <- bs_theme(
     .d1-big .text-body-secondary { font-size: .95rem; font-weight: 400; display: block; margin-bottom: .2rem; }
     .d1-big .d1-arrow { opacity: .5; }
     .d1-big .accent-text { color: #FF9900; }
+    /* Overview 카드: When / About 를 크게 (2026-12-04) */
+    .d1-wa { display: grid; grid-template-columns: 1fr 1.3fr; gap: 1rem; margin-bottom: .7rem; }
+    .d1-wa-label { font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; opacity: .65; }
+    .d1-wa-big { font-size: 1.7rem; font-weight: 700; line-height: 1.15; }
+    @media (max-width: 576px) { .d1-wa { grid-template-columns: 1fr; } }
     .accent-text { color: #FF9900; }
     .d1-groups { display: flex !important; flex-direction: column !important; gap: 1rem; justify-content: center; }
     .d1-group { display: flex; gap: .9rem; align-items: flex-start; }
