@@ -58,7 +58,9 @@ long_axis_angle <- function(v) {
 align_vec <- function(v) {
   v2 <- rotate_vec(v, -long_axis_angle(v))
   w2 <- pmax(255 - vec_to_matrix(v2), 0)
-  rs <- rowSums(w2); cm <- sum(rs * seq_len(64)) / sum(rs)
+  rs <- rowSums(w2)
+  if (sum(rs) == 0) return(v)                      # 신발 픽셀이 없는(전부 흰) 사진은 그대로
+  cm <- sum(rs * seq_len(64)) / sum(rs)
   if (sum(rs[seq_len(64) > cm]) < sum(rs[seq_len(64) < cm])) v2 <- rotate_vec(v2, 180)
   normalize_box(v2)
 }

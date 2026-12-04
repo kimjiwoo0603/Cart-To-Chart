@@ -857,7 +857,7 @@ explain_server <- function(input, output, session, pca, selected) {
   mcat  <- read_if("data/model_category.csv")
   model_ready <- !is.null(mdist) && !is.null(msum) && !is.null(mcv) && !is.null(mcat)
   model_msg <- "Step 7 data is missing. Run build/build_model_compare.R first."
-  model_cols <- c("kNN-5 (current)" = "#232F3E", "LDA" = "gray55",
+  model_cols <- c("kNN-5 (current)" = "#111111", "LDA" = "gray55",
                   "Logistic regression" = "gray75", "MLP (neural network)" = "#FF9900")
   pct <- function(v) sprintf("%.1f%%", 100 * v)
   if (model_ready) {
@@ -975,7 +975,7 @@ explain_server <- function(input, output, session, pca, selected) {
     ggplot(d, aes(x = angle, y = 100 * accuracy, color = method, linetype = method)) +
       geom_hline(yintercept = 25, linetype = "dotted", color = "gray50") +
       geom_line(linewidth = 1.1) + geom_point(size = 2.5) +
-      scale_color_manual(values = setNames(c("#232F3E", "gray55", "#FF9900"), rot_lab)) +
+      scale_color_manual(values = setNames(c("#111111", "gray55", "#FF9900"), rot_lab)) +
       scale_linetype_manual(values = setNames(c("solid", "dashed", "solid"), rot_lab)) +
       scale_x_continuous(breaks = rot_angles) + scale_y_continuous(limits = c(0, 100)) +
       labs(x = "Rotation of the search photo (degrees)", y = "Category accuracy (%)", color = NULL, linetype = NULL,
@@ -1020,4 +1020,8 @@ explain_server <- function(input, output, session, pca, selected) {
       " for a PCA recomputed on the lined-up photos. Lining up makes the photos comparable, and the new PCA gives",
       " axes that fit them.")
   })
+
+  # 7, 8단계 "What we see" 글: 빈 span 은 브라우저가 숨김으로 보고 계산을 멈출 수 있어서, 숨겨져 있어도 계산하게 함
+  for (id in c("explain_dist_text", "explain_model_text", "explain_model_cat_text", "explain_rot_text", "explain_rot_refit_text"))
+    outputOptions(output, id, suspendWhenHidden = FALSE)
 }
