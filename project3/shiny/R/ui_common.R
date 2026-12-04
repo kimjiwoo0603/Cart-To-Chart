@@ -236,6 +236,23 @@ ctc_theme <- bs_theme(
     .toy-title { margin: 1.2rem 0 1.2rem; }
     .toy-title h2 { font-weight: 800; font-size: 2rem; margin-bottom: .3rem; }
     /* 입력: 번호 단계 + 넓은 간격 */
+    /* 토이 '먼저 할 일' 흐름도 (tab_insight.R output$insight_plan_flow). .on = 지금 입력이 지나가는 길 */
+    .fl-row { display: grid; grid-template-columns: minmax(0, 1fr) 4.2rem minmax(0, .55fr); gap: .5rem; align-items: center; }
+    .fl-q { border: 1px dashed rgba(128,128,128,.45); border-radius: 10px; padding: .5rem .8rem; opacity: .5; }
+    .fl-q.on { border: 1px solid #FF9900; opacity: 1; }
+    .fl-no { color: #FF9900; font-weight: 700; margin-right: .45rem; }
+    .fl-sub { display: block; font-size: .8rem; opacity: .75; }
+    .fl-lab { font-size: .85rem; opacity: .45; text-align: center; }
+    .fl-lab.on { opacity: 1; color: #FF9900; font-weight: 700; }
+    .fl-res { border: 1px solid rgba(128,128,128,.35); border-radius: 999px; padding: .35rem .7rem; text-align: center; font-weight: 600; opacity: .45; }
+    .fl-res.on { border: 2px solid #FF9900; color: #FF9900; opacity: 1; }
+    .fl-down { padding: .2rem 0 .2rem 1.2rem; font-size: .85rem; opacity: .45; }
+    .fl-down.on { opacity: 1; color: #FF9900; font-weight: 700; }
+    .fl-after { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; margin: 1rem 0; }
+    .fl-step { border: 1px solid rgba(128,128,128,.35); border-radius: 10px; padding: .45rem .75rem; opacity: .5; flex: 1 1 9rem; }
+    .fl-step.on { border-color: #FF9900; opacity: 1; }
+    .fl-final strong { color: #FF9900; font-size: 1.15rem; }
+    .fl-arr { color: #FF9900; }
     .plan-form .plan-step { position: relative; padding-left: 2.6rem; margin-bottom: 1.4rem; }
     .plan-form .plan-no { position: absolute; left: 0; top: 0; width: 1.8rem; height: 1.8rem; border-radius: 50%;
       border: 1.5px solid #FF9900; color: #FF9900; font-weight: 700; display: flex; align-items: center; justify-content: center; }

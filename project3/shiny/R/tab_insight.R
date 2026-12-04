@@ -166,17 +166,11 @@ insight_ui <- function() {
           # 먼저 할 일이 어떻게 정해지는지 (규칙 + 한 상품 빼고 확인), 접어 둠
           accordion(open = FALSE, class = "mb-3",
             accordion_panel("How is the first job decided? (rules + a check)", icon = icon("list-check"),
-              p(strong("Not a machine-learning model: "), "three if-then rules made from the 2020 results in Data 1. ",
-                "With only 6 products and one event, a trained model would just memorise them."),
-              tags$ol(class = "mb-2",
-                tags$li(strong("Did searches jump enough? "), "If z is below 3, the job is ", strong("Keep watching"),
-                        ". Blankets (z = 3) and cups (z = 2) jumped this little in 2020. The cut-off 3 is our choice."),
-                tags$li(strong("Which kind of product? "), "Look at the extra rise in negative reviews compared with everyday goods (blankets, cups):",
-                  tags$ul(
-                    tags$li("5 pts or more ", em("during"), " the 4-week jump: complaints come right away -> ", strong("Quality")),
-                    tags$li("otherwise, 5 pts or more ", em("5-16 weeks after"), ": complaints come later, about stock and delivery -> ", strong("Supply")),
-                    tags$li("everyday goods are the comparison group -> ", strong("Neither")))),
-                tags$li(strong("Does it often jump anyway? "), "If yes, the job stays the same, but you first check that this jump is bigger than usual (Data 2).")),
+              # 먼저 할 일이 정해지는 순서 (흐름도). 지금 입력이 지나가는 길만 주황으로 (output$insight_plan_flow)
+              p(class = "mb-2", "Your product goes down the questions until it reaches a job. ",
+                span(class = "accent-text", "Orange = the path for your inputs."),
+                " Numbers = extra rise in negative reviews compared with everyday goods (blankets, cups) in 2020."),
+              uiOutput("insight_plan_flow"),
               p(strong("Check: leave one product out. "),
                 "Each product is judged only by the other product in its group. Does that give the same first job as its own numbers?"),
               uiOutput("insight_plan_check_sum"),
@@ -272,6 +266,57 @@ insight_server <- function(input, output, session) {
       theme(axis.title = element_text(size = 15, face = "bold", color = ink),
             axis.text = element_text(size = 13, color = ink))
   }, bg = "transparent")
+  # 먼저 할 일 흐름도: 질문 4개를 위에서 아래로, 지금 입력이 지나가는 길만 .on (주황)
+  #   1. z >= 3?  아니면 Keep watching
+  #   2. 생활용품(Steady)?  맞으면 Neither
+  #   3. 급증 4주 동안 평소 상품보다 +5 pts 이상?  맞으면 Quality
+  #   4. 5~16주 뒤 +5 pts 이상?  맞으면 Supply, 아니면 Unclassified
+  #   그다음 모든 결과가 Data 2 확인(자주 튀는 상품일 때만) -> 한 상품 빼고 확인 -> 최종 할 일
+  output$insight_plan_flow <- renderUI({
+    x <- plan()
+    extra <- function(ph) {                          # 내 상품 종류가 평소 상품보다 더 오른 정도 (pts)
+      m <- plan_means
+      m$diff[m$group == x$type & m$phase == ph] - m$diff[m$group == "Steady" & m$phase == ph]
+    }
+    s4 <- extra("spike4"); p5 <- extra("post5_16")
+    q1 <- x$z >= 3
+    q2 <- x$type == "Steady"
+    q3 <- s4 >= 5
+    q4 <- p5 >= 5
+    # 지나간 질문 / 도착한 결과
+    v <- c(TRUE, q1, q1 && !q2, q1 && !q2 && !q3)
+    job <- if (!q1) "Keep watching" else if (q2) "Neither" else if (q3) "Quality" else if (q4) "Supply" else "Unclassified"
+    on <- function(cond) if (isTRUE(cond)) "on" else ""
+    pts <- function(v) sprintf("your kind: %+.1f pts", v)
+    row <- function(no, q, sub, visited, side, res, reached) div(class = "fl-row",
+      div(class = paste("fl-q", on(visited)), span(class = "fl-no", no), q,
+          if (!is.null(sub) && visited) span(class = "fl-sub", sub)),
+      div(class = paste("fl-lab", on(reached)), side),
+      div(class = paste("fl-res", on(reached)), res))
+    down <- function(lab, cond) div(class = paste("fl-down", on(cond)), lab)
+    tagList(
+      row("1", "Search jump z \u2265 3?", sprintf("z = %d", x$z), v[1], "No \u2192", "Keep watching", !q1),
+      down("Yes \u2193", v[2]),
+      row("2", "Everyday good?", NULL, v[2], "Yes \u2192", "Neither", v[2] && q2),
+      down("No \u2193", v[3]),
+      row("3", "Negative reviews +5 pts during the 4-week jump?", pts(s4), v[3], "Yes \u2192", "Quality", v[3] && q3),
+      down("No \u2193", v[4]),
+      div(class = "fl-row",
+        div(class = paste("fl-q", on(v[4])), span(class = "fl-no", "4"), "+5 pts 5-16 weeks after?",
+            if (v[4]) span(class = "fl-sub", pts(p5))),
+        div(div(class = paste("fl-lab", on(v[4] && q4)), "Yes \u2192"), div(class = paste("fl-lab mt-2", on(v[4] && !q4)), "No \u2192")),
+        div(div(class = paste("fl-res", on(v[4] && q4)), "Supply"), div(class = paste("fl-res mt-2", on(v[4] && !q4)), "Unclassified"))),
+      div(class = "fl-after",
+        div(class = paste("fl-step", on(x$usual == "yes" && job %in% c("Quality", "Supply"))),
+            strong("Data 2: check usual variation"),
+            span(class = "fl-sub", if (x$usual == "yes") "often jumps: confirm this jump is bigger than usual" else "usually steady: nothing to check")),
+        span(class = "fl-arr", "\u2192"),
+        div(class = "fl-step on", strong("Leave-one-product-out check"),
+            span(class = "fl-sub", sprintf("same job for %d of %d products", sum(plan_check$Same == "yes"), nrow(plan_check)))),
+        span(class = "fl-arr", "\u2192"),
+        div(class = "fl-step on fl-final", span(class = "fl-sub", "Final first job"), strong(job))))
+  })
+
   # 한 상품 빼고 확인: 상품마다 '평소 상품(담요, 컵)보다 더 오른 정도'로 먼저 할 일을 정하고,
   # 같은 그룹의 다른 상품 하나만 보고 정한 것과 같은지 비교 (데이터가 고정이라 앱이 켜질 때 한 번만 계산)
   plan_job <- function(spike, post) if (spike >= 5) "Quality" else if (post >= 5) "Supply" else "Neither"

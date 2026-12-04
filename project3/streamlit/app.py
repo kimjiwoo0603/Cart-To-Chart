@@ -1197,18 +1197,11 @@ def page_insight():
                     st.caption("vs the same weeks one year earlier")
             # 먼저 할 일이 어떻게 정해지는지 (규칙 + 한 상품 빼고 확인), 접어 둠
             with st.expander("How is the first job decided? (rules + a check)", icon=":material/checklist_rtl:"):
-                st.markdown("**Not a machine-learning model:** three if-then rules made from the 2020 results in Data 1. "
-                            "With only 6 products and one event, a trained model would just memorise them.")
-                st.markdown(
-                    "1. **Did searches jump enough?** If z is below 3, the job is **Keep watching**. Blankets (z = 3) and "
-                    "cups (z = 2) jumped this little in 2020. The cut-off 3 is our choice.\n"
-                    "2. **Which kind of product?** Look at the extra rise in negative reviews compared with everyday goods "
-                    "(blankets, cups):\n"
-                    "    - 5 pts or more *during* the 4-week jump: complaints come right away → **Quality**\n"
-                    "    - otherwise, 5 pts or more *5-16 weeks after*: complaints come later, about stock and delivery → **Supply**\n"
-                    "    - everyday goods are the comparison group → **Neither**\n"
-                    "3. **Does it often jump anyway?** If yes, the job stays the same, but you first check that this jump "
-                    "is bigger than usual (Data 2).")
+                # 먼저 할 일이 정해지는 순서 (흐름도): 지금 입력이 지나가는 길만 주황 (eot.plan_flow)
+                st.markdown("Your product goes down the questions until it reaches a job. "
+                            ":orange[Orange = the path for your inputs.] Numbers = extra rise in negative reviews "
+                            "compared with everyday goods (blankets, cups) in 2020.")
+                st.plotly_chart(eot.plan_flow(kind, z, usual), config={"staticPlot": True})
                 chk = eot.plan_check()
                 st.markdown("**Check: leave one product out.** Each product is judged only by the other product in its "
                             "group. Does that give the same first job as its own numbers?  \n"
