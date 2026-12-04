@@ -14,11 +14,11 @@
 #
 # 밑줄 탭 2개
 #   Final insight          큰 결론 문장 + 3칸 카드 (Home 에도 같은 ins_cards 를 씀)
-#   Toy: Plan for a spike  상품 종류, 검색 급증 크기(z), 날짜를 넣고 [Make my plan]
+#   Toy: Plan for a spike  상품 종류, 검색이 평소보다 얼마나 높은지(쉬운 말 3단계, 안에서는 z), 날짜를 넣고 [Make my plan]
 #                          -> 먼저 할 일(Supply / Quality / Keep watching / Neither) + 날짜별 체크리스트
 #
 # 토이 규칙 (insight_server 의 output$insight_plan_first, 확인 표는 plan_job / plan_check)
-#   z < 3                                   -> Keep watching (아직 이례적 급증 아님)
+#   z < 3 (평소 수준)                         -> Keep watching (아직 이례적 급증 아님)
 #   급증 4주 동안 평소 상품보다 5점 이상 더 오름   -> Quality (품질부터 확인: 취미 상품)
 #   5~16주 뒤에 5점 이상 더 오름                -> Supply (재고, 배송 준비: 사재기 상품)
 #   둘 다 아니면                               -> Neither
@@ -148,9 +148,14 @@ insight_ui <- function() {
                                      "Neither, an everyday item (like cups)" = "Steady"),
                          selected = "Stockpile")),
           div(class = "plan-step", span(class = "plan-no", "2"),
-            sliderInput("insight_plan_z", info_label("How unusual is this week's search? (z)",
-                        "Same scale as the clue chart: cups reached 2, puzzles 7, toilet paper 53 in spring 2020."),
-                        min = 0, max = 60, value = 20, step = 1)),
+            # 숫자(z) 대신 쉬운 말 3단계 (2026-12-04 지우: 소비자는 z 를 모름). 안에서는 2020년 실제 z 로 바꿔 씀
+            #   평소 수준 = 컵(z 2) / 눈에 띄게 높음 = 퍼즐(z 7) / 처음 보는 수준 = 휴지(z 53). 규칙은 그대로 z >= 3
+            radioButtons("insight_plan_level", info_label("How high are this week's searches?",
+                         "Compare this week's Google searches with the same weeks of past years (Google Trends is free)."),
+                         choices = c("About the same as usual (like cups in 2020)" = "2",
+                                     "Clearly higher than usual (like puzzles in 2020)" = "7",
+                                     "Never seen before (like toilet paper in 2020)" = "53"),
+                         selected = "53")),
           div(class = "plan-step", span(class = "plan-no", "3"),
             radioButtons("insight_plan_usual", info_label("Does it often jump anyway?",
                          "Seasons or fashion trends. In 10 years of Google Trends, toilet paper and wipes never jumped like 2020, while cups jumped more in a later fashion trend."),
@@ -204,7 +209,7 @@ insight_server <- function(input, output, session) {
   plan_weeks <- data.frame(phase = c("pre8", "spike4", "post5_16", "post17_30"),
                            from = c(-8, 0, 4, 16), to = c(0, 4, 16, 30))
   plan <- eventReactive(input$insight_plan_go, {
-    list(type = input$insight_plan_type, z = input$insight_plan_z,
+    list(type = input$insight_plan_type, z = as.numeric(input$insight_plan_level),
          usual = input$insight_plan_usual, date = input$insight_plan_date)
   }, ignoreNULL = FALSE)
   # 내 상품 종류에서 부정 리뷰가 가장 많이 늘었던 기간 (급증 전 8주는 제외) = 불만 최고점
@@ -218,7 +223,7 @@ insight_server <- function(input, output, session) {
   output$insight_plan_first <- renderUI({
     x <- plan()
     f <- if (x$z < 3) list("Keep watching", "No rush yet",
-           c(sprintf("This week's jump is small (z = %d, below 3), like cups in 2020.", x$z),
+           c("Searches are about the same as usual, like cups in 2020.",
              "Check again next week before buying extra stock or adding checks."))
       else switch(x$type,
         "Stockpile" = list("Supply", "Secure stock first",
@@ -267,7 +272,7 @@ insight_server <- function(input, output, session) {
             axis.text = element_text(size = 13, color = ink))
   }, bg = "transparent")
   # 먼저 할 일 흐름도: 질문 4개를 위에서 아래로, 지금 입력이 지나가는 길만 .on (주황)
-  #   1. z >= 3?  아니면 Keep watching
+  #   1. 검색이 평소보다 확실히 높은가 (z >= 3)?  아니면 Keep watching
   #   2. 생활용품(Steady)?  맞으면 Neither
   #   3. 급증 4주 동안 평소 상품보다 +5 pts 이상?  맞으면 Quality
   #   4. 5~16주 뒤 +5 pts 이상?  맞으면 Supply, 아니면 Unclassified
@@ -295,7 +300,7 @@ insight_server <- function(input, output, session) {
       div(class = paste("fl-res", on(reached)), res))
     down <- function(lab, cond) div(class = paste("fl-down", on(cond)), lab)
     tagList(
-      row("1", "Search jump z \u2265 3?", sprintf("z = %d", x$z), v[1], "No \u2192", "Keep watching", !q1),
+      row("1", "Searches clearly higher than usual?", "clearly higher = z \u2265 3 in the Data 1 clue chart", v[1], "No \u2192", "Keep watching", !q1),
       down("Yes \u2193", v[2]),
       row("2", "Everyday good?", NULL, v[2], "Yes \u2192", "Neither", v[2] && q2),
       down("No \u2193", v[3]),

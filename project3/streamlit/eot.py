@@ -503,7 +503,7 @@ def plan_first(kind, z, usual):
     돌려주는 값: (할 일 한 단어, 한 줄, 근거 목록)."""
     if z < 3:
         return ("Keep watching", "No rush yet",
-                [f"This week's jump is small (z = {z}, below 3), like cups in 2020.",
+                ["Searches are about the same as usual, like cups in 2020.",
                  "Check again next week before buying extra stock or adding checks."])
     job, head, why = {
         "Stockpile": ("Supply", "Secure stock first",
@@ -545,7 +545,7 @@ def plan_flow(kind, z, usual):
                            font=dict(size=13, color=ORANGE if on else "#777777"))
 
     pts = lambda val: f"<br>your kind: {val:+.1f} pts"
-    rows = [(9, "1  Search jump z ≥ 3?" + f"<br>z = {z}", "No →", "Keep watching", not q1),
+    rows = [(9, "1  Searches clearly higher than usual?<br>clearly higher = z ≥ 3 in the Data 1 clue chart", "No →", "Keep watching", not q1),
             (7.4, "2  Everyday good?", "Yes →", "Neither", v[1] and q2),
             (5.8, "3  Negative reviews +5 pts during the 4-week jump?" + (pts(s4) if v[2] else ""), "Yes →", "Quality", v[2] and q3)]
     for i, (y, q, side, res, reached) in enumerate(rows):

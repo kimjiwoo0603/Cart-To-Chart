@@ -1158,9 +1158,13 @@ def page_insight():
                     "Stay-home hobby": "They use it for hours at home (like puzzles)",
                     "Steady": "Neither, an everyday item (like cups)"}.get, label_visibility="collapsed")
                 st.space("small")
-                st.markdown(":orange[**2**]  ·  **How unusual is this week's search? (z)**",
-                            help="Same scale as the Data 1 clue chart: cups reached 2, puzzles 7, toilet paper 53 in spring 2020.")
-                z = st.slider("z", 0, 60, 20, label_visibility="collapsed")
+                # 숫자(z) 대신 쉬운 말 3단계. 안에서는 2020년 실제 z 로 바꿔 씀 (컵 2 / 퍼즐 7 / 휴지 53), 규칙은 그대로 z >= 3
+                st.markdown(":orange[**2**]  ·  **How high are this week's searches?**",
+                            help="Compare this week's Google searches with the same weeks of past years (Google Trends is free).")
+                z = st.radio("How high are this week's searches?", [2, 7, 53], index=2, label_visibility="collapsed",
+                             format_func={2: "About the same as usual (like cups in 2020)",
+                                          7: "Clearly higher than usual (like puzzles in 2020)",
+                                          53: "Never seen before (like toilet paper in 2020)"}.get)
                 st.space("small")
                 st.markdown(":orange[**3**]  ·  **Does it often jump anyway?**",
                             help="In 10 years of Google Trends, toilet paper and wipes never jumped like 2020, "
