@@ -4,6 +4,23 @@
 # 1) 최종 결론 배너  2) 3칸 카드 (Data 1 -> Data 2 -> Insight), 버튼으로 탭 이동
 # 3) 통로 목록 5줄 (바코드)  4) 용어 설명 accordion
 # input/output ID는 모두 home_ 으로 시작
+#
+# [처음 읽는 사람을 위한 안내]
+# 화면 위에서 아래로 (home_ui)
+#   1) 큰 배너: 최종 결론 한 문장 + 그림 (그림 함수 ins_hero_art 는 R/tab_insight.R 에 있음)
+#   2) 3칸 카드: Data 1 -> Data 2 -> Insight (ins_cards(go = TRUE), 역시 tab_insight.R)
+#   3) 통로 목록: 번호 + 제목 + 질문 + 바코드. 줄을 누르면 그 탭으로 이동
+#   4) 용어 설명 상자 (terms_box, R/ui_common.R)
+#
+# 버튼이 움직이는 원리 (home_server)
+#   observeEvent(input$버튼이름, nav_select("main_nav", "탭이름"))
+#   = "이 버튼이 눌리면, 위쪽 메뉴(main_nav)에서 그 탭을 연다"
+#   main_nav 는 app.R 의 page_navbar(id = "main_nav") 이름.
+#
+# 이런 걸 바꾸고 싶으면
+#   - 결론 문장          -> home_ui 안 배너 부분 (Insight 탭 Final insight 문장과 같게 유지)
+#   - 통로 줄 글자        -> home_ui 안 aisle("번호", "제목", "질문", "버튼이름") 부분
+#   - 버튼이 여는 탭       -> 아래 home_server 의 nav_select
 # ============================================================
 
 home_ui <- function(pca) {

@@ -13,6 +13,29 @@
 #   Your guess / Overview / Our analysis (6단계, 왼쪽 목록 + Previous/Next) / Try it yourself
 #   Your guess, Try it yourself = 사용자 참여형 (맞혀 보기, 리뷰 써 보기)
 #   Plan for a spike 토이는 Data 1 + Data 2 를 합친 Insight 탭(R/tab_insight.R)으로 옮김
+#
+# [처음 읽는 사람을 위한 안내]
+# 한 줄 결론: 검색이 크게 뛴 상품이 아니라, "쓰는 방식"이 불만의 시기와 내용을 정한다.
+#   취미 상품(퍼즐, 베이킹 팬): 급증 직후 바로 품질 불만 (퍼즐 25% -> 36%)
+#   사재기 상품(휴지, 물티슈): 5~16주 뒤 재고, 배송, 대체 브랜드 불만 (휴지 33% -> 46%)
+#
+# 이 파일은 크게 3부분
+#   0) 맨 위: CSV 읽기 + 작은 도우미 함수 (d1_score = 직접 쓴 리뷰 점수, d1_theme = 그래프 모양 ...)
+#   1) data1_ui     : 화면 설계도. 밑줄 탭 4개가 순서대로 있음
+#   2) data1_server : 계산. 주석의 "0. Your guess", "2. Our analysis, 3단계" 처럼 화면 번호로 찾기
+#
+# Shiny 기본 개념 (이 탭에서 쓰는 것)
+#   reactive()     입력이 바뀌면 자동으로 다시 계산 (예: 상품을 바꾸면 week_data() 다시)
+#   observeEvent() 버튼을 누르면 할 일 (예: 다음 탭으로 이동)
+#   renderPlot / renderUI / renderTable  계산 결과를 화면의 plotOutput / uiOutput / tableOutput 에 넣기
+#   UI 의 "data1_xxx" 이름과 server 의 output$data1_xxx 이름이 같아야 연결된다.
+#
+# 이런 걸 바꾸고 싶으면
+#   - Overview 의 큰 답, 숫자    -> data1_ui 의 answer_block(...), d1_story_card(...)
+#   - 단계 제목                 -> d1_steps (Previous/Next 도 이 이름으로 움직임)
+#   - 각 단계의 "배운 점" 한 줄  -> data1_ui 안 d1_learned(...)
+#   - 그래프                    -> data1_server 의 output$data1_이름
+# 숫자를 새로 계산하려면 notebooks/11~13 을 다시 돌려 data/eot_*.csv 를 바꾼다 (앱 코드는 그대로).
 # ============================================================
 
 library(dplyr)
