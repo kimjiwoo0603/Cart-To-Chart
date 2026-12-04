@@ -14,6 +14,9 @@
 # pca$k_accuracy           (6. Why K = 34?)
 # data/category_accuracy.csv  6. 카테고리별 정확도 (build/build_category_accuracy.R 로 미리 계산)
 # data/photo_brightness.csv   3. PC1 vs 사진 밝기 (build/build_photo_brightness.R 로 미리 계산)
+# data/model_*.csv            7. 거리 방식의 한계와 모델 비교 (build/build_model_compare.R 로 미리 계산)
+# data/rotation_*.csv         8. 회전 실험 (build/build_rotation.R 로 미리 계산)
+# rotate_vec(), align_vec()   8. 회전·정렬 (R/rotation_helpers.R)
 # vec_to_matrix(v)         64x64 행렬로 바꿔서 그림
 #
 # P3에서 추가 (안서연): 처음 보는 사람도 이해하도록 "의미와 용어"
@@ -307,7 +310,105 @@ explain_ui <- function() {
                   "was enough to pick out boots. The other three categories need many more PCs because they differ in smaller",
                   "details; at K = 34 shoes and slippers reach about 75% and sandals only 58%. More PCs do not help every",
                   "category. Sandals are best at K = 18 (59%) and fall to 49% at K = 100, while slippers keep improving to 79%.",
-                  "So K = 34 is the best balance across categories, not the best K for each one."))))
+                  "So K = 34 is the best balance across categories, not the best K for each one."))),
+        # 7단계로 넘어가는 다리 문장
+        card(class = "accent",
+          card_body(
+            p(strong("Is 75.5% good enough?"), "It means one catalogue shoe in four still gets the wrong category,",
+              "and almost half of the sandals do. Step 7 asks whether a smarter way of using the same scores can do better.")))),
+
+      # 7. 거리 방식의 한계 + PC score 로 모델 학습 (build/build_model_compare.R 로 미리 계산)
+      step("7. 75.5% is not good enough!", tagList(
+        tags$strong("Can we beat 75.5% with the same 34 scores? Yes, by letting a model learn which scores matter."),
+        br(),
+        paste(
+          "Shoe Search finds the 5 closest shoes by Euclidean distance, which adds up the differences on every PC with the",
+          "same weight. It never learns which PCs tell the categories apart. Below we first show where this goes wrong,",
+          "then feed the scores into trained models and compare them fairly.")),
+        explain_math(
+          p("With scores \\(z_i\\), the expected squared distance between two random catalogue shoes splits over the PCs.",
+            "Each PC takes a share equal to its variance \\(\\lambda_j\\), whatever it says about the category."),
+          "\\[ \\mathbb{E}\\,\\lVert z_a - z_b \\rVert^2 = 2 \\sum_{j=1}^{K} \\lambda_j, \\qquad \\text{share of PC } j = \\frac{\\lambda_j}{\\sum_{k=1}^{K} \\lambda_k} \\]",
+          p("How much a PC knows about the category is measured by \\(\\eta^2\\), the share of its score variance explained",
+            "by the category means \\(\\bar{z}_{cj}\\) (the \\(R^2\\) of a one-way ANOVA)."),
+          "\\[ \\eta_j^2 = \\frac{\\sum_{c} n_c (\\bar{z}_{cj} - \\bar{z}_{j})^2}{\\sum_{i} (z_{ij} - \\bar{z}_{j})^2} \\]",
+          p("The neural network (MLP) learns its own weights. Each of 32 hidden units mixes the \\(K\\) standardised scores,",
+            "bends the result with a sigmoid \\(\\sigma\\), and the output layer turns the 32 values into probabilities",
+            "for the 4 categories."),
+          "\\[ h = \\sigma(W_1 z + b_1), \\qquad P(\\text{category} = c \\mid z) = \\operatorname{softmax}(W_2 h + b_2)_c \\]",
+          p("All models are compared by 5-fold cross-validation. The photos are split into 5 groups with 100 of each",
+            "category. Each group is predicted once by a model trained on the other 4 groups, and the PCA itself is also",
+            "recomputed from those 4 groups so the test photos never shape the PCs.")),
+        plot_card("Where does the distance look?", plotOutput("explain_dist_share", height = 320),
+          footer = explain_note(
+            paste("For PC1 to PC10, the grey bar is the share of the Euclidean distance (K = 34) that comes from that PC,",
+                  "and the orange bar is how much of that PC is explained by the category (\\(\\eta^2\\))."),
+            textOutput("explain_dist_text", container = span))),
+        plot_card("Distance vs trained models", plotOutput("explain_model_cv", height = 360),
+          footer = explain_note(
+            paste("Each line is one way of predicting the category from the first K scores, measured by 5-fold",
+                  "cross-validation. The error bars show plus and minus one standard deviation over the 5 folds."),
+            textOutput("explain_model_text", container = span))),
+        plot_card("Which categories gain?", plotOutput("explain_model_cat", height = 300),
+          footer = explain_note(
+            "Accuracy for each category at K = 34, for the current search (kNN-5) and the neural network (MLP).",
+            textOutput("explain_model_cat_text", container = span))),
+        card(class = "accent",
+          card_header("What this means"),
+          card_body(
+            p("The gain does not come from using a model as such. LDA and logistic regression draw straight boundaries",
+              "between the categories and do worse than the current search, so the categories are not separated by straight",
+              "lines in PC space. The neural network wins because it does two things at once. It learns how much each PC",
+              "matters, and it draws curved boundaries."),
+            p("Keep the size of the gain in mind. It is about 3 to 4 points overall, while the folds differ by 1 to 2 points.",
+              "The network settings were fixed once and not tuned. Cross-validated accuracy for the current search is lower",
+              "than the 75.5% in Step 6 because each model sees only 1,600 training photos and its own PCA.")))),
+
+      # 8. 회전된 신발 (build/build_rotation.R 로 미리 계산, 정렬 함수는 R/rotation_helpers.R)
+      step("8. Rotated shoes", tagList(
+        tags$strong("What if the photo is tilted? PCA on raw pixels breaks down, but lining the shoe up first fixes it."),
+        br(),
+        paste(
+          "Every catalogue photo shows a shoe standing upright, side on. PCA compares pixels at fixed positions, so a",
+          "tilted shoe puts its dark pixels in places no catalogue shoe uses. Here we rotate photos on purpose, see how",
+          "far accuracy falls, and try a fix that keeps PCA.")),
+        plot_card("Rotate, then line up", plotOutput("explain_rot_examples", height = 300),
+          footer = explain_note(
+            paste("Top row: the photo chosen in Shoe Search rotated by each angle. Bottom row: the same photo after",
+                  "lining it up (long axis made horizontal, sole at the bottom, then resized to the same box)."),
+            paste("Whatever the angle, the lined-up photos look almost the same. That is why a search on lined-up photos",
+                  "does not care how the photo was tilted."))),
+        explain_math(
+          p("The long axis is found with a small PCA on the positions of the shoe's pixels. Each pixel at column \\(x\\)",
+            "and row \\(y\\) gets a weight \\(w = 255 - \\text{pixel value}\\), so dark shoe pixels count and the white",
+            "background does not (weights below 30 are set to 0). With the weighted centre \\((\\bar{x}, \\bar{y})\\),"),
+          "\\[ C = \\frac{1}{\\sum w} \\begin{pmatrix} \\sum w (x - \\bar{x})^2 & \\sum w (x - \\bar{x})(y - \\bar{y}) \\\\ \\sum w (x - \\bar{x})(y - \\bar{y}) & \\sum w (y - \\bar{y})^2 \\end{pmatrix} \\]",
+          p("The first eigenvector \\(e = (e_x, e_y)\\) of \\(C\\) is the direction in which the pixels spread most,",
+            "from toe to heel. The photo is rotated by \\(-\\theta\\), with"),
+          "\\[ \\theta = \\operatorname{atan2}(e_y, e_x) \\]",
+          p("An eigenvector has no fixed sign, so the shoe may end up upside down. The photo is turned a further 180 degrees",
+            "if its upper half is heavier than its lower half, because the sole is the darkest part.")),
+        plot_card("Accuracy by rotation angle", plotOutput("explain_rot_acc", height = 360),
+          footer = explain_note(
+            paste("600 catalogue photos were rotated by each angle and searched against the catalogue (K = 34, Euclidean,",
+                  "top-5 majority, leaving the photo itself out). The dotted line is guessing among 4 categories (25%)."),
+            textOutput("explain_rot_text", container = span))),
+        plot_card("Do we need a new PCA after lining up?", plotOutput("explain_rot_refit", height = 300),
+          footer = explain_note(
+            paste("Both bars line up the catalogue and the rotated photos in the same way. Orange recomputes the PCA",
+                  "from the lined-up catalogue; grey keeps the original average shoe and eigenshoes."),
+            textOutput("explain_rot_refit_text", container = span))),
+        card(class = "accent",
+          card_header("Limits of lining up"),
+          card_body(
+            tags$ul(
+              tags$li("Upright photos lose a little (about 2 points at 0 degrees). Standing upright and size were clues too.",
+                      "A tall boot is taller than it is long, and lining up lays it down and resizes it like every other shoe."),
+              tags$li("Round shoes have no clear long axis, so a small change in the photo can swing the angle a lot."),
+              tags$li("The rule that the sole is the darker half can fail, for example for a shoe with a thin, light sole,",
+                      "and then the shoe is lined up upside down."),
+              tags$li("Rotation never mirrors a photo, so a shoe whose toe points the other way than the catalogue's",
+                      "is not handled.")))))
     ),
     # 단계 이동 버튼 (내용 바로 아래)
     div(class = "d-flex justify-content-between mb-3",
@@ -711,5 +812,179 @@ explain_server <- function(input, output, session, pca, selected) {
     paste0("With K = ", K, ", Euclidean distance + top-5 majority was right for ",
            round(a * 100, 1), "% of catalogue shoes. The best K is ", best$K,
            " (", round(best$majority * 100, 1), "%).")
+  })
+
+  # ---------------------------------------------------------------
+  # 7. 75.5% is not good enough!  (build/build_model_compare.R 로 미리 계산한 CSV 를 한 번만 읽음)
+  # ---------------------------------------------------------------
+  read_if <- function(path) if (file.exists(path)) read.csv(path) else NULL
+  mdist <- read_if("data/model_distance.csv")
+  msum  <- read_if("data/model_summary.csv")
+  mcv   <- read_if("data/model_cv.csv")
+  mcat  <- read_if("data/model_category.csv")
+  model_ready <- !is.null(mdist) && !is.null(msum) && !is.null(mcv) && !is.null(mcat)
+  model_msg <- "Step 7 data is missing. Run build/build_model_compare.R first."
+  model_cols <- c("kNN-5 (current)" = "#232F3E", "LDA" = "gray55",
+                  "Logistic regression" = "gray75", "MLP (neural network)" = "#FF9900")
+  pct <- function(v) sprintf("%.1f%%", 100 * v)
+  if (model_ready) {
+    ms <- setNames(msum$value, msum$name)
+    # K, 모델별 fold 평균과 표준편차
+    mcv_sum <- do.call(rbind, lapply(split(mcv, list(mcv$K, mcv$model), drop = TRUE), function(d)
+      data.frame(K = d$K[1], model = d$model[1], mean = mean(d$accuracy), sd = sd(d$accuracy))))
+    mcv_sum$model <- factor(mcv_sum$model, levels = names(model_cols))
+    at34 <- function(m) mcv_sum$mean[mcv_sum$K == 34 & mcv_sum$model == m]
+  }
+
+  output$explain_dist_share <- renderPlot({
+    validate(need(model_ready, model_msg))
+    d <- mdist[mdist$PC <= 10, ]
+    long <- rbind(data.frame(PC = d$PC, what = "Share of the distance", value = d$dist_share),
+                  data.frame(PC = d$PC, what = "Explained by category (eta squared)", value = d$eta2))
+    long$what <- factor(long$what, levels = unique(long$what))
+    ggplot(long, aes(x = factor(paste0("PC", PC), levels = paste0("PC", 1:10)), y = 100 * value, fill = what)) +
+      geom_col(position = position_dodge(width = 0.75), width = 0.7) +
+      scale_fill_manual(values = c("gray65", "#FF9900")) +
+      labs(x = NULL, y = "%", fill = NULL, title = "What the distance weighs vs what tells the categories apart") +
+      theme_minimal(base_size = 14) + theme(legend.position = "top")
+  })
+
+  output$explain_dist_text <- renderText({
+    req(model_ready)
+    top_eta <- mdist$PC[which.max(mdist$eta2)]
+    paste0(
+      "PC1 makes up ", pct(mdist$dist_share[1]), " of the distance, but the category explains only ",
+      sprintf("%.2f", mdist$eta2[1]), " of it, because PC1 is mostly brightness (Step 3). PC", top_eta,
+      " knows the most about the category (", sprintf("%.2f", max(mdist$eta2)), ") yet makes up only ",
+      pct(mdist$dist_share[top_eta]), " of the distance. So two shoes of similar brightness can look closer than two",
+      " shoes of the same kind. Measured over random pairs, a same-category pair is closer than a different-category pair",
+      " only ", round(100 * ms[["auc"]]), "% of the time (50% would mean the distance cannot tell at all).",
+      " Simply giving every PC the same spread (standardising the scores) already moves the Step 6 search from ",
+      pct(ms[["loo_raw"]]), " to ", pct(ms[["loo_std"]]), ".")
+  })
+
+  output$explain_model_cv <- renderPlot({
+    validate(need(model_ready, model_msg))
+    ggplot(mcv_sum, aes(x = K, y = 100 * mean, color = model)) +
+      geom_line(linewidth = 1.1) + geom_point(size = 2.5) +
+      geom_errorbar(aes(ymin = 100 * (mean - sd), ymax = 100 * (mean + sd)), width = 2) +
+      scale_color_manual(values = model_cols) +
+      scale_x_continuous(breaks = sort(unique(mcv_sum$K))) +
+      labs(x = "K (number of PC scores used)", y = "Cross-validated accuracy (%)", color = NULL,
+           title = "Same scores, different ways to predict the category") +
+      theme_minimal(base_size = 14) + theme(legend.position = "top")
+  })
+
+  output$explain_model_text <- renderText({
+    req(model_ready)
+    mlp <- mcv_sum[mcv_sum$model == "MLP (neural network)", ]
+    knn <- mcv_sum[mcv_sum$model == "kNN-5 (current)", ]
+    gain <- 100 * (mlp$mean - knn$mean[match(mlp$K, knn$K)])
+    best_mlp <- mlp[which.max(mlp$mean), ]
+    paste0(
+      "At K = 34 the current search reaches ", pct(at34("kNN-5 (current)")), ", LDA ", pct(at34("LDA")),
+      ", logistic regression ", pct(at34("Logistic regression")), " and the neural network ",
+      pct(at34("MLP (neural network)")), ". The neural network is the best at every K, ",
+      round(min(gain), 1), " to ", round(max(gain), 1), " points above the current search, and peaks at ",
+      pct(best_mlp$mean), " with K = ", best_mlp$K, ". The two straight-line models stay below the current search.")
+  })
+
+  output$explain_model_cat <- renderPlot({
+    validate(need(model_ready, model_msg))
+    d <- mcat[mcat$model %in% c("kNN-5 (current)", "MLP (neural network)"), ]
+    d$model <- factor(d$model, levels = c("kNN-5 (current)", "MLP (neural network)"))
+    ggplot(d, aes(x = category, y = 100 * accuracy, fill = model)) +
+      geom_col(position = position_dodge(width = 0.75), width = 0.7) +
+      geom_text(aes(label = round(100 * accuracy)), position = position_dodge(width = 0.75), vjust = -0.4, size = 4.5) +
+      scale_fill_manual(values = model_cols[levels(d$model)]) +
+      scale_y_continuous(limits = c(0, 105)) +
+      labs(x = NULL, y = "Accuracy (%)", fill = NULL, title = "Accuracy by category at K = 34") +
+      theme_minimal(base_size = 14) + theme(legend.position = "top")
+  })
+
+  output$explain_model_cat_text <- renderText({
+    req(model_ready)
+    k <- mcat[mcat$model == "kNN-5 (current)", ]; m <- mcat[mcat$model == "MLP (neural network)", ]
+    m <- m[match(k$category, m$category), ]
+    gain <- m$accuracy - k$accuracy; i <- which.max(gain)
+    paste0(
+      k$category[i], " gain the most, from ", pct(k$accuracy[i]), " to ", pct(m$accuracy[i]), ".",
+      " These are the shoes that Step 6 found hardest, because they differ from shoes and slippers only in small",
+      " details. Boots were already easy (", pct(k$accuracy[k$category == "Boots"]), " with the current search)",
+      " and stay about the same.")
+  })
+
+  # ---------------------------------------------------------------
+  # 8. Rotated shoes  (build/build_rotation.R 로 미리 계산한 CSV, 예시 그림은 앱에서 바로 계산)
+  # ---------------------------------------------------------------
+  rot_acc  <- read_if("data/rotation_accuracy.csv")
+  rot_summ <- read_if("data/rotation_summary.csv")
+  rot_ready <- !is.null(rot_acc) && !is.null(rot_summ)
+  rot_msg <- "Step 8 data is missing. Run build/build_rotation.R first."
+  rot_angles <- c(0, 15, 30, 45, 90, 180)
+  rot_lab <- c(current = "Current PCA", box = "Resize only, then new PCA",
+               align = "Line up and resize, then new PCA")
+  rot_get <- function(m, a) rot_acc$accuracy[rot_acc$method == m & rot_acc$angle == a]
+
+  # 지금 고른 사진을 각도별로 회전 (위) / 회전 후 정렬 (아래)
+  output$explain_rot_examples <- renderPlot({
+    x <- selected$x()
+    req(x)
+    par(mfrow = c(2, length(rot_angles)), mar = c(0.5, 0.5, 2.2, 0.5))
+    for (a in rot_angles) plot_shoe(rotate_vec(x, a), paste0("rotated ", a, "°"))
+    for (a in rot_angles) plot_shoe(align_vec(rotate_vec(x, a)), "lined up")
+  })
+
+  output$explain_rot_acc <- renderPlot({
+    validate(need(rot_ready, rot_msg))
+    d <- rot_acc[rot_acc$method %in% names(rot_lab), ]
+    d$method <- factor(rot_lab[d$method], levels = rot_lab)
+    ggplot(d, aes(x = angle, y = 100 * accuracy, color = method, linetype = method)) +
+      geom_hline(yintercept = 25, linetype = "dotted", color = "gray50") +
+      geom_line(linewidth = 1.1) + geom_point(size = 2.5) +
+      scale_color_manual(values = setNames(c("#232F3E", "gray55", "#FF9900"), rot_lab)) +
+      scale_linetype_manual(values = setNames(c("solid", "dashed", "solid"), rot_lab)) +
+      scale_x_continuous(breaks = rot_angles) + scale_y_continuous(limits = c(0, 100)) +
+      labs(x = "Rotation of the search photo (degrees)", y = "Category accuracy (%)", color = NULL, linetype = NULL,
+           title = "What happens when shoes are rotated? (K = 34)") +
+      theme_minimal(base_size = 14) + theme(legend.position = "top")
+  })
+
+  output$explain_rot_text <- renderText({
+    req(rot_ready)
+    al <- rot_acc$accuracy[rot_acc$method == "align"]
+    paste0(
+      "The current PCA drops from ", pct(rot_get("current", 0)), " upright to ", pct(rot_get("current", 15)),
+      " at only 15 degrees and ", pct(rot_get("current", 90)), " at 90 degrees, below guessing. Resizing alone helps",
+      " only a little at small angles. After lining up, accuracy stays between ", pct(min(al)), " and ", pct(max(al)),
+      " at every angle, so the search no longer cares how the photo was tilted.")
+  })
+
+  output$explain_rot_refit <- renderPlot({
+    validate(need(rot_ready, rot_msg))
+    d <- rot_acc[rot_acc$method %in% c("align", "align_old"), ]
+    d$method <- factor(ifelse(d$method == "align", "New PCA on lined-up photos", "Original eigenshoes"),
+                       levels = c("New PCA on lined-up photos", "Original eigenshoes"))
+    ggplot(d, aes(x = factor(angle), y = 100 * accuracy, fill = method)) +
+      geom_col(position = position_dodge(width = 0.75), width = 0.7) +
+      scale_fill_manual(values = c("#FF9900", "gray65")) +
+      scale_y_continuous(limits = c(0, 100)) +
+      labs(x = "Rotation of the search photo (degrees)", y = "Category accuracy (%)", fill = NULL,
+           title = "Lined up, with a new PCA or the old one") +
+      theme_minimal(base_size = 14) + theme(legend.position = "top")
+  })
+
+  output$explain_rot_refit_text <- renderText({
+    req(rot_ready)
+    rs <- setNames(rot_summ$value, rot_summ$name)
+    new_m <- mean(rot_acc$accuracy[rot_acc$method == "align"])
+    old_m <- mean(rot_acc$accuracy[rot_acc$method == "align_old"])
+    paste0(
+      "Yes. With the original eigenshoes accuracy is ", round(100 * (new_m - old_m), 1), " points lower on average (",
+      pct(old_m), " against ", pct(new_m), "). The original eigenshoes were made for upright shoes of different sizes.",
+      " Lining up changes how the photos differ from each other, and the first 34 original eigenshoes keep only ",
+      pct(rs[["var_kept_original"]]), " of that difference, against ", pct(rs[["var_kept_refit"]]),
+      " for a PCA recomputed on the lined-up photos. Lining up makes the photos comparable, and the new PCA gives",
+      " axes that fit them.")
   })
 }
