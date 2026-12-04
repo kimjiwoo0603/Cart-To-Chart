@@ -1,0 +1,101 @@
+"K","model","fold","accuracy"
+10,"kNN-5 (current)",1,0.675
+10,"LDA",1,0.6125
+10,"Logistic regression",1,0.63
+10,"MLP (neural network)",1,0.695
+20,"kNN-5 (current)",1,0.7025
+20,"LDA",1,0.6775
+20,"Logistic regression",1,0.6625
+20,"MLP (neural network)",1,0.785
+34,"kNN-5 (current)",1,0.7025
+34,"LDA",1,0.7
+34,"Logistic regression",1,0.7075
+34,"MLP (neural network)",1,0.74
+50,"kNN-5 (current)",1,0.7025
+50,"LDA",1,0.695
+50,"Logistic regression",1,0.72
+50,"MLP (neural network)",1,0.7575
+100,"kNN-5 (current)",1,0.69
+100,"LDA",1,0.715
+100,"Logistic regression",1,0.7325
+100,"MLP (neural network)",1,0.755
+10,"kNN-5 (current)",2,0.6925
+10,"LDA",2,0.65
+10,"Logistic regression",2,0.665
+10,"MLP (neural network)",2,0.735
+20,"kNN-5 (current)",2,0.725
+20,"LDA",2,0.6675
+20,"Logistic regression",2,0.7075
+20,"MLP (neural network)",2,0.74
+34,"kNN-5 (current)",2,0.7475
+34,"LDA",2,0.7175
+34,"Logistic regression",2,0.73
+34,"MLP (neural network)",2,0.7875
+50,"kNN-5 (current)",2,0.7475
+50,"LDA",2,0.7325
+50,"Logistic regression",2,0.74
+50,"MLP (neural network)",2,0.775
+100,"kNN-5 (current)",2,0.7375
+100,"LDA",2,0.7175
+100,"Logistic regression",2,0.7175
+100,"MLP (neural network)",2,0.75
+10,"kNN-5 (current)",3,0.665
+10,"LDA",3,0.615
+10,"Logistic regression",3,0.63
+10,"MLP (neural network)",3,0.7275
+20,"kNN-5 (current)",3,0.7
+20,"LDA",3,0.6725
+20,"Logistic regression",3,0.6975
+20,"MLP (neural network)",3,0.76
+34,"kNN-5 (current)",3,0.7225
+34,"LDA",3,0.6925
+34,"Logistic regression",3,0.7075
+34,"MLP (neural network)",3,0.7725
+50,"kNN-5 (current)",3,0.7425
+50,"LDA",3,0.695
+50,"Logistic regression",3,0.72
+50,"MLP (neural network)",3,0.7675
+100,"kNN-5 (current)",3,0.7375
+100,"LDA",3,0.6875
+100,"Logistic regression",3,0.6875
+100,"MLP (neural network)",3,0.7675
+10,"kNN-5 (current)",4,0.7
+10,"LDA",4,0.6225
+10,"Logistic regression",4,0.6575
+10,"MLP (neural network)",4,0.74
+20,"kNN-5 (current)",4,0.7475
+20,"LDA",4,0.705
+20,"Logistic regression",4,0.695
+20,"MLP (neural network)",4,0.7575
+34,"kNN-5 (current)",4,0.7425
+34,"LDA",4,0.7
+34,"Logistic regression",4,0.715
+34,"MLP (neural network)",4,0.7625
+50,"kNN-5 (current)",4,0.73
+50,"LDA",4,0.735
+50,"Logistic regression",4,0.73
+50,"MLP (neural network)",4,0.79
+100,"kNN-5 (current)",4,0.73
+100,"LDA",4,0.7325
+100,"Logistic regression",4,0.72
+100,"MLP (neural network)",4,0.7425
+10,"kNN-5 (current)",5,0.6775
+10,"LDA",5,0.6925
+10,"Logistic regression",5,0.695
+10,"MLP (neural network)",5,0.755
+20,"kNN-5 (current)",5,0.73
+20,"LDA",5,0.7175
+20,"Logistic regression",5,0.7275
+20,"MLP (neural network)",5,0.74
+34,"kNN-5 (current)",5,0.73
+34,"LDA",5,0.715
+34,"Logistic regression",5,0.7325
+34,"MLP (neural network)",5,0.7525
+50,"kNN-5 (current)",5,0.7225
+50,"LDA",5,0.7325
+50,"Logistic regression",5,0.7175
+50,"MLP (neural network)",5,0.7825
+100,"kNN-5 (current)",5,0.6975
+100,"LDA",5,0.725
+100,"Logistic regression",5,0.7275
+100,"MLP (neural network)",5,0.7475

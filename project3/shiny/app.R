@@ -95,7 +95,8 @@ server <- function(input, output, session) {
   explain_server(input, output, session, pca, selected)
   # Explain PCA 의 [Previous]/[Next] 버튼 (R/ui_common.R)
   step_nav_server(input, "explain_steps",
-    c("1. Average", "2. Score map", "3. Eigenshoes", "4. Scores", "5. Rebuild", "6. Why K = 34?"),
+    c("1. Average", "2. Score map", "3. Eigenshoes", "4. Scores", "5. Rebuild", "6. Why K = 34?",
+      "7. 75.5% is not good enough!", "8. Rotated shoes"),
     "explain_prev", "explain_next")
   ourshoes_server(input, output, session, pca)
   data1_server(input, output, session)
