@@ -5,7 +5,20 @@
 #       -> unsafe_allow_html, components.html 쓰지 않음
 #       색은 .streamlit/config.toml (검정 바탕, 주황은 글자/테두리만), 마트 정면 그림은 design.py 의 plotly,
 #       움직임 = plotly 애니메이션과 마우스 효과(브라우저 안에서 처리, 서버 계산 없음).
-# 실행: 이 폴더(project3/streamlit)에서  streamlit run app.py
+# [로컬에서 실행하는 법] VS Code 터미널에서 (저장소 맨 위 폴더 Cart-To-Chart 에서, 한 줄씩)
+#   cd "C:\Users\kjw06\Desktop\EWHA\2학년\2학기\빅데이터시각화\팀플\Project 1\데이터셋\Cart-To-Chart"
+#   .\.venv\Scripts\python.exe -m streamlit run project3/streamlit/app.py
+#   (처음 한 번만: .\.venv\Scripts\python.exe -m pip install -r project3/streamlit/requirements.txt)
+#   브라우저가 열림. 끝내려면 터미널에서 Ctrl + C
+#   배포(Streamlit Community Cloud)는 main 에 올라간 코드를 그대로 씀 -> 머지 후 Reboot app
+#
+# [파일 지도]
+#   app.py      페이지 6개 (Entrance, PCA, Data 1, Data 2, Insight, AI). 맨 아래 PAGES 에서 등록
+#   design.py   그림 (마트 정면, 카트 캐릭터) - plotly 도형으로 그림
+#   shoes.py    PCA 신발 계산 (Shiny 의 pca_helpers.R 와 같은 일)
+#   eot.py      Data 1, Insight 토이 계산 (Shiny 의 tab_data1.R, tab_insight.R 와 같은 숫자)
+#   ai_text.py  AI 페이지 글 (Shiny 의 tab_ai.R 과 글자 그대로 같게)
+#   data/       앱이 읽는 작은 결과 파일 (git 에 올려야 배포 앱에 보임)
 #
 # 콘셉트: "CART TO CHART MART" 의 팀 파일철
 #   - 인트로: 화면 가득 마트 정면. 간판의 PUSH TO OPEN -> 문이 열리고 안으로 확대 -> Walk in 으로 입장

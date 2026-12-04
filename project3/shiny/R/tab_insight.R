@@ -8,6 +8,24 @@
 #    버튼을 눌렀을 때만 계산 (eventReactive)
 # Data 1(R/tab_data1.R)의 d1_phases, d1_theme, d1_key 와 Data 2(R/tab_data2.R)의 d2_x 를 씀
 # input/output ID는 모두 insight_ 로 시작
+#
+# [처음 읽는 사람을 위한 안내]
+# 이 탭 = Data 1(언제, 무엇에 불만) + Data 2(얼마나 이례적인 급증) 를 합친 결론과 토이
+#
+# 밑줄 탭 2개
+#   Final insight          큰 결론 문장 + 3칸 카드 (Home 에도 같은 ins_cards 를 씀)
+#   Toy: Plan for a spike  상품 종류, 검색 급증 크기(z), 날짜를 넣고 [Make my plan]
+#                          -> 먼저 할 일(Supply / Quality / Keep watching / Neither) + 날짜별 체크리스트
+#
+# 토이 규칙 (insight_server 의 output$insight_plan_first, 확인 표는 plan_job / plan_check)
+#   z < 3                                   -> Keep watching (아직 이례적 급증 아님)
+#   급증 4주 동안 평소 상품보다 5점 이상 더 오름   -> Quality (품질부터 확인: 취미 상품)
+#   5~16주 뒤에 5점 이상 더 오름                -> Supply (재고, 배송 준비: 사재기 상품)
+#   둘 다 아니면                               -> Neither
+#   숫자는 2020년 실제 결과(data/eot_phases.csv). 예측 모델이 아니라 경험칙.
+#   "How is the first job decided?" 칸의 표 = 한 상품을 빼고 같은 그룹 상품으로만 판단해도 같은지 확인 (4개 중 4개 같음)
+#
+# eventReactive: [Make my plan] 을 눌렀을 때만 계산 (입력을 바꿀 때마다 계산하지 않음)
 # ============================================================
 
 # ---- 그림 도우미 (SVG 도형으로 직접 그림, 그림 파일 없음) ----

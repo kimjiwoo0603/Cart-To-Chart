@@ -1,3 +1,29 @@
+# ============================================================
+# tab_search.R  (담당: 정세은)  - PCA > Shoe Search 탭
+# ------------------------------------------------------------
+# [처음 읽는 사람을 위한 안내]
+# 질문: 사진 한 장을 PC 점수 34개로 바꾸면, 비슷한 신발을 찾고 카테고리를 맞힐 수 있나?
+#
+# 화면 (search_ui)
+#   위 입력줄: 사진 출처(Catalogue / Self-check / Upload), 사진 고르기, K(쓸 PC 개수), 거리 방식, [Search]
+#   아래 밑줄 탭 3개
+#     Search results        고른 사진 / 가장 닮은 사진 / K개로 다시 그린 사진 + top 5
+#     PC score explanation  어떤 PC 점수가 닮았다는 판단에 크게 기여했나
+#     Accuracy comparison   K, 거리 방식을 바꾸면 정확도가 어떻게 변하나 (버튼을 눌러야 계산)
+#
+# 계산 (search_server)의 흐름
+#   photo()   고른 사진을 4,096 숫자로 (사진이 바뀌면 자동으로 다시)
+#   result()  eventReactive: [Search] 를 눌렀을 때만 검색 (search_shoe, R/pca_helpers.R)
+#             -> 입력을 바꿀 때마다 계산하지 않아서 빠름 (교수님 피드백: eventReactive)
+#   evaluation()  eventReactive: 정확도 비교 버튼을 눌렀을 때만 계산
+#   맨 끝 list(x = ..., K = ...) 를 돌려줌 -> app.R 이 Explain PCA 탭에 넘김 (같은 사진, 같은 K)
+#
+# 이런 걸 바꾸고 싶으면
+#   - 기본 K, 입력 이름      -> search_ui 의 toolbar 부분
+#   - 결과 문장              -> search_server 의 output$search_prediction
+#   - 비교할 K 목록          -> evaluation <- eventReactive(...) 안
+# ============================================================
+
 # Shoe Search tab. Requires R/pca_helpers.R and the original shoe data.
 # Keep all input/output IDs prefixed with search_.
 

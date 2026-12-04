@@ -16,6 +16,19 @@
 #   find_matches()      가장 가까운 카탈로그 사진 n개
 #   predict_category()  top n으로 카테고리 예측
 #   search_shoe()       위 단계를 한 번에 (Shoe Search / Our Shoes 탭용)
+#
+# [처음 읽는 사람을 위한 안내]
+# PCA 를 "어떻게 계산하나"는 build/build_pca.R (앱 밖에서 한 번만 실행)
+# PCA 를 "어떻게 쓰나"는 이 파일. 앱은 pca.rds 를 읽기만 하고 다시 계산하지 않는다 (빠름).
+#
+# 한 장의 사진이 검색되기까지 (search_shoe 안의 순서)
+#   사진 -> 64x64 흑백 -> 4,096 숫자 (read_shoe / prepare_upload)
+#        -> 평균 신발을 빼고 eigenshoe 와 곱하기 = PC 점수 K개 (get_scores)
+#        -> 카탈로그 2,000장의 점수와 거리 비교 (find_matches)
+#        -> 가까운 5장의 카테고리 다수결 (predict_category)
+#
+# 주의: data/pca.rds 와 data/shoes 사진은 git 에 없음 (용량 큼).
+#       로컬 실행은 app.R 맨 위 [로컬에서 실행하는 법] 참고.
 # ============================================================
 
 library(magick)
