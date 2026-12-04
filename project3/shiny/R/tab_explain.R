@@ -23,20 +23,34 @@
 #   - 단계마다 수식 카드 ("The math", MathJax). withMathJax() 는 이 탭에 있고 Home 탭 용어 박스의 수식도 이것으로 그려짐
 #   - 6. Why K = 34?: 카테고리별 정확도 곡선
 #   - 그래프마다 카드 아래 "What does this graph show?" 한두 줄 (plot_card footer)
-#   - 2. Score map: PC1/PC2 양 끝의 실제 카탈로그 사진 + 해석
-#   - 3. Eigenshoes: eigenvector 정의, PC 하나를 골라 "평균 - 2sd / 평균 / 평균 + 2sd" 로 변화 보기 + 해석
+#   - 2. Score map: PC score = PC 축 위의 좌표 (2차원 예시 그림), PC1/PC2 양 끝의 실제 카탈로그 사진 + 해석
+#   - 3. Eigenshoes: eigenvector 정의, PC 하나를 골라 "평균 - 2sd / 평균 / 평균 + 2sd" 로 변화 보기 + 해석,
+#                    PC1 vs 사진 밝기 상관 검정, PC1~PC6 과 밝기의 상관 비교
+#   - 7. 75.5% is not good enough!: 거리 방식의 한계, PC score 로 kNN / LDA / 로지스틱 / MLP 교차검증 비교
+#   - 8. Rotated shoes: 회전하면 정확도가 무너짐, 긴 축 정렬 + PCA 다시 계산으로 고치기
 # 해석 문장의 근거: 그림을 직접 보고, 카테고리별 평균 점수와 간단한 특징(밝기, 어두운 면적, 높이)과의
 #   상관을 확인함 (PC1 vs 밝기 r = -0.94, PC2 vs 높이 r = 0.75). PC4~6은 상관이 모두 0.2 이하라 이름을 붙이지 않음.
 #
 # [처음 읽는 사람을 위한 안내]
-# 질문: PCA 가 신발 사진을 어떻게 숫자 몇 개로 줄이나? 각 PC 는 무슨 뜻인가?
-# 화면: 왼쪽 단계 목록 6개 + [Previous]/[Next] (버튼 동작은 app.R 의 step_nav_server)
+# 질문: PCA 가 신발 사진을 어떻게 숫자 몇 개로 줄이나? 각 PC 는 무슨 뜻인가? 정확도를 더 올릴 수 있나?
+# 화면: 왼쪽 단계 목록 8개 + [Previous]/[Next] (버튼 동작은 app.R 의 step_nav_server)
+#       단계 제목을 바꾸거나 단계를 더하면 app.R 의 step_nav_server() 목록도 같이 고쳐야 함
 #   1. Average      평균 신발 + 고른 사진과의 차이
-#   2. Score map    PC1-PC2 평면에 2,000장 점 찍기, 양 끝 사진으로 PC1/PC2 의미 보기
-#   3. Eigenshoes   eigenshoe(고유벡터) 그림, PC 하나를 바꾸면 신발이 어떻게 변하나, PC1 vs 밝기
+#   2. Score map    PC score = PC 축 위의 좌표 (예시 그림), PC1-PC2 평면에 2,000장 점 찍기,
+#                   양 끝 사진으로 PC1/PC2 의미 보기
+#   3. Eigenshoes   eigenshoe(고유벡터) 그림, PC 하나를 바꾸면 신발이 어떻게 변하나,
+#                   PC1 vs 밝기 상관 검정, PC1~PC6 중 밝기와 가장 관련 있는 PC
 #   4. Scores       고른 사진의 PC 점수 = weight(가중치). eigenshoe 를 얼마나 섞나
 #   5. Rebuild      평균 + 점수 x eigenshoe 를 K개 더해 다시 그리기 (K 가 클수록 선명)
-#   6. Why K = 34?  K 별 정확도, 카테고리별 정확도
+#   6. Why K = 34?  K 별 정확도, 카테고리별 정확도, 7단계로 넘어가는 다리 문장
+#   7. 75.5% is not good enough!
+#                   거리 방식의 한계 (밝기인 PC1 이 거리를 좌우함), 같은 PC score 로 학습한 모델 비교
+#                   (5-fold 교차검증, MLP 가 가장 높음), 카테고리별 비교 (Sandals 가 가장 많이 오름)
+#                   데이터: data/model_*.csv (build/build_model_compare.R, 약 15~20분)
+#   8. Rotated shoes
+#                   고른 사진을 회전·정렬한 예시, 각도별 정확도 (지금 PCA / 크기 정규화 / 긴 축 정렬),
+#                   정렬 후 PCA 를 다시 계산해야 하는 이유, 한계
+#                   데이터: data/rotation_*.csv (build/build_rotation.R, 약 3분), 함수: R/rotation_helpers.R
 # score vs weight: 같은 숫자를 두 방향에서 부르는 말. 사진의 좌표 = score, 레시피의 양 = weight.
 #
 # 이 탭은 Shoe Search 에서 고른 사진과 K 를 그대로 받는다 (selected$x(), selected$K()).
