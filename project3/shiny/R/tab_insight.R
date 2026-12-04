@@ -145,6 +145,27 @@ insight_ui <- function() {
           layout_columns(col_widths = c(7, 5),
             uiOutput("insight_plan_first"),
             uiOutput("insight_plan_alert")),
+          # 먼저 할 일이 어떻게 정해지는지 (규칙 + 한 상품 빼고 확인), 접어 둠
+          accordion(open = FALSE, class = "mb-3",
+            accordion_panel("How is the first job decided? (rules + a check)", icon = icon("list-check"),
+              p(strong("Not a machine-learning model: "), "three if-then rules made from the 2020 results in Data 1. ",
+                "With only 6 products and one event, a trained model would just memorise them."),
+              tags$ol(class = "mb-2",
+                tags$li(strong("Did searches jump enough? "), "If z is below 3, the job is ", strong("Keep watching"),
+                        ". Blankets (z = 3) and cups (z = 2) jumped this little in 2020. The cut-off 3 is our choice."),
+                tags$li(strong("Which kind of product? "), "Look at the extra rise in negative reviews compared with everyday goods (blankets, cups):",
+                  tags$ul(
+                    tags$li("5 pts or more ", em("during"), " the 4-week jump: complaints come right away -> ", strong("Quality")),
+                    tags$li("otherwise, 5 pts or more ", em("5-16 weeks after"), ": complaints come later, about stock and delivery -> ", strong("Supply")),
+                    tags$li("everyday goods are the comparison group -> ", strong("Neither")))),
+                tags$li(strong("Does it often jump anyway? "), "If yes, the job stays the same, but you first check that this jump is bigger than usual (Data 2).")),
+              p(strong("Check: leave one product out. "),
+                "Each product is judged only by the other product in its group. Does that give the same first job as its own numbers?"),
+              uiOutput("insight_plan_check_sum"),
+              tableOutput("insight_plan_check"),
+              p(class = "small text-body-secondary mb-0",
+                "Extra rise = 2020 minus the same weeks of 2019, minus the same change for everyday goods (pts). ",
+                "Only 2 products per group and one event, so this shows the rule is consistent, not that it predicts other products."))),
           card(class = "accent", card_header("Your checklist (tick what is done)"), card_body(uiOutput("insight_plan_list"))),
           accordion(open = FALSE, class = "mb-3",
             accordion_panel("Why these dates? Negative reviews after the jump in 2020", icon = icon("chart-line"),
@@ -233,6 +254,32 @@ insight_server <- function(input, output, session) {
       theme(axis.title = element_text(size = 15, face = "bold", color = ink),
             axis.text = element_text(size = 13, color = ink))
   }, bg = "transparent")
+  # 한 상품 빼고 확인: 상품마다 '평소 상품(담요, 컵)보다 더 오른 정도'로 먼저 할 일을 정하고,
+  # 같은 그룹의 다른 상품 하나만 보고 정한 것과 같은지 비교 (데이터가 고정이라 앱이 켜질 때 한 번만 계산)
+  plan_job <- function(spike, post) if (spike >= 5) "Quality" else if (post >= 5) "Supply" else "Neither"
+  plan_check <- local({
+    d <- d1_phases |> filter(phase %in% c("spike4", "post5_16")) |>
+      mutate(diff = 100 * diff) |> group_by(phase) |>
+      mutate(extra = diff - mean(diff[group == "steady"])) |> ungroup() |>
+      filter(group != "steady") |>
+      group_by(product_type, group) |>                     # 상품마다 한 줄: 급증 중 / 5~16주 뒤
+      summarise(spike4 = extra[phase == "spike4"], post5_16 = extra[phase == "post5_16"], .groups = "drop")
+    d$own <- mapply(plan_job, d$spike4, d$post5_16)
+    d$partner <- sapply(seq_len(nrow(d)), function(i) {
+      o <- d[d$group == d$group[i] & d$product_type != d$product_type[i], ]
+      plan_job(o$spike4, o$post5_16)
+    })
+    data.frame(Product = d1_names[d$product_type], Group = d1_group[d$product_type],
+               `Extra rise during jump` = sprintf("%+.1f pts", d$spike4),
+               `Extra rise 5-16 weeks after` = sprintf("%+.1f pts", d$post5_16),
+               `First job (own numbers)` = d$own, `First job (other product only)` = d$partner,
+               Same = ifelse(d$own == d$partner, "yes", "no"), check.names = FALSE)
+  })
+  output$insight_plan_check <- renderTable(plan_check, striped = FALSE)
+  output$insight_plan_check_sum <- renderUI(p(strong(class = "accent-text",
+    sprintf("Same first job for %d of %d products.", sum(plan_check$Same == "yes"), nrow(plan_check))),
+    " Baking pan (+5.1 pts) is close to the 5-pt line."))
+
   # 주의 카드: 불만 최고점 숫자를 크게, 언제인지는 아래 작은 글
   output$insight_plan_alert <- renderUI({
     x <- plan(); top <- plan_peak()
