@@ -7,3 +7,12 @@ __pycache__/
 .streamlit/secrets.toml
 # Data 1 리뷰 감정·불만 분석 결과 (notebooks 11~13, 작은 CSV)
 !data/eot_*.csv
+# Data 2: 10년 Google Trends STL 결과 (Shiny R/tab_data2.R 에서 계산해 저장, 작은 CSV)
+!data/trends10y_stl.csv
+# PCA: R 의 pca.rds 와 신발 사진을 Python 용으로 옮긴 파일 (shiny/build/build_streamlit_pca.R 로 만듦)
+!data/pca_*.gz
+!data/pca_meta.csv
+!data/pca_k_accuracy.csv
+!data/shoes_photos.u8.gz
+!data/category_accuracy.csv
+!data/photo_brightness.csv

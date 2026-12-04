@@ -327,3 +327,115 @@ def line(left, right="", width=W):
 
 def center(text, width=W):
     return text.center(width)
+
+
+# ------------------------------------------------------------
+# 3) 카트 캐릭터 (Data 1+2 페이지) - plotly 도형으로 직접 그림 (그림 파일, HTML 없음)
+# ------------------------------------------------------------
+BODY = "#F5B942"      # 캐릭터 몸 (따뜻한 노랑)
+BODY_LINE = "#B9771A"
+INK = "#2A1E12"       # 눈, 입
+CHEEK = "#F28B82"     # 볼
+BUBBLE = "#F3E6D3"    # 말풍선 (밝은 종이색)
+
+
+def _mascot(fig, x, y, s, wink=False, magnifier=True):
+    """카트 캐릭터 한 마리. (x, y) = 바구니 왼쪽 아래, s = 크기 배율.
+    바구니(사다리꼴) + 손잡이 + 바퀴 + 눈(반짝임) + 볼 + 웃는 입 + (돋보기 또는 주먹)."""
+    def P(px_, py_):                      # 캐릭터 안의 좌표 -> 그림 좌표
+        return x + px_ * s, y + py_ * s
+    def path(points, close=True):
+        d = "M " + " L ".join(f"{a},{b}" for a, b in (P(*p) for p in points))
+        return d + (" Z" if close else "")
+    # 손잡이
+    fig.add_shape(type="path", path=path([(-14, 50), (-4, 50), (2, 40)], close=False),
+                  line=dict(color=BODY_LINE, width=6))
+    # 바구니 몸 + 칸살
+    fig.add_shape(type="path", path=path([(0, 40), (64, 40), (56, 0), (8, 0)]),
+                  fillcolor=BODY, line=dict(color=BODY_LINE, width=3))
+    for gx in (20, 32, 44):
+        x0, y0 = P(gx, 38); x1, y1 = P(gx - 2 if gx < 32 else gx + 2 if gx > 32 else gx, 2)
+        fig.add_shape(type="line", x0=x0, y0=y0, x1=x1, y1=y1, line=dict(color="rgba(185,119,26,.35)", width=2))
+    # 바퀴
+    for wx in (14, 50):
+        cx, cy = P(wx, -7)
+        r = 5 * s
+        fig.add_shape(type="circle", x0=cx - r, x1=cx + r, y0=cy - r, y1=cy + r,
+                      fillcolor=INK, line=dict(color=ORANGE, width=2))
+    # 눈 (오른쪽 눈은 윙크면 곡선)
+    for i, ex in enumerate((22, 42)):
+        cx, cy = P(ex, 24)
+        if wink and i == 1:
+            fig.add_shape(type="path", path=f"M {cx - 4 * s},{cy} Q {cx},{cy + 5 * s} {cx + 4 * s},{cy}",
+                          line=dict(color=INK, width=3.5))
+            continue
+        r = 5 * s
+        fig.add_shape(type="circle", x0=cx - r, x1=cx + r, y0=cy - r * 1.15, y1=cy + r * 1.15, fillcolor=INK, line_width=0)
+        h = 1.7 * s
+        fig.add_shape(type="circle", x0=cx + 0.5 * s, x1=cx + 0.5 * s + 2 * h, y0=cy + 1 * s, y1=cy + 1 * s + 2 * h,
+                      fillcolor="white", line_width=0)
+    # 볼
+    for bx in (13, 51):
+        cx, cy = P(bx, 15)
+        fig.add_shape(type="circle", x0=cx - 4 * s, x1=cx + 4 * s, y0=cy - 2.4 * s, y1=cy + 2.4 * s,
+                      fillcolor=CHEEK, opacity=.75, line_width=0)
+    # 웃는 입 (반달)
+    mx, my = P(32, 15)
+    fig.add_shape(type="path", path=f"M {mx - 5 * s},{my} Q {mx},{my - 9 * s} {mx + 5 * s},{my} Z",
+                  fillcolor="#8C2F1F", line=dict(color=INK, width=2))
+    if magnifier:                         # 오른손에 돋보기
+        hx, hy = P(66, 26)
+        gx, gy = P(80, 38)
+        fig.add_shape(type="line", x0=P(58, 20)[0], y0=P(58, 20)[1], x1=hx, y1=hy, line=dict(color=BODY_LINE, width=6))
+        fig.add_shape(type="line", x0=hx, y0=hy, x1=gx - 5 * s, y1=gy - 5 * s, line=dict(color="#555", width=6))
+        r = 9 * s
+        fig.add_shape(type="circle", x0=gx - r, x1=gx + r, y0=gy - r, y1=gy + r,
+                      fillcolor="rgba(160,200,230,.35)", line=dict(color="#DDDDDD", width=4))
+    else:                                 # 주먹 쥐고 응원
+        fx, fy = P(70, 34)
+        fig.add_shape(type="line", x0=P(58, 20)[0], y0=P(58, 20)[1], x1=fx, y1=fy, line=dict(color=BODY_LINE, width=6))
+        fig.add_shape(type="circle", x0=fx - 4 * s, x1=fx + 4 * s, y0=fy - 4 * s, y1=fy + 4 * s,
+                      fillcolor="white", line=dict(color=INK, width=2))
+
+
+def _sparks(fig, x, y, s):
+    """캐릭터 머리 위 반짝 선 3개."""
+    for dx, dy in ((-6, 4), (0, 7), (6, 4)):
+        fig.add_shape(type="line", x0=x + dx * s * .4, y0=y + dy * s * .4, x1=x + dx * s, y1=y + dy * s,
+                      line=dict(color=ORANGE, width=4))
+
+
+@lru_cache(maxsize=None)
+def hero_art():
+    """Data 1+2 배너 그림: 돋보기를 든 카트 캐릭터 + 점점 오르다 튀는 막대와 선 + 말풍선."""
+    fig = _Fig()
+    hs = [12, 18, 24, 30, 38, 52]                          # 막대 높이 (끝에서 튐)
+    for i, h in enumerate(hs):
+        x0 = 62 + i * 9
+        _rect(fig, x0, x0 + 6, 4, 4 + h, ORANGE if i == len(hs) - 1 else "#5A5148")
+    xs = [65 + i * 9 for i in range(len(hs))]
+    ys = [4 + h + 6 for h in hs]
+    fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines+markers", hoverinfo="skip",
+                             line=dict(color=ORANGE, width=4), marker=dict(size=9, color=ORANGE)))
+    fig.add_trace(go.Scatter(x=[xs[-1]], y=[ys[-1]], mode="markers", hoverinfo="skip",
+                             marker=dict(size=26, color="rgba(255,153,0,.3)")))
+    fig.add_shape(type="line", x0=56, x1=118, y0=4, y1=4, line=dict(color="#777", width=2))
+    _mascot(fig, 6, 10, 0.72)
+    _sparks(fig, 30, 50, 1.4)
+    # 가로세로 같은 비율 (원이 찌그러지지 않게)
+    fig.update_layout(yaxis=dict(visible=False, fixedrange=True, range=[-6, 70], scaleanchor="x"))
+    return _frame(fig, 300, [0, 120], [-6, 70])
+
+
+@lru_cache(maxsize=None)
+def cheer_art():
+    """How it works 옆: 윙크하며 응원하는 카트 캐릭터 + 말풍선."""
+    fig = _Fig()
+    fig.add_shape(type="rect", x0=2, x1=62, y0=14, y1=44, fillcolor=BUBBLE, line_width=0, layer="below")
+    fig.add_shape(type="path", path="M 54,18 L 66,10 L 58,24 Z", fillcolor=BUBBLE, line_width=0)
+    fig.add_annotation(x=32, y=29, showarrow=False, text="<b>Turn search data<br>into smarter<br>decisions!</b>",
+                       font=dict(family=FONT, size=15, color="#1A1A1A"))
+    _mascot(fig, 70, 6, 0.42, wink=True, magnifier=False)
+    _sparks(fig, 84, 34, 1.1)
+    fig.update_layout(yaxis=dict(visible=False, fixedrange=True, range=[-2, 50], scaleanchor="x"))
+    return _frame(fig, 220, [0, 105], [-2, 50])

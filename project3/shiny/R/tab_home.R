@@ -1,17 +1,34 @@
 # ============================================================
 # tab_home.R  (담당: 김지우)  - Home 탭 (첫 화면)
 # ------------------------------------------------------------
-# 1) 왼쪽: 큰 제목 + 소개 + 핵심 숫자 4개
-# 2) 오른쪽: 통로(aisle) 목록 4줄, 줄을 누르면 해당 탭으로 이동
-# 3) 용어 설명 accordion
+# 1) 최종 결론 배너  2) 3칸 카드 (Data 1 -> Data 2 -> Insight), 버튼으로 탭 이동
+# 3) 통로 목록 5줄 (바코드)  4) 용어 설명 accordion
 # input/output ID는 모두 home_ 으로 시작
+#
+# [처음 읽는 사람을 위한 안내]
+# 화면 위에서 아래로 (home_ui)
+#   1) 큰 배너: 최종 결론 한 문장 + 그림 (그림 함수 ins_hero_art 는 R/tab_insight.R 에 있음)
+#   2) 3칸 카드: Data 1 -> Data 2 -> Insight (ins_cards(go = TRUE), 역시 tab_insight.R)
+#   3) 통로 목록: 번호 + 제목 + 질문 + 바코드. 줄을 누르면 그 탭으로 이동
+#   4) 용어 설명 상자 (terms_box, R/ui_common.R)
+#
+# 버튼이 움직이는 원리 (home_server)
+#   observeEvent(input$버튼이름, nav_select("main_nav", "탭이름"))
+#   = "이 버튼이 눌리면, 위쪽 메뉴(main_nav)에서 그 탭을 연다"
+#   main_nav 는 app.R 의 page_navbar(id = "main_nav") 이름.
+#
+# 이런 걸 바꾸고 싶으면
+#   - 결론 문장          -> home_ui 안 배너 부분 (Insight 탭 Final insight 문장과 같게 유지)
+#   - 통로 줄 글자        -> home_ui 안 aisle("번호", "제목", "질문", "버튼이름") 부분
+#   - 버튼이 여는 탭       -> 아래 home_server 의 nav_select
 # ============================================================
 
 home_ui <- function(pca) {
-  # 숫자는 앱을 켤 때 이미 계산된 값(pca.rds, weekly_reviews.csv)에서 바로 가져온다
-  acc34 <- with(pca$k_accuracy, majority[K == 34 & method == "euclidean"])
-  n_weeks <- length(unique(read.csv("data/weekly_reviews.csv")$week))
-
+  # Home = 이 사이트가 말하려는 이야기 한 편 (2026-12-03 개편)
+  #   1) 배너: 최종 결론 한 문장 (Insight 탭 Final insight 와 같은 문장, 그림도 같은 ins_hero_art)
+  #   2) 3칸 카드: 리뷰가 나빠지는 때(Data 1) -> 검색 급증(Data 2) -> 미리 준비(Insight), 칸마다 버튼
+  #      (2026-12-03 지우 요청: Insight 탭의 3칸을 Home 에도, 순서는 메뉴와 같게 Data 1 -> Data 2 -> Insight)
+  #   3) 통로 목록 5줄 (PCA, Data 1, Data 2, Insight, AI), 줄을 누르면 해당 탭으로
   # 통로(aisle) 한 줄: 번호 + 제목 + 질문 + 바코드 + 화살표. 줄 전체가 버튼(actionLink)
   #   바코드에 마우스를 올리면 빨간 스캔선이 지나감 (ui_common.R 의 barcode() + CSS)
   aisle <- function(no, title, question, link_id) {
@@ -21,32 +38,32 @@ home_ui <- function(pca) {
       barcode(as.integer(no)),
       span(class = "go", icon("arrow-right"))))
   }
-  # 큰 숫자 + 짧은 오렌지 밑줄 + 설명
-  stat <- function(value, label) div(class = "stat", div(class = "num", value), div(label))
-
   nav_panel("Home", value = "home",
-    # 왼쪽: 큰 제목 + 소개 + 숫자 2x2 / 오른쪽: 통로 목록 (눌러서 이동)
-    layout_columns(col_widths = c(7, 5), class = "my-4",
-      div(
-        ctc_logo(56),
-        div(class = "home-title mt-3", "Cart To", br(), span(class = "accent-text", "Chart")),
-        p(class = "lead mt-3", "What shoppers put in their carts, turned into charts:",
-          "shoe photos summarised by PCA, and Amazon reviews before and during COVID-19."),
-        layout_columns(col_widths = c(6, 6, 6, 6), class = "mt-4",
-          stat(format(nrow(pca$meta), big.mark = ","), "shoe photos, 64 x 64 pixels"),
-          stat("34", "PCs kept out of 4,096 pixels"),
-          stat(paste0(round(100 * acc34, 1), "%"), "category accuracy (top-5 vote)"),
-          stat(n_weeks, "weeks of Amazon reviews")
-        )
-      ),
-      card(
-        card_header("Aisles"),
-        aisle("01", "PCA", "How can 34 numbers describe a shoe photo and find look-alikes?", "home_go_pca"),
-        aisle("02", "Data 1", "When searches for a product spiked in 2020, did its reviews turn more negative, and why?", "home_go_data1"),
-        aisle("03", "Data 2", "What can we learn from a dataset we had not used before?", "home_go_data2"),
-        aisle("04", "AI", "What did AI do, what did we do, and what did we learn?", "home_go_ai")
-      )
-    ),
+    div(class = "ins-hero mt-4",
+      div(class = "ins-art", ins_hero_art()),
+      div(class = "ins-text",
+        div(class = "home-eyebrow", "Cart To Chart"),
+        div(class = "ins-l1", "An unusual search spike is an"),
+        div(class = "ins-l2", "early warning."),
+        div(class = "ins-l3", "Check quality now. Prepare stock and delivery for the next ",
+            span(class = "accent-text", "1-4 months.")),
+        p(class = "mt-3 mb-0 text-body-secondary",
+          "What shoppers put in their carts, turned into charts. For sellers and inventory planners.")),
+      div(class = "ins-bubble", "Stay ahead of the next spike!")),
+
+    # 3칸 카드 (Insight 탭의 Final insight 와 같은 것, R/tab_insight.R 의 ins_cards). 칸마다 그 탭으로 가는 버튼
+    h4(class = "mt-5 mb-2", "How we know, in three steps"),
+    ins_cards(go = TRUE),
+
+    # 통로 목록 5줄 (PCA 포함, 전처럼 유지): 줄을 누르면 해당 탭으로 이동
+    card(class = "mt-4",
+      card_header("Aisles"),
+      aisle("01", "PCA", "How can 34 numbers describe a shoe photo and find look-alikes?", "home_go_pca"),
+      aisle("02", "Data 1", "When searches for a product spiked in 2020, did its reviews turn more negative, and why?", "home_go_data1"),
+      aisle("03", "Data 2", "Was the 2020 search spike really unusual? 10 years of Google searches, split by STL.", "home_go_data2"),
+      aisle("04", "Insight", "Our final insight, and a toy to plan for a spike.", "home_go_insight_aisle"),
+      aisle("05", "AI", "What did AI do, what did we do, and what did we learn?", "home_go_ai")),
+
     # 용어 설명 (안서연 작성, 김지우 보완): 쉬운 설명 -> 그림 -> 대표 수식 1개 순서
     #   그림은 build/build_term_images.R 로 한 번 만든 www/terms/*.png (앱이 켜질 때 다시 그리지 않음)
     #   수식은 MathJax(LaTeX). withMathJax() 는 Explain PCA 탭(R/tab_explain.R)에 있고 페이지 전체에 적용됨
@@ -94,5 +111,9 @@ home_server <- function(input, output, session) {
   })
   observeEvent(input$home_go_data1, nav_select("main_nav", "Data 1"))
   observeEvent(input$home_go_data2, nav_select("main_nav", "Data 2"))
+  observeEvent(input$home_story_data1, nav_select("main_nav", "Data 1"))
+  observeEvent(input$home_story_data2, nav_select("main_nav", "Data 2"))
+  observeEvent(input$home_go_insight, nav_select("main_nav", "insight"))
+  observeEvent(input$home_go_insight_aisle, nav_select("main_nav", "insight"))
   observeEvent(input$home_go_ai,    nav_select("main_nav", "AI"))
 }
