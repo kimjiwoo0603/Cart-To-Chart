@@ -1182,6 +1182,29 @@ def page_insight():
                     st.markdown(f"# :orange[+{rise:.0f} pts]")
                     st.markdown(f"**{weeks[0].upper() + weeks[1:]}**  \n{dates}")
                     st.caption("vs the same weeks one year earlier")
+            # 먼저 할 일이 어떻게 정해지는지 (규칙 + 한 상품 빼고 확인), 접어 둠
+            with st.expander("How is the first job decided? (rules + a check)", icon=":material/checklist_rtl:"):
+                st.markdown("**Not a machine-learning model:** three if-then rules made from the 2020 results in Data 1. "
+                            "With only 6 products and one event, a trained model would just memorise them.")
+                st.markdown(
+                    "1. **Did searches jump enough?** If z is below 3, the job is **Keep watching**. Blankets (z = 3) and "
+                    "cups (z = 2) jumped this little in 2020. The cut-off 3 is our choice.\n"
+                    "2. **Which kind of product?** Look at the extra rise in negative reviews compared with everyday goods "
+                    "(blankets, cups):\n"
+                    "    - 5 pts or more *during* the 4-week jump: complaints come right away → **Quality**\n"
+                    "    - otherwise, 5 pts or more *5-16 weeks after*: complaints come later, about stock and delivery → **Supply**\n"
+                    "    - everyday goods are the comparison group → **Neither**\n"
+                    "3. **Does it often jump anyway?** If yes, the job stays the same, but you first check that this jump "
+                    "is bigger than usual (Data 2).")
+                chk = eot.plan_check()
+                st.markdown("**Check: leave one product out.** Each product is judged only by the other product in its "
+                            "group. Does that give the same first job as its own numbers?  \n"
+                            f":orange[**Same first job for {(chk['Same'] == 'yes').sum()} of {len(chk)} products.**] "
+                            "Baking pan (+5.1 pts) is close to the 5-pt line.")
+                st.table(chk.set_index("Product"))   # 좁은 칸에서도 줄바꿈되게
+                st.caption("Extra rise = 2020 minus the same weeks of 2019, minus the same change for everyday goods (pts). "
+                           "Only 2 products per group and one event, so this shows the rule is consistent, "
+                           "not that it predicts other products.")
             # 체크리스트: 한 줄 = 테두리 상자 [체크박스 | 날짜(주황) + 업무(굵게) / 할 일]
             with st.container(border=True):
                 st.markdown(":orange[**Your checklist**] · tick what is done")
@@ -1215,25 +1238,29 @@ def page_insight():
 # 05 AI  (김지우) — 계산대
 # ============================================================
 def page_ai():
-    """Shiny 의 AI 탭과 같은 글 (ai_text.py). 윤리 선언 -> AI 와 우리 -> 각자 소감."""
+    """Shiny 의 AI 탭과 같은 글 (ai_text.py). Ethics -> What AI did and what you did -> Reflection -> Contribution."""
     cart_nav("AI")
     tag = page_header("05", "CHECKOUT · AI", "Checkout",
                       "How did we use AI, and what did we do ourselves?")
     price_tag(tag, "AI wrote first drafts and explained functions; we chose the data, checked every number and ran the apps.")
 
-    st.subheader("Ethics statement", divider="orange")
+    st.subheader("Ethics", divider="orange")
     with st.container(border=True):
         st.write(ai_text.ETHICS)
         st.caption(ai_text.SIGNED)
 
-    st.subheader("What AI did and what we did", divider="orange")
-    st.table(pd.DataFrame(ai_text.AI_TABLE).set_index("Tab"))   # 긴 글이 줄바꿈되도록 st.table
+    st.subheader("What AI did and what you did", divider="orange")
+    st.caption("A short summary for each tab, for both apps.")
+    st.table(pd.DataFrame(ai_text.AI_TABLE).set_index(["App", "Tab"]))   # 긴 글이 줄바꿈되도록 st.table
 
     st.subheader("Reflection", divider="orange")
     r = ai_text.REFLECTION
     for name, text in zip(r["Member"], r["Reflection"]):
-        with st.expander(f"**{name}**", expanded=False):
+        with st.expander(f"**{name}**", expanded=(text != ai_text.TBA)):
             st.write(text)
+
+    st.subheader("Contribution", divider="orange")
+    st.table(pd.DataFrame(ai_text.CONTRIBUTION).set_index("Member"))
     footer("AI")
 
 

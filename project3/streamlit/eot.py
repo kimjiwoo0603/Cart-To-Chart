@@ -470,6 +470,33 @@ def plan_peak(kind, start):
     return weeks, dates, top["diff"]
 
 
+def _job(spike, post):
+    """먼저 할 일 규칙 (평소 상품보다 더 오른 %p): 급증 중 5 이상 -> Quality, 아니면 5~16주 뒤 5 이상 -> Supply."""
+    return "Quality" if spike >= 5 else "Supply" if post >= 5 else "Neither"
+
+
+@st.cache_data
+def plan_check():
+    """한 상품 빼고 확인 (Shiny insight_plan_check 와 같음): 상품마다 자기 숫자로 정한 할 일과
+    같은 그룹의 다른 상품 하나만 보고 정한 할 일이 같은지."""
+    p = load()["phases"].query("phase in ['spike4', 'post5_16']").copy()
+    p["diff"] *= 100
+    base = p[p["group"] == "steady"].groupby("phase")["diff"].mean()     # 평소 상품(담요, 컵) 평균
+    p["extra"] = p["diff"] - p["phase"].map(base)
+    w = p[p["group"] != "steady"].pivot_table(index=["product_type", "group"], columns="phase", values="extra").reset_index()
+    w["own"] = [_job(a, b) for a, b in zip(w["spike4"], w["post5_16"])]
+    w["partner"] = [_job(*w[(w["group"] == g) & (w["product_type"] != t)][["spike4", "post5_16"]].iloc[0])
+                    for t, g in zip(w["product_type"], w["group"])]
+    names = {"TOILET_PAPER": "Toilet paper", "SURFACE_CLEANING_WIPE": "Wipes", "PUZZLES": "Puzzles", "BAKING_PAN": "Baking pan"}
+    return pd.DataFrame({
+        "Product": w["product_type"].map(names),
+        "Group": w["group"].map({"scarcity": "Stockpile", "home_hobby": "Stay-home hobby"}),
+        "Extra rise during jump": [f"{v:+.1f} pts" for v in w["spike4"]],
+        "Extra rise 5-16 weeks after": [f"{v:+.1f} pts" for v in w["post5_16"]],
+        "First job (own numbers)": w["own"], "First job (other product only)": w["partner"],
+        "Same": np.where(w["own"] == w["partner"], "yes", "no")})
+
+
 def plan_first(kind, z, usual):
     """토이 '먼저 할 일' 판단 (Shiny insight_plan_first 와 같은 규칙).
     검색이 작게 튐(z < 3) -> 지켜보기 / 비축 상품 -> Supply / 집콕 취미 상품 -> Quality / 생활용품 -> 특별히 없음.
