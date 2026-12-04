@@ -1,42 +1,52 @@
 # ============================================================
-# tab_data2.R  (담당: 김다빈, 틀과 STL 부분: 김지우)  - Data 2 탭 (EDA)
+# tab_data2.R  (담당: 김다빈, 정세은 / 틀과 STL 부분: 김지우)  - Data 2 탭 (EDA)
 # ------------------------------------------------------------
-# 질문: 2020년 봄 검색 급증은 지난 10년과 비교해 정말 이례적이었나?
-# 데이터: Google Trends 미국 월별 검색량 2016-01 ~ 2025-12, 6개 키워드 (Project 2 에서 안 씀)
-#   data/trends10y.csv  (month, product_type, keyword, hits 0~100)
-#   src/collect/google_trends.py 의 TIMEFRAME 만 10년으로 바꿔 받음 (2026-12-03)
+# 질문: 2020년 봄 검색 급증은 2015~2025년과 비교해 정말 이례적이었나?
+# 데이터: Google Trends 주별 지수의 월별 평균 2015-01 ~ 2025-12, 6개 키워드 (Project 2 에서 안 씀)
+#   data/annual_search_patterns_trendlevel_2015_2025.csv
 # 방법: STL 분해 (Seasonal-Trend decomposition using Loess)
 #   검색량 = 추세(trend) + 계절(seasonal) + 나머지(remainder)
 #   나머지 = 평소 흐름과 계절로 설명 안 되는 "놀라운" 부분 -> 2020년 봄 나머지를 다른 해와 비교
 # 차분(differencing)도 같이 보여 줌: 1달 차분은 추세를, 12달 차분은 계절을 지움
 #   (Data 1 의 "2020 - 2019 같은 주" 비교 = 12달 차분과 같은 생각)
-# 계산은 앱을 켤 때 한 번만 (데이터 720줄, stl 6번 = 순식간)
+# 계산은 앱을 켤 때 한 번만 (데이터 792줄, stl 6번 = 순식간)
 # input/output ID는 모두 data2_ 로 시작
-#
-# [처음 읽는 사람을 위한 안내]
-# 한 줄 결론: 2020년 봄 휴지 검색의 "놀라운 부분"은 다른 해 최대치의 32배, 물티슈는 약 135배.
-#             퍼즐, 베이킹 팬은 1.4배, 담요, 컵은 다른 해가 더 컸다 -> 사재기 상품만 진짜 이례적.
-#
-# STL 을 쉽게 말하면
-#   검색량 그래프를 세 겹으로 나눈다: 오래 가는 흐름(추세) + 해마다 반복되는 모양(계절) + 나머지
-#   "나머지"가 크면 = 평소 흐름과 계절로는 설명 안 되는 일이 생겼다는 뜻
-#
-# 흐름
-#   맨 위: CSV 읽기 -> 상품마다 stl() 한 번 (d2_stl_one) -> 2020년 봄 나머지 / 다른 해 최대 나머지 = 몇 배 (d2_ratio)
-#          앱을 켤 때 한 번만 계산 (720줄이라 순식간)
-#   data2_ui     : 상품 고르기, STL 4단 그래프, 차분 그래프, 몇 배 막대 (Data 1 과 방법 비교 표는 Insight 탭으로 옮김)
-#   data2_server : 그래프 3개 (output$data2_stl_plot, data2_diff_plot, data2_ratio_plot)
-#
-# 이런 걸 바꾸고 싶으면
-#   - 화면 글, 결론 문장     -> data2_ui
-#   - STL 설정(s.window)    -> d2_stl_one 함수 (바꾸면 32배, 135배 숫자도 바뀌니 다른 탭 글도 확인)
 # ============================================================
 
 library(dplyr)
 library(ggplot2)
 
 # ---- 0. 데이터 읽기 + STL (앱을 켤 때 한 번만) ----------------
-d2_raw <- read.csv("data/trends10y.csv") |> mutate(month = as.Date(month))
+d2_read <- function(path, years) {
+  x <- read.csv(path, stringsAsFactors = FALSE)
+  cols <- sprintf("week_%02d", 1:52)
+  stopifnot(all(c("product_type", "year", cols) %in% names(x)))
+  # 넓은 표(주 52칸) -> 긴 표(품목, 연도, 주, 값). tidyr 없이 base R 로 (배포 서버에 tidyr 없음)
+  x <- data.frame(product_type = rep(x$product_type, each = 52),
+                  year = rep(x$year, each = 52),
+                  week = rep(1:52, times = nrow(x)),
+                  hits = as.vector(t(as.matrix(x[cols])))) |>
+    mutate(time = year + (week - 1) / 52) |>
+    arrange(product_type, year, week)
+  stopifnot(all(is.finite(x$hits)), !anyDuplicated(x[c("product_type", "year", "week")]))
+  for (pt in unique(x$product_type)) {
+    z <- x |> filter(product_type == pt)
+    stopifnot(identical(as.integer(z$year), rep(as.integer(years), each = 52)),
+              identical(z$week, rep(1:52, length(years))))
+  }
+  # 월별 집계에서는 각 연도 1월 1일을 week_01의 시작일로 사용한다.
+  # 각 주의 대표일은 1월 1일 + 7*(week-1) + 3일(주 중간 날짜)로 계산한다.
+  # 월 경계에 걸친 주는 대표일이 속한 월에 배정하고, 해당 월의 주별 지수를 산술평균한다.
+  
+  x |> mutate(month = as.integer(format(as.Date(paste0(year, "-01-01")) +
+                                          7 * (week - 1) + 3, "%m"))) |>
+    group_by(product_type, year, month) |>
+    summarise(hits = mean(hits), n_weeks = n(), .groups = "drop") |>
+    mutate(time = year + (month - 1) / 12) |>
+    arrange(product_type, year, month)
+}
+d2_raw <- d2_read("data/annual_search_patterns_trendlevel_2015_2025.csv", 2015:2025) |>
+  mutate(month = as.Date(sprintf("%04d-%02d-01", year, month)))
 
 # 화면 이름 (Data 1 과 같은 이름)
 d2_names <- c(TOILET_PAPER = "Toilet paper", SURFACE_CLEANING_WIPE = "Wipes",
@@ -48,7 +58,7 @@ d2_choices <- setNames(names(d2_names), d2_names)
 #   s.window = 7: 계절 모양이 해마다 조금씩 바뀌는 것을 허용 (7년 창), robust = 큰 이상치에 덜 끌려감
 d2_stl_one <- function(pt) {
   d <- d2_raw |> filter(product_type == pt) |> arrange(month)
-  y <- ts(d$hits, start = c(2016, 1), frequency = 12)
+  y <- ts(d$hits, start = c(2015, 1), frequency = 12)
   fit <- stl(y, s.window = 7, robust = TRUE)$time.series
   data.frame(product_type = pt, month = d$month, data = d$hits,
              trend = as.numeric(fit[, "trend"]), seasonal = as.numeric(fit[, "seasonal"]),
@@ -78,9 +88,10 @@ data2_ui <- function() {
   nav_panel("Data 2",
     # 큰 답 블록 (아이콘 칸 대신): 질문 -> 답 -> 데이터와 방법 한 줄
     answer_block("Was the spring 2020 search spike really unusual?",
-                 sprintf("Only for stockpile goods: toilet paper %dx and wipes %dx bigger than any other surprise in 10 years.",
-                         d2_x("TOILET_PAPER"), d2_x("SURFACE_CLEANING_WIPE")),
-                 paste("Google Trends, US, monthly, Jan 2016 - Dec 2025, 6 keywords (not used in Project 2).",
+                 sprintf("Far bigger for stockpile goods: toilet paper %dx and wipes %dx any other surprise in 11 years (hobby goods only %.0f-%.0fx).",
+                         d2_x("TOILET_PAPER"), d2_x("SURFACE_CLEANING_WIPE"),
+                         min(d2_r("PUZZLES"), d2_r("BAKING_PAN")), max(d2_r("PUZZLES"), d2_r("BAKING_PAN"))),
+                 paste("Google Trends, Jan 2015 - Dec 2025, 6 products, 132 months each. Monthly averages of weekly indices.",
                        "STL splits each series into trend + season + remainder; the remainder is the surprise.")),
 
     # Data 1 과 시계열 방법 비교 표는 Insight 탭(R/tab_insight.R)으로 옮김 (d2_row 는 위에 그대로)
@@ -91,10 +102,10 @@ data2_ui <- function() {
     layout_columns(col_widths = c(8, 4),
       plot_card("STL: searches = trend + season + remainder",
                 plotOutput("data2_stl_plot", height = 560),
-                footer = "Search interest 0-100 (100 = the product's busiest month in 10 years). Each panel has its own scale."),
+                footer = "Monthly averages of weekly search-interest indices (0-100 scale); Weekly search interest is aggregated into monthly averages using January 1 as the starting date of each year and the midpoint of each week. Each panel has its own scale."),
       card(card_header("How to read it"),
         card_body(
-          d1_step("chart-line", "Data", "what Google reports each month"),
+          d1_step("chart-line", "Data", "monthly average of weekly search-interest indices"),
           d1_step("arrow-trend-up", "Trend", "the slow change over years (a smooth curve through the data)"),
           d1_step("rotate", "Season", "the pattern that repeats every 12 months, e.g. blankets every winter"),
           d1_step("bolt", "Remainder", "what is left = the surprise. Big spikes here are not explained by trend or season"),
@@ -119,18 +130,18 @@ data2_ui <- function() {
     layout_columns(col_widths = c(7, 5),
       plot_card("How many times bigger was the spring 2020 surprise?",
                 plotOutput("data2_ratio_plot", height = 330),
-                footer = "Biggest STL remainder in March-June 2020 divided by the biggest remainder in any other year. Above 1 = 2020 was the biggest."),
+                footer = "Biggest STL remainder in March-June 2020 divided by the biggest remainder in any other year. Above 1 = spring 2020 exceeded all non-2020 months."),
       card(class = "accent", card_header("What did you learn"),
         card_body(
-          div(class = "d1-one", "Only stockpile goods had a once-in-10-years shock."),
+          div(class = "d1-one", "Search shocks across products, 2015–2025."),
           tags$ul(class = "small mb-0 text-body-secondary",
-            tags$li(sprintf("Toilet paper %dx and wipes %dx any other year: normal seasons could not have warned anyone.",
+            tags$li(sprintf("Toilet paper: %dx and wipes: %dx the largest non-2020 remainder.",
                             d2_x("TOILET_PAPER"), d2_x("SURFACE_CLEANING_WIPE"))),
-            tags$li(sprintf("Puzzles (%.1fx) and baking pans (%.1fx): 2020 was the biggest, but other years came close (%s, %s).",
+            tags$li(sprintf("Puzzles (%.1fx) and baking pans (%.1fx): largest non-2020 remainders in %s and %s.",
                             d2_r("PUZZLES"), d2_r("BAKING_PAN"), d2_when("PUZZLES"), d2_when("BAKING_PAN"))),
-            tags$li(sprintf("Cups and blankets: another month surprised more (%s, %s), so 2020 was not special for them.",
+            tags$li(sprintf("Cups and blankets: largest non-2020 remainders in %s and %s.",
                             d2_when("DRINKING_CUP"), d2_when("BLANKET"))),
-            tags$li("So a jump means most in a product that is usually quiet.")))))
+            tags$li("A ratio above 1 means spring 2020 exceeded every non-2020 month.")))))
   )
 }
 

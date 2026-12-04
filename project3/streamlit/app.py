@@ -50,7 +50,7 @@ DASH = "-" * 38
 ITEMS = [("Entrance", "Entrance", "Today's receipt and specials", ":material/storefront:"),
          ("PCA", "01  Shoes · PCA", "4,096 pixels become a few numbers.", ":material/footprint:"),
          ("Data 1", "02  Reviews · Data 1", "When and why reviews turn negative after a search spike.", ":material/reviews:"),
-         ("Data 2", "03  Searches · Data 2", "Is this search spike truly unusual? 10 years, STL.", ":material/search_insights:"),
+         ("Data 2", "03  Searches · Data 2", "Is this search spike truly unusual? 11 years, STL.", ":material/search_insights:"),
          ("Insight", "04  Insight", "Our final insight, and a toy to plan for a spike.", ":material/lightbulb:"),
          ("AI", "05  Checkout · AI", "How we used AI, honestly.", ":material/point_of_sale:")]
 
@@ -75,8 +75,8 @@ def today_receipt():
         line("    Amazon reviews", "553,604"),
         line("    word columns (p > n)", "73,550"),
         "03  SEARCHES (DATA 2)",
-        line("    months of Google Trends", "120"),
-        line("    toilet paper 2020 surprise", "32x"),
+        line("    months of Google Trends", "132"),
+        line("    toilet paper 2020 surprise", f"{round(eot.stl_ratio().loc['TOILET_PAPER', 'ratio'])}x"),
         "04  INSIGHT (DATA 1 + DATA 2)",
         line("    early warning", "1-4 months"),
         "05  CHECKOUT (AI)",
@@ -1008,7 +1008,7 @@ def d1_try():
 
 
 # ============================================================
-# 03 Data 2  (김다빈) — 10년 구글 검색량 + STL: 2020년 봄 급증은 정말 특이했나
+# 03 Data 2  (김다빈, 정세은) — 11년(2015-2025) 구글 검색량 + STL: 2020년 봄 급증은 정말 특이했나
 # STL 결과는 Shiny(R stl, s.window = 7, robust) 에서 계산해 저장한 파일을 읽음 -> 두 앱 숫자 동일
 # ============================================================
 def page_data2():
@@ -1018,11 +1018,14 @@ def page_data2():
     when = lambda pt: f"{pd.Timestamp(r.loc[pt, 'other_month']):%b %Y}"
     tag = page_header("03", "SEARCHES · DATA 2", "Searches", "Was the spring 2020 search spike really unusual?")
     price_tag(tag, f"for toilet paper (**{x('TOILET_PAPER')}x**) and wipes (**{x('SURFACE_CLEANING_WIPE')}x**), "
-                   "nothing like it in 10 years. For cups and blankets, other trends were bigger.")
+                   "nothing like it in 11 years. For cups and blankets, other trends were bigger.")
     answer_block("Was the spring 2020 search spike really unusual?",
-                 f"Only for stockpile goods: toilet paper {x('TOILET_PAPER')}x and wipes {x('SURFACE_CLEANING_WIPE')}x "
-                 "bigger than any other surprise in 10 years.",
-                 "Google Trends, US, monthly, Jan 2016 - Dec 2025, 6 keywords (not used in Project 2). "
+                 f"Far bigger for stockpile goods: toilet paper {x('TOILET_PAPER')}x and wipes {x('SURFACE_CLEANING_WIPE')}x "
+                 "any other surprise in 11 years (hobby goods only "
+                 f"{min(r.loc['PUZZLES', 'ratio'], r.loc['BAKING_PAN', 'ratio']):.0f}-"
+                 f"{max(r.loc['PUZZLES', 'ratio'], r.loc['BAKING_PAN', 'ratio']):.0f}x).",
+                 "Google Trends, Jan 2015 - Dec 2025, 6 products, 132 months each. Monthly averages of weekly indices "
+                 "(not used in Project 2). "
                  "STL splits each series into trend + season + remainder; the remainder is the surprise.")
     with st.container(border=True):
         a, b = st.columns([5, 7])
@@ -1032,10 +1035,10 @@ def page_data2():
     with left.container(border=True):
         st.markdown("**STL: searches = trend + season + remainder**")
         show(eot.stl_chart(pt), key="stl")
-        st.caption("Search interest 0-100 (100 = the product's busiest month in 10 years). Each panel has its own scale.")
+        st.caption("Monthly averages of weekly search-interest indices (0-100 scale). Each panel has its own scale.")
     with right.container(border=True, height="stretch"):
         st.markdown("**How to read it**")
-        for icon, t, n in [("show_chart", "Data", "what Google reports each month"),
+        for icon, t, n in [("show_chart", "Data", "monthly average of weekly search-interest indices"),
                            ("trending_up", "Trend", "the slow change over years (a smooth curve through the data)"),
                            ("autorenew", "Season", "the pattern that repeats every 12 months, e.g. blankets every winter"),
                            ("bolt", "Remainder", "what is left = the surprise. Big spikes here are not explained by trend or season")]:
@@ -1062,11 +1065,11 @@ def page_data2():
         st.caption("Biggest STL remainder in March-June 2020 divided by the biggest remainder in any other year. "
                    "Above 1 = 2020 was the biggest.")
     with right.container(border=True, height="stretch"):
-        st.markdown(":orange[:material/lightbulb: **WHAT DID YOU LEARN**]  \n**Only stockpile goods had a once-in-10-years shock.**")
+        st.markdown(":orange[:material/lightbulb: **WHAT DID YOU LEARN**]  \n**Stockpile goods had a once-in-11-years shock.**")
         st.markdown(f"- Toilet paper {x('TOILET_PAPER')}x and wipes {x('SURFACE_CLEANING_WIPE')}x any other year: "
                     "normal seasons could not have warned anyone.\n"
                     f"- Puzzles ({r.loc['PUZZLES', 'ratio']:.1f}x) and baking pans ({r.loc['BAKING_PAN', 'ratio']:.1f}x): "
-                    f"2020 was the biggest, but other years came close ({when('PUZZLES')}, {when('BAKING_PAN')}).\n"
+                    f"2020 was the biggest, but far smaller than stockpile goods ({when('PUZZLES')}, {when('BAKING_PAN')}).\n"
                     f"- Cups and blankets: another month surprised more ({when('DRINKING_CUP')}, {when('BLANKET')}), "
                     "so 2020 was not special for them.\n"
                     "- So a jump means most in a product that is usually quiet.")
@@ -1086,8 +1089,8 @@ def insight_cards(go=False):
          ":gray-badge[Hobby goods] Right away (25% -> 36%)  \n\n:gray-badge[Stockpile goods] 5-16 weeks later (33% -> 46%)",
          "schedule", "Data 1", "Data 1 · 553,604 reviews"),
         ("query_stats", "2. Search spike", "Data 2", "Is interest suddenly rising?",
-         f"Toilet paper, spring 2020: **:orange[{tp}x]** bigger than any other surprise in 10 years.",
-         "trending_up", "Data 2", "Data 2 · 10 years of searches"),
+         f"Toilet paper, spring 2020: **:orange[{tp}x]** bigger than any other surprise in 11 years.",
+         "trending_up", "Data 2", "Data 2 · 11 years of searches"),
         ("inventory_2", "3. What to do", "Insight", "Be ready in advance!",
          ":orange[:material/check_circle:] Check product quality  \n:orange[:material/check_circle:] Secure stock  \n"
          ":orange[:material/check_circle:] Plan delivery schedule",
@@ -1138,7 +1141,7 @@ def page_insight():
                 "Data 1 (reviews)": ["Weekly share of negative reviews, 2018-2021", "Only a calendar: when did the spike start?",
                                      "Seasonal difference: 2020 minus the same weeks of 2019",
                                      "Before / during / after the spike, tested", "What happened AFTER the spike?"],
-                "Data 2 (searches)": ["Monthly Google searches, 2016-2025", "The thing we analyse",
+                "Data 2 (searches)": ["Monthly averages of weekly Google searches, 2015-2025", "The thing we analyse",
                                       "STL: estimate the season and take it out", "The remainder: how big was the surprise?",
                                       "Was the spike itself unusual?"]}).set_index(""))
 
@@ -1167,7 +1170,7 @@ def page_insight():
                                           53: "Never seen before (like toilet paper in 2020)"}.get)
                 st.space("small")
                 st.markdown(":orange[**3**]  ·  **Does it often jump anyway?**",
-                            help="In 10 years of Google Trends, toilet paper and wipes never jumped like 2020, "
+                            help="In 11 years of Google Trends, toilet paper and wipes never jumped like 2020, "
                                  "while cups jumped more in a later fashion trend.")
                 usual = st.radio("Does it often jump anyway?", ["no", "yes"], label_visibility="collapsed",
                                  format_func={"no": "No, it is usually steady", "yes": "Yes, seasons or trends move it"}.get)
