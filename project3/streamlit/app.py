@@ -207,14 +207,59 @@ def page_entrance():
             item_card(key, name, text)
     with st.expander("Today's receipt", icon=":material/receipt_long:"):
         st.code("\n".join(today_receipt()), language=None)
+    home_terms()
     footer("Entrance")
+
+
+# 입구 용어 설명 (Shiny Home 의 Key terms 와 같은 글, 안서연 작성): 쉬운 설명 -> 그림 -> 수식 1개
+#   그림은 Shiny www/terms 의 png 를 복사한 streamlit/terms/*.png
+HOME_TERMS = [
+    ("PCA (principal component analysis)",
+     ["A way to describe data that has many numbers per item with only a few new numbers. PCA finds the direction in which "
+      "the items differ the most (PC1), then the next biggest direction at a right angle to it (PC2), and so on.",
+      "Keeping only the first few directions keeps most of the differences and drops the rest. In this app every shoe photo "
+      "has 4,096 pixel values, and we keep 34 PCs."],
+     "pca_axes.png", r"\text{PC}_j = v_{1j} x_1 + v_{2j} x_2 + \dots + v_{4096,j}\, x_{4096}"),
+    ("PC / eigenshoe",
+     ["A PC is one of those directions. Because our items are photos, a direction is itself a 64 x 64 picture, so we can draw it.",
+      "That picture is an eigenshoe. Red pixels and blue pixels move in opposite directions.",
+      "Every shoe is the average shoe plus a little of each eigenshoe."],
+     "shoe_recipe.png", r"S\, v_j = \lambda_j\, v_j"),
+    ("Score vs weight",
+     ["Weight (loading): how much one pixel counts in one PC. Each PC has 4,096 weights, one per pixel. The eigenshoe picture shows them.",
+      "Score: where one photo sits along one PC. Each photo gets one score per PC, so 34 scores instead of 4,096 pixels.",
+      "In short, weights describe the PC, and scores describe the photo."],
+     "score_weight.png", r"z_j = \langle x - \bar{x},\, v_j \rangle, \qquad \sum_{k=1}^{4096} v_{kj}^2 = 1"),
+    ("Variance explained",
+     ["How much of the total difference between items one PC captures, as a share.",
+      "PC1 always captures the most. Here PC1 alone captures 30% and the first 34 PCs capture 82%."],
+     None, r"\frac{\lambda_j}{\sum_k \lambda_k}"),
+    ("Reconstruction and K",
+     ["Reconstruction: rebuilding a photo from only its first K scores.",
+      "K is how many PCs we keep. Small K gives a blurry outline, larger K adds detail but also noise.",
+      "We use K = 34 because it gave the best shoe-type accuracy in leave-one-out tests."],
+     "k_rebuild.png", r"\hat{x} = \bar{x} + \sum_{j=1}^{K} z_j\, v_j"),
+]
+
+
+def home_terms():
+    st.subheader("Key terms", divider="orange")
+    for name, lines, img, formula in HOME_TERMS:
+        with st.expander(name):
+            for line in lines:
+                st.markdown(line)
+            if img:
+                st.image(str(Path(__file__).parent / "terms" / img), width="stretch")
+            st.latex(formula)
 
 
 # ============================================================
 # 01 PCA  (정세은: Shoe Search 심화 / 안서연: Explain PCA 설명 / 김지우: Our Shoes)
 # Shiny 의 PCA 메뉴(Shoe Search, Explain PCA, Our Shoes)와 같은 내용. 계산은 shoes.py
 # ============================================================
-EX_STEPS = ["1. Average", "2. Score map", "3. Eigenshoes", "4. Scores", "5. Rebuild", "6. Why K = 34?"]
+# 7, 8단계 = 안서연 PR #76 (Shiny tab_explain.R 7, 8단계와 같은 글과 숫자)
+EX_STEPS = ["1. Average", "2. Score map", "3. Eigenshoes", "4. Scores", "5. Rebuild", "6. Why K = 34?",
+            "7. 75.5% is not good enough!", "8. Rotated shoes"]
 
 
 def shoe_fig(v, title="", h=230, signed=False, key=None):
@@ -500,7 +545,7 @@ def pca_explain():
                  "Already with 5 PCs the blurry outline usually shows what kind of shoe it is. Going to 34 PCs sharpens the edges. "
                  "Even 100 PCs miss fine texture such as laces, but those details are not needed to find the category.")
 
-    else:
+    elif step == EX_STEPS[5]:
         st.markdown("We searched every catalogue shoe against the other 1,999 (leaving itself out) and counted how often the predicted "
                     "category was right, for each K. Too few PCs miss shape details; too many add pixel noise to the distance.")
         math(r"$$\text{Acc}(K) = \frac{1}{n} \sum_{i=1}^{n} \mathbf{1}\big[\hat{y}_i^{(K)} = y_i\big], \qquad K^{*} = \arg\max_K \text{Acc}(K) = 34$$")
@@ -518,6 +563,91 @@ def pca_explain():
             note("The same search, with accuracy counted separately for the 500 photos of each category.",
                  "Boots jump from 41% to 81% with only 2 PCs (PC2 = does the shoe rise above the ankle?). The other three need many more PCs; "
                  "sandals are best at K = 18 and fall at K = 100, while slippers keep improving. K = 34 is the best balance across categories.")
+
+    elif step == EX_STEPS[6]:
+        # 7. 거리 방식의 한계 + PC score 로 학습한 모델 비교 (build/build_model_compare.R 로 미리 계산)
+        st.markdown("**Can we beat 75.5% with the same 34 scores? Yes, by letting a model learn which scores matter.**  \n"
+                    "Shoe Search finds the 5 closest shoes by Euclidean distance, which adds up the differences on every PC with the "
+                    "same weight. It never learns which PCs tell the categories apart. Below we first show where this goes wrong, "
+                    "then feed the scores into trained models and compare them fairly.")
+        math("With scores $z_i$, the expected squared distance between two random catalogue shoes splits over the PCs. "
+             "Each PC takes a share equal to its variance $\\lambda_j$, whatever it says about the category.",
+             r"$$\mathbb{E}\,\lVert z_a - z_b \rVert^2 = 2 \sum_{j=1}^{K} \lambda_j, \qquad \text{share of PC } j = \frac{\lambda_j}{\sum_{k=1}^{K} \lambda_k}$$",
+             "How much a PC knows about the category is measured by $\\eta^2$, the share of its score variance explained "
+             "by the category means $\\bar{z}_{cj}$ (the $R^2$ of a one-way ANOVA).",
+             r"$$\eta_j^2 = \frac{\sum_{c} n_c (\bar{z}_{cj} - \bar{z}_{j})^2}{\sum_{i} (z_{ij} - \bar{z}_{j})^2}$$",
+             "The neural network (MLP) learns its own weights. Each of 32 hidden units mixes the $K$ standardised scores, "
+             "bends the result with a sigmoid $\\sigma$, and the output layer turns the 32 values into probabilities for the 4 categories.",
+             r"$$h = \sigma(W_1 z + b_1), \qquad P(\text{category} = c \mid z) = \operatorname{softmax}(W_2 h + b_2)_c$$",
+             "All models are compared by 5-fold cross-validation. The photos are split into 5 groups with 100 of each category. "
+             "Each group is predicted once by a model trained on the other 4 groups, and the PCA itself is also recomputed from "
+             "those 4 groups so the test photos never shape the PCs.")
+        t_dist, t_model, t_cat = shoes.model_texts()
+        with st.container(border=True):
+            st.markdown("**Where does the distance look?**")
+            st.plotly_chart(shoes.dist_share_chart(), config=FIXED, key="ex_dist")
+            note("For PC1 to PC10, the grey bar is the share of the Euclidean distance (K = 34) that comes from that PC, "
+                 "and the orange bar is how much of that PC is explained by the category (eta squared).", t_dist)
+        with st.container(border=True):
+            st.markdown("**Distance vs trained models**")
+            st.plotly_chart(shoes.model_cv_chart(), config=FIXED, key="ex_model")
+            note("Each line is one way of predicting the category from the first K scores, measured by 5-fold cross-validation. "
+                 "The error bars show plus and minus one standard deviation over the 5 folds.", t_model)
+        with st.container(border=True):
+            st.markdown("**Which categories gain?**")
+            st.plotly_chart(shoes.model_cat_chart(), config=FIXED, key="ex_mcat")
+            note("Accuracy for each category at K = 34, for the current search (kNN-5) and the neural network (MLP).", t_cat)
+        with st.container(border=True):
+            st.markdown(":orange[**What this means**]")
+            st.markdown("The gain does not come from using a model as such. LDA and logistic regression draw straight boundaries "
+                        "between the categories and do worse than the current search, so the categories are not separated by straight "
+                        "lines in PC space. The neural network wins because it does two things at once. It learns how much each PC "
+                        "matters, and it draws curved boundaries.")
+            st.markdown("Keep the size of the gain in mind. It is about 3 to 4 points overall, while the folds differ by 1 to 2 points. "
+                        "The network settings were fixed once and not tuned. Cross-validated accuracy for the current search is lower "
+                        "than the 75.5% in Step 6 because each model sees only 1,600 training photos and its own PCA.")
+
+    else:
+        # 8. 회전된 신발 (정확도는 build/build_rotation.R 로 미리 계산, 예시 그림은 여기서 바로 계산)
+        st.markdown("**What if the photo is tilted? PCA on raw pixels breaks down, but lining the shoe up first fixes it.**  \n"
+                    "Every catalogue photo shows a shoe standing upright, side on. PCA compares pixels at fixed positions, so a "
+                    "tilted shoe puts its dark pixels in places no catalogue shoe uses. Here we rotate photos on purpose, see how "
+                    "far accuracy falls, and try a fix that keeps PCA.")
+        with st.container(border=True):
+            st.markdown("**Rotate, then line up**")
+            st.plotly_chart(shoes.rot_examples(x), config=FIXED, key="ex_rot_ex")
+            note("Top row: the photo chosen in Shoe Search rotated by each angle. Bottom row: the same photo after lining it up "
+                 "(long axis made horizontal, sole at the bottom, then resized to the same box).",
+                 "Whatever the angle, the lined-up photos look almost the same. That is why a search on lined-up photos does not "
+                 "care how the photo was tilted.")
+        math("The long axis is found with a small PCA on the positions of the shoe's pixels. Each pixel at column $x$ and row $y$ "
+             "gets a weight $w = 255 - \\text{pixel value}$, so dark shoe pixels count and the white background does not (weights "
+             "below 30 are set to 0). With the weighted centre $(\\bar{x}, \\bar{y})$,",
+             r"$$C = \frac{1}{\sum w} \begin{pmatrix} \sum w (x - \bar{x})^2 & \sum w (x - \bar{x})(y - \bar{y}) \\ \sum w (x - \bar{x})(y - \bar{y}) & \sum w (y - \bar{y})^2 \end{pmatrix}$$",
+             "The first eigenvector $e = (e_x, e_y)$ of $C$ is the direction in which the pixels spread most, from toe to heel. "
+             "The photo is rotated by $-\\theta$, with",
+             r"$$\theta = \operatorname{atan2}(e_y, e_x)$$",
+             "An eigenvector has no fixed sign, so the shoe may end up upside down. The photo is turned a further 180 degrees if "
+             "its upper half is heavier than its lower half, because the sole is the darkest part.")
+        t_acc, t_refit = shoes.rot_texts()
+        with st.container(border=True):
+            st.markdown("**Accuracy by rotation angle**")
+            st.plotly_chart(shoes.rot_acc_chart(), config=FIXED, key="ex_rot_acc")
+            note("600 catalogue photos were rotated by each angle and searched against the catalogue (K = 34, Euclidean, "
+                 "top-5 majority, leaving the photo itself out). The dotted line is guessing among 4 categories (25%).", t_acc)
+        with st.container(border=True):
+            st.markdown("**Do we need a new PCA after lining up?**")
+            st.plotly_chart(shoes.rot_refit_chart(), config=FIXED, key="ex_rot_refit")
+            note("Both bars line up the catalogue and the rotated photos in the same way. Orange recomputes the PCA from the "
+                 "lined-up catalogue; grey keeps the original average shoe and eigenshoes.", t_refit)
+        with st.container(border=True):
+            st.markdown(":orange[**Limits of lining up**]")
+            st.markdown("- Upright photos lose a little (about 2 points at 0 degrees). Standing upright and size were clues too. "
+                        "A tall boot is taller than it is long, and lining up lays it down and resizes it like every other shoe.\n"
+                        "- Round shoes have no clear long axis, so a small change in the photo can swing the angle a lot.\n"
+                        "- The rule that the sole is the darker half can fail, for example for a shoe with a thin, light sole, "
+                        "and then the shoe is lined up upside down.\n"
+                        "- Rotation never mirrors a photo, so a shoe whose toe points the other way than the catalogue's is not handled.")
 
     p, _, n = st.columns([1, 4, 1])
     p.button("Previous", icon=":material/arrow_back:", on_click=lambda: _ex_move(-1), width="stretch", key="ex_prev")

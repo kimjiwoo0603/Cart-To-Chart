@@ -61,11 +61,11 @@ AI_TABLE = {
 
 REFLECTION = {
   "Member": [
-    "<ea><b9><80><ec><a7><80><ec><9a><b0>",
-    "<ea><b9><80><eb><8b><a4><eb><b9><88>",
-    "<ec><a0><95><ec><84><b8><ec><9d><80>",
-    "<eb><82><a8><ec><a7><80><ec><9b><90>",
-    "<ec><95><88><ec><84><9c><ec><97><b0>",
+    "김지우",
+    "김다빈",
+    "정세은",
+    "남지원",
+    "안서연",
   ],
   "Reflection": [
     "This project taught me that a result is only useful when someone else can understand it quickly. Our first versions had many charts and long text, and teammates who did not build them got lost. Cutting each screen down to one question, one big answer and one chart made the story clearer than adding more analysis did. I also learned that the most interesting first result is not always true: the idea that panic buying made toilet paper reviews angrier did not hold on the full data, and only after comparing the same weeks of 2019 did the real pattern (hobby goods right away, stockpile goods 1-4 months later) appear.\n\nUsing AI changed how I spent my time rather than how much work there was. AI wrote code quickly, but I had to decide what the question was, check that each number matched across the notebooks and both apps, and say no when a draft looked good but did not fit our story. When the LLM and VADER missed most negative reviews, I would not have noticed without our own hand labels. I now see AI as a fast first draft, and the checking and the decisions as my real job.",
@@ -78,11 +78,11 @@ REFLECTION = {
 
 CONTRIBUTION = {
   "Member": [
-    "<ea><b9><80><ec><a7><80><ec><9a><b0>",
-    "<ea><b9><80><eb><8b><a4><eb><b9><88>",
-    "<ec><a0><95><ec><84><b8><ec><9d><80>",
-    "<eb><82><a8><ec><a7><80><ec><9b><90>",
-    "<ec><95><88><ec><84><9c><ec><97><b0>",
+    "김지우",
+    "김다빈",
+    "정세은",
+    "남지원",
+    "안서연",
   ],
   "Contribution": [
     "Data 1 analysis (review emotion and complaint analysis, classifier), the Insight tab and Toy, the shared design of both apps (Home, layout, dark theme), the whole Streamlit app, deployment of both apps, and team coordination.",

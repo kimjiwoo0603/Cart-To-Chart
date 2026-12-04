@@ -387,3 +387,204 @@ def our_shoes():
         name, cat, _ = f.stem.split("_")
         rows.append(dict(file=str(f), name=name, category=cat, vec=prepare_upload(f)))
     return rows
+
+
+# ---------- Explain PCA 7단계: 거리 vs 학습 모델 (안서연, Shiny tab_explain.R 7단계와 같은 숫자) ----------
+# build/build_model_compare.R 로 미리 계산한 CSV 를 읽기만 함
+MODEL_COL = {"kNN-5 (current)": TEXT, "LDA": "#8C8C8C", "Logistic regression": "#5A5A5A", "MLP (neural network)": ORANGE}
+
+
+@st.cache_data
+def model_data():
+    r = lambda f: pd.read_csv(DATA / f)
+    cv = r("model_cv.csv")
+    s = cv.groupby(["K", "model"])["accuracy"].agg(["mean", "std"]).reset_index()   # fold 평균, 표준편차
+    return dict(dist=r("model_distance.csv"), summ=dict(zip(*r("model_summary.csv").T.values)),
+                cv=s, cat=r("model_category.csv"))
+
+
+def dist_share_chart():
+    d = model_data()["dist"].query("PC <= 10")
+    x = [f"PC{p}" for p in d["PC"]]
+    fig = go.Figure([go.Bar(x=x, y=100 * d["dist_share"], name="Share of the distance", marker_color=GREY),
+                     go.Bar(x=x, y=100 * d["eta2"], name="Explained by category (eta squared)", marker_color=ORANGE)])
+    fig.update_layout(barmode="group", title="What the distance weighs vs what tells the categories apart")
+    fig.update_yaxes(title="%")
+    return style(fig, 360)
+
+
+def model_cv_chart():
+    s = model_data()["cv"]
+    fig = go.Figure()
+    for m, col in MODEL_COL.items():
+        t = s[s["model"] == m]
+        fig.add_trace(go.Scatter(x=t["K"], y=100 * t["mean"], name=m, mode="lines+markers",
+                                 line=dict(color=col, width=2.5),
+                                 error_y=dict(type="data", array=100 * t["std"], color=col, thickness=1.2, width=4),
+                                 hovertemplate="K %{x}: %{y:.1f}%<extra></extra>"))
+    fig.update_layout(title="Same scores, different ways to predict the category")
+    fig.update_xaxes(title="K (number of PC scores used)", tickvals=sorted(s["K"].unique()))
+    fig.update_yaxes(title="Cross-validated accuracy (%)")
+    return style(fig, 400)
+
+
+def model_cat_chart():
+    c = model_data()["cat"]
+    fig = go.Figure()
+    for m in ("kNN-5 (current)", "MLP (neural network)"):
+        t = c[c["model"] == m]
+        fig.add_trace(go.Bar(x=t["category"], y=100 * t["accuracy"], name=m, marker_color=MODEL_COL[m],
+                             text=[f"{100 * v:.0f}" for v in t["accuracy"]], textposition="outside"))
+    fig.update_layout(barmode="group", title="Accuracy by category at K = 34")
+    fig.update_yaxes(title="Accuracy (%)", range=[0, 110])
+    return style(fig, 340)
+
+
+def model_texts():
+    """7단계 'What we see' 글 3개 (Shiny explain_dist_text, explain_model_text, explain_model_cat_text 와 같은 문장)."""
+    md = model_data(); d, ms, s, c = md["dist"], md["summ"], md["cv"], md["cat"]
+    pct = lambda v: f"{100 * v:.1f}%"
+    top = int(d["PC"][d["eta2"].idxmax()])
+    dist = (f"PC1 makes up {pct(d['dist_share'][0])} of the distance, but the category explains only {d['eta2'][0]:.2f} of it, "
+            f"because PC1 is mostly brightness (Step 3). PC{top} knows the most about the category ({d['eta2'].max():.2f}) yet makes up "
+            f"only {pct(d['dist_share'][top - 1])} of the distance. So two shoes of similar brightness can look closer than two shoes "
+            f"of the same kind. Measured over random pairs, a same-category pair is closer than a different-category pair only "
+            f"{round(100 * ms['auc'])}% of the time (50% would mean the distance cannot tell at all). Simply giving every PC the same "
+            f"spread (standardising the scores) already moves the Step 6 search from {pct(ms['loo_raw'])} to {pct(ms['loo_std'])}.")
+    at34 = lambda m: s[(s["K"] == 34) & (s["model"] == m)]["mean"].iloc[0]
+    mlp = s[s["model"] == "MLP (neural network)"].set_index("K")["mean"]
+    knn = s[s["model"] == "kNN-5 (current)"].set_index("K")["mean"]
+    gain = 100 * (mlp - knn.reindex(mlp.index))
+    model = (f"At K = 34 the current search reaches {pct(at34('kNN-5 (current)'))}, LDA {pct(at34('LDA'))}, logistic regression "
+             f"{pct(at34('Logistic regression'))} and the neural network {pct(at34('MLP (neural network)'))}. The neural network is "
+             f"the best at every K, {gain.min():.1f} to {gain.max():.1f} points above the current search, and peaks at "
+             f"{pct(mlp.max())} with K = {mlp.idxmax()}. The two straight-line models stay below the current search.")
+    k = c[c["model"] == "kNN-5 (current)"].set_index("category")["accuracy"]
+    m = c[c["model"] == "MLP (neural network)"].set_index("category")["accuracy"].reindex(k.index)
+    i = (m - k).idxmax()
+    cat = (f"{i} gain the most, from {pct(k[i])} to {pct(m[i])}. These are the shoes that Step 6 found hardest, because they "
+           f"differ from shoes and slippers only in small details. Boots were already easy ({pct(k['Boots'])} with the current "
+           f"search) and stay about the same.")
+    return dist, model, cat
+
+
+# ---------- Explain PCA 8단계: 회전된 신발 (Shiny R/rotation_helpers.R 를 그대로 옮김) ----------
+# 사진 = 4,096 벡터 (행 순서, 0 = 검정 ~ 255 = 흰색)
+def rotate_vec(v, deg):
+    """deg 도 반시계로 회전 (크기·캔버스 그대로, 바깥은 흰색). 최근접 픽셀."""
+    if deg == 0:
+        return np.asarray(v, dtype=float)
+    m = np.asarray(v, dtype=float).reshape(64, 64)
+    th = np.deg2rad(deg)
+    r, c = np.meshgrid(np.arange(1, 65), np.arange(1, 65), indexing="ij")
+    rr, cc = r - 32.5, c - 32.5
+    sr = np.round(np.cos(th) * rr + np.sin(th) * cc + 32.5).astype(int)
+    sc = np.round(-np.sin(th) * rr + np.cos(th) * cc + 32.5).astype(int)
+    ok = (sr >= 1) & (sr <= 64) & (sc >= 1) & (sc <= 64)
+    out = np.full((64, 64), 255.0)
+    out[ok] = m[sr[ok] - 1, sc[ok] - 1]
+    return out.ravel()
+
+
+def normalize_box(v):
+    """어두운 픽셀(< 230)을 감싸는 상자 -> 긴 변 56칸 -> 64 x 64 가운데."""
+    m = np.asarray(v, dtype=float).reshape(64, 64); dk = m < 230
+    if not dk.any():
+        return m.ravel()
+    rows, cols = np.where(dk.any(1))[0], np.where(dk.any(0))[0]
+    sub = m[rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1]
+    h, w = sub.shape; s = 56 / max(h, w)
+    nh, nw = max(1, round(h * s)), max(1, round(w * s))
+    ri = np.clip(np.round((np.arange(1, nh + 1) - .5) / s + .5), 1, h).astype(int) - 1
+    ci = np.clip(np.round((np.arange(1, nw + 1) - .5) / s + .5), 1, w).astype(int) - 1
+    out = np.full((64, 64), 255.0); r0, c0 = (64 - nh) // 2, (64 - nw) // 2
+    out[r0:r0 + nh, c0:c0 + nw] = sub[np.ix_(ri, ci)]
+    return out.ravel()
+
+
+def long_axis_angle(v):
+    """긴 축 각도: 어두운 정도를 무게로 한 픽셀 좌표의 2 x 2 공분산 -> 첫 고유벡터."""
+    m = np.asarray(v, dtype=float).reshape(64, 64)
+    w = np.maximum(255 - m, 0); w[w < 30] = 0
+    if w.sum() == 0:
+        return 0.0
+    s = w.sum()
+    r, c = np.meshgrid(np.arange(1, 65), np.arange(1, 65), indexing="ij")
+    xx = c - (w * c).sum() / s
+    yy = -(r - (w * r).sum() / s)
+    C = np.array([[(w * xx ** 2).sum(), (w * xx * yy).sum()], [(w * xx * yy).sum(), (w * yy ** 2).sum()]]) / s
+    vals, vecs = np.linalg.eigh(C)
+    e = vecs[:, np.argmax(vals)]
+    return float(np.degrees(np.arctan2(e[1], e[0])))
+
+
+def align_vec(v):
+    """긴 축을 수평으로 -> 밑창(더 무거운 쪽)이 아래로 -> 크기·위치 정규화."""
+    v2 = rotate_vec(v, -long_axis_angle(v))
+    rs = np.maximum(255 - v2.reshape(64, 64), 0).sum(1)
+    if rs.sum() == 0:                       # 신발 픽셀이 없는(전부 흰) 사진은 그대로
+        return np.asarray(v, dtype=float)
+    idx = np.arange(1, 65); cm = (rs * idx).sum() / rs.sum()
+    if rs[idx > cm].sum() < rs[idx < cm].sum():
+        v2 = rotate_vec(v2, 180)
+    return normalize_box(v2)
+
+
+ROT_ANGLES = [0, 15, 30, 45, 90, 180]
+ROT_LAB = {"current": "Current PCA", "box": "Resize only, then new PCA", "align": "Line up and resize, then new PCA"}
+
+
+@st.cache_data
+def rot_data():
+    return pd.read_csv(DATA / "rotation_accuracy.csv"), dict(zip(*pd.read_csv(DATA / "rotation_summary.csv").T.values))
+
+
+def rot_examples(x):
+    """위: 각도별 회전, 아래: 회전 후 정렬."""
+    vs = [rotate_vec(x, a) for a in ROT_ANGLES] + [align_vec(rotate_vec(x, a)) for a in ROT_ANGLES]
+    titles = [f"rotated {a}°" for a in ROT_ANGLES] + ["lined up"] * len(ROT_ANGLES)
+    return grid(vs, titles, len(ROT_ANGLES), 340)
+
+
+def rot_acc_chart():
+    a, _ = rot_data()
+    fig = go.Figure()
+    for m, col, dash in (("current", TEXT, None), ("box", "#8C8C8C", "dash"), ("align", ORANGE, None)):
+        t = a[a["method"] == m]
+        fig.add_trace(go.Scatter(x=t["angle"], y=100 * t["accuracy"], name=ROT_LAB[m], mode="lines+markers",
+                                 line=dict(color=col, width=2.5, dash=dash), hovertemplate="%{x}°: %{y:.1f}%<extra></extra>"))
+    fig.add_hline(y=25, line_dash="dot", line_color="#888")
+    fig.update_layout(title="What happens when shoes are rotated? (K = 34)")
+    fig.update_xaxes(title="Rotation of the search photo (degrees)", tickvals=ROT_ANGLES)
+    fig.update_yaxes(title="Category accuracy (%)", range=[0, 100])
+    return style(fig, 400)
+
+
+def rot_refit_chart():
+    a, _ = rot_data()
+    fig = go.Figure()
+    for m, name, col in (("align", "New PCA on lined-up photos", ORANGE), ("align_old", "Original eigenshoes", GREY)):
+        t = a[a["method"] == m]
+        fig.add_trace(go.Bar(x=[str(v) for v in t["angle"]], y=100 * t["accuracy"], name=name, marker_color=col))
+    fig.update_layout(barmode="group", title="Lined up, with a new PCA or the old one")
+    fig.update_xaxes(title="Rotation of the search photo (degrees)", type="category")
+    fig.update_yaxes(title="Category accuracy (%)", range=[0, 100])
+    return style(fig, 340)
+
+
+def rot_texts():
+    a, rs = rot_data()
+    pct = lambda v: f"{100 * v:.1f}%"
+    get = lambda m, ang: a[(a["method"] == m) & (a["angle"] == ang)]["accuracy"].iloc[0]
+    al = a[a["method"] == "align"]["accuracy"]
+    acc = (f"The current PCA drops from {pct(get('current', 0))} upright to {pct(get('current', 15))} at only 15 degrees and "
+           f"{pct(get('current', 90))} at 90 degrees, below guessing. Resizing alone helps only a little at small angles. After lining "
+           f"up, accuracy stays between {pct(al.min())} and {pct(al.max())} at every angle, so the search no longer cares how the "
+           f"photo was tilted.")
+    new_m, old_m = al.mean(), a[a["method"] == "align_old"]["accuracy"].mean()
+    refit = (f"Yes. With the original eigenshoes accuracy is {100 * (new_m - old_m):.1f} points lower on average ({pct(old_m)} "
+             f"against {pct(new_m)}). The original eigenshoes were made for upright shoes of different sizes. Lining up changes how "
+             f"the photos differ from each other, and the first 34 original eigenshoes keep only {pct(rs['var_kept_original'])} of "
+             f"that difference, against {pct(rs['var_kept_refit'])} for a PCA recomputed on the lined-up photos. Lining up makes the "
+             f"photos comparable, and the new PCA gives axes that fit them.")
+    return acc, refit
