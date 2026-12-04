@@ -503,7 +503,7 @@ def plan_first(kind, z, usual):
     돌려주는 값: (할 일 한 단어, 한 줄, 근거 목록)."""
     if z < 3:
         return ("Keep watching", "No rush yet",
-                [f"This week's jump is small (z = {z}, below 3), like cups in 2020.",
+                ["Searches are about the same as usual, like cups in 2020.",
                  "Check again next week before buying extra stock or adding checks."])
     job, head, why = {
         "Stockpile": ("Supply", "Secure stock first",
@@ -516,3 +516,60 @@ def plan_first(kind, z, usual):
     if usual == "yes" and kind != "Steady":
         why = why + ["This product often jumps with seasons or trends: first confirm this jump is bigger than usual (Data 2)."]
     return job, head, why
+
+
+def plan_flow(kind, z, usual):
+    """토이 '먼저 할 일' 흐름도 (Shiny output$insight_plan_flow 와 같은 내용). plotly 도형으로 그림.
+    질문 4개를 위에서 아래로, 지금 입력이 지나가는 길만 주황. 아래 줄 = Data 2 확인 -> 한 상품 빼고 확인 -> 최종 할 일."""
+    m = plan_means().set_index(["group", "phase"])["diff"]
+    extra = lambda ph: m[(kind, ph)] - m[("Steady", ph)]          # 내 상품 종류가 평소 상품보다 더 오른 정도
+    s4, p5 = extra("spike4"), extra("post5_16")
+    q1, q2, q3, q4 = z >= 3, kind == "Steady", s4 >= 5, p5 >= 5
+    v = [True, q1, q1 and not q2, q1 and not q2 and not q3]       # 지나간 질문
+    job = ("Keep watching" if not q1 else "Neither" if q2 else "Quality" if q3 else "Supply" if q4 else "Unclassified")
+    chk = plan_check()
+    same = f"same job for {(chk['Same'] == 'yes').sum()} of {len(chk)} products"
+
+    fig = go.Figure()
+    OFF = "#4A4A4A"
+
+    def box(x0, x1, y0, y1, text, on, round_=False, size=14, bold=False):
+        # 상자 하나: 지나간 길이면 주황 테두리 + 밝은 글자, 아니면 회색 점선 + 흐린 글자
+        fig.add_shape(type="rect", x0=x0, x1=x1, y0=y0, y1=y1, line=dict(color=ORANGE if on else OFF, width=2 if on else 1,
+                      dash="solid" if on else "dot"), fillcolor="rgba(0,0,0,0)", layer="below")
+        fig.add_annotation(x=(x0 + x1) / 2, y=(y0 + y1) / 2, text=f"<b>{text}</b>" if bold else text, showarrow=False,
+                           font=dict(size=size, color=(ORANGE if round_ else TEXT) if on else "#777777"))
+
+    def label(x, y, text, on):
+        fig.add_annotation(x=x, y=y, text=f"<b>{text}</b>" if on else text, showarrow=False,
+                           font=dict(size=13, color=ORANGE if on else "#777777"))
+
+    pts = lambda val: f"<br>your kind: {val:+.1f} pts"
+    rows = [(9, "1  Searches clearly higher than usual?<br>clearly higher = z ≥ 3 in the Data 1 clue chart", "No →", "Keep watching", not q1),
+            (7.4, "2  Everyday good?", "Yes →", "Neither", v[1] and q2),
+            (5.8, "3  Negative reviews +5 pts during the 4-week jump?" + (pts(s4) if v[2] else ""), "Yes →", "Quality", v[2] and q3)]
+    for i, (y, q, side, res, reached) in enumerate(rows):
+        box(0, 6, y - .5, y + .5, q, v[i])
+        label(6.7, y, side, reached)
+        box(7.4, 10, y - .38, y + .38, res, reached, round_=True)
+        down = ["Yes ↓", "No ↓", "No ↓"][i]
+        label(.6, y - .8, down, v[i + 1])
+    # 4번 질문: 결과가 두 개 (Supply / Unclassified)
+    box(0, 6, 3.7, 4.7, "4  +5 pts 5-16 weeks after?" + (pts(p5) if v[3] else ""), v[3])
+    label(6.7, 4.6, "Yes →", v[3] and q4)
+    box(7.4, 10, 4.25, 4.95, "Supply", v[3] and q4, round_=True)
+    label(6.7, 3.8, "No →", v[3] and not q4)
+    box(7.4, 10, 3.45, 4.15, "Unclassified", v[3] and not q4, round_=True)
+    # 아래 줄: 모든 결과가 거쳐 가는 확인 단계
+    d2_on = usual == "yes" and job in ("Quality", "Supply")
+    d2_sub = "often jumps: confirm it is bigger than usual" if usual == "yes" else "usually steady: nothing to check"
+    box(0, 3.2, 1.2, 2.6, f"<b>Data 2: check usual variation</b><br>{d2_sub}", d2_on, size=13)
+    label(3.45, 1.9, "→", True)
+    box(3.7, 6.9, 1.2, 2.6, f"<b>Leave-one-product-out check</b><br>{same}", True, size=13)
+    label(7.15, 1.9, "→", True)
+    box(7.4, 10, 1.2, 2.6, f"Final first job<br><b>{job}</b>", True, round_=True, size=17)
+    fig.update_xaxes(visible=False, range=[-.1, 10.1], fixedrange=True)
+    fig.update_yaxes(visible=False, range=[1, 9.7], fixedrange=True)
+    fig.update_layout(height=470, margin=dict(l=0, r=0, t=0, b=0), paper_bgcolor="rgba(0,0,0,0)",
+                      plot_bgcolor="rgba(0,0,0,0)", showlegend=False)
+    return fig

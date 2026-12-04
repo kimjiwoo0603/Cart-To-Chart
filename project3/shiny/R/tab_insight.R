@@ -14,11 +14,11 @@
 #
 # 밑줄 탭 2개
 #   Final insight          큰 결론 문장 + 3칸 카드 (Home 에도 같은 ins_cards 를 씀)
-#   Toy: Plan for a spike  상품 종류, 검색 급증 크기(z), 날짜를 넣고 [Make my plan]
+#   Toy: Plan for a spike  상품 종류, 검색이 평소보다 얼마나 높은지(쉬운 말 3단계, 안에서는 z), 날짜를 넣고 [Make my plan]
 #                          -> 먼저 할 일(Supply / Quality / Keep watching / Neither) + 날짜별 체크리스트
 #
 # 토이 규칙 (insight_server 의 output$insight_plan_first, 확인 표는 plan_job / plan_check)
-#   z < 3                                   -> Keep watching (아직 이례적 급증 아님)
+#   z < 3 (평소 수준)                         -> Keep watching (아직 이례적 급증 아님)
 #   급증 4주 동안 평소 상품보다 5점 이상 더 오름   -> Quality (품질부터 확인: 취미 상품)
 #   5~16주 뒤에 5점 이상 더 오름                -> Supply (재고, 배송 준비: 사재기 상품)
 #   둘 다 아니면                               -> Neither
@@ -77,9 +77,9 @@ ins_cards <- function(go = FALSE) {
           span(span(class = "accent-text", "2. Search spike"), " (Data 2)")),
       div(class = "ins-q", "Is interest suddenly rising?"),
       div(class = "ins-row",
-        div(class = "ins-small", sprintf("Toilet paper, spring 2020: %dx bigger than any other surprise in 10 years.", d2_x("TOILET_PAPER"))),
+        div(class = "ins-small", sprintf("Toilet paper, spring 2020: %dx bigger than any other surprise in 11 years.", d2_x("TOILET_PAPER"))),
         ins_bars()),
-      btn("home_story_data2", "Data 2 · 10 years of searches")),
+      btn("home_story_data2", "Data 2 · 11 years of searches")),
     div(class = "ins-card",
       div(class = "ins-head", icon("people-carry-box"),
           span(span(class = "accent-text", "3. What to do"), " (Insight)")),
@@ -125,7 +125,7 @@ insight_ui <- function() {
           tags$table(class = "table mb-0",
             tags$thead(tags$tr(tags$th(""), tags$th("Data 1 (reviews)"), tags$th(class = "accent-text", "Data 2 (searches)"))),
             tags$tbody(
-              d2_row("Series", "Weekly share of negative reviews, 2018-2021", "Monthly Google searches, 2016-2025"),
+              d2_row("Series", "Weekly share of negative reviews, 2018-2021", "Monthly averages of weekly Google searches, 2015-2025"),
               d2_row("Role of Google Trends", "Only a calendar: when did the spike start?", "The thing we analyse"),
               d2_row("How seasons are removed", "Seasonal difference: 2020 minus the same weeks of 2019", "STL: estimate the season and take it out"),
               d2_row("What we look at", "Before / during / after the spike, tested", "The remainder: how big was the surprise?"),
@@ -148,12 +148,17 @@ insight_ui <- function() {
                                      "Neither, an everyday item (like cups)" = "Steady"),
                          selected = "Stockpile")),
           div(class = "plan-step", span(class = "plan-no", "2"),
-            sliderInput("insight_plan_z", info_label("How unusual is this week's search? (z)",
-                        "Same scale as the clue chart: cups reached 2, puzzles 7, toilet paper 53 in spring 2020."),
-                        min = 0, max = 60, value = 20, step = 1)),
+            # 숫자(z) 대신 쉬운 말 3단계 (2026-12-04 지우: 소비자는 z 를 모름). 안에서는 2020년 실제 z 로 바꿔 씀
+            #   평소 수준 = 컵(z 2) / 눈에 띄게 높음 = 퍼즐(z 7) / 처음 보는 수준 = 휴지(z 53). 규칙은 그대로 z >= 3
+            radioButtons("insight_plan_level", info_label("How high are this week's searches?",
+                         "Compare this week's Google searches with the same weeks of past years (Google Trends is free)."),
+                         choices = c("About the same as usual (like cups in 2020)" = "2",
+                                     "Clearly higher than usual (like puzzles in 2020)" = "7",
+                                     "Never seen before (like toilet paper in 2020)" = "53"),
+                         selected = "53")),
           div(class = "plan-step", span(class = "plan-no", "3"),
             radioButtons("insight_plan_usual", info_label("Does it often jump anyway?",
-                         "Seasons or fashion trends. In 10 years of Google Trends, toilet paper and wipes never jumped like 2020, while cups jumped more in a later fashion trend."),
+                         "Seasons or fashion trends. In 11 years of Google Trends, toilet paper and wipes never jumped like 2020, while cups jumped more in a later fashion trend."),
                          choices = c("No, it is usually steady" = "no", "Yes, seasons or trends move it" = "yes"))),
           div(class = "plan-step", span(class = "plan-no", "4"),
             dateInput("insight_plan_date", "Searches started jumping on", value = as.Date("2026-12-08"))),
@@ -166,17 +171,11 @@ insight_ui <- function() {
           # 먼저 할 일이 어떻게 정해지는지 (규칙 + 한 상품 빼고 확인), 접어 둠
           accordion(open = FALSE, class = "mb-3",
             accordion_panel("How is the first job decided? (rules + a check)", icon = icon("list-check"),
-              p(strong("Not a machine-learning model: "), "three if-then rules made from the 2020 results in Data 1. ",
-                "With only 6 products and one event, a trained model would just memorise them."),
-              tags$ol(class = "mb-2",
-                tags$li(strong("Did searches jump enough? "), "If z is below 3, the job is ", strong("Keep watching"),
-                        ". Blankets (z = 3) and cups (z = 2) jumped this little in 2020. The cut-off 3 is our choice."),
-                tags$li(strong("Which kind of product? "), "Look at the extra rise in negative reviews compared with everyday goods (blankets, cups):",
-                  tags$ul(
-                    tags$li("5 pts or more ", em("during"), " the 4-week jump: complaints come right away -> ", strong("Quality")),
-                    tags$li("otherwise, 5 pts or more ", em("5-16 weeks after"), ": complaints come later, about stock and delivery -> ", strong("Supply")),
-                    tags$li("everyday goods are the comparison group -> ", strong("Neither")))),
-                tags$li(strong("Does it often jump anyway? "), "If yes, the job stays the same, but you first check that this jump is bigger than usual (Data 2).")),
+              # 먼저 할 일이 정해지는 순서 (흐름도). 지금 입력이 지나가는 길만 주황으로 (output$insight_plan_flow)
+              p(class = "mb-2", "Your product goes down the questions until it reaches a job. ",
+                span(class = "accent-text", "Orange = the path for your inputs."),
+                " Numbers = extra rise in negative reviews compared with everyday goods (blankets, cups) in 2020."),
+              uiOutput("insight_plan_flow"),
               p(strong("Check: leave one product out. "),
                 "Each product is judged only by the other product in its group. Does that give the same first job as its own numbers?"),
               uiOutput("insight_plan_check_sum"),
@@ -210,7 +209,7 @@ insight_server <- function(input, output, session) {
   plan_weeks <- data.frame(phase = c("pre8", "spike4", "post5_16", "post17_30"),
                            from = c(-8, 0, 4, 16), to = c(0, 4, 16, 30))
   plan <- eventReactive(input$insight_plan_go, {
-    list(type = input$insight_plan_type, z = input$insight_plan_z,
+    list(type = input$insight_plan_type, z = as.numeric(input$insight_plan_level),
          usual = input$insight_plan_usual, date = input$insight_plan_date)
   }, ignoreNULL = FALSE)
   # 내 상품 종류에서 부정 리뷰가 가장 많이 늘었던 기간 (급증 전 8주는 제외) = 불만 최고점
@@ -224,7 +223,7 @@ insight_server <- function(input, output, session) {
   output$insight_plan_first <- renderUI({
     x <- plan()
     f <- if (x$z < 3) list("Keep watching", "No rush yet",
-           c(sprintf("This week's jump is small (z = %d, below 3), like cups in 2020.", x$z),
+           c("Searches are about the same as usual, like cups in 2020.",
              "Check again next week before buying extra stock or adding checks."))
       else switch(x$type,
         "Stockpile" = list("Supply", "Secure stock first",
@@ -272,6 +271,57 @@ insight_server <- function(input, output, session) {
       theme(axis.title = element_text(size = 15, face = "bold", color = ink),
             axis.text = element_text(size = 13, color = ink))
   }, bg = "transparent")
+  # 먼저 할 일 흐름도: 질문 4개를 위에서 아래로, 지금 입력이 지나가는 길만 .on (주황)
+  #   1. 검색이 평소보다 확실히 높은가 (z >= 3)?  아니면 Keep watching
+  #   2. 생활용품(Steady)?  맞으면 Neither
+  #   3. 급증 4주 동안 평소 상품보다 +5 pts 이상?  맞으면 Quality
+  #   4. 5~16주 뒤 +5 pts 이상?  맞으면 Supply, 아니면 Unclassified
+  #   그다음 모든 결과가 Data 2 확인(자주 튀는 상품일 때만) -> 한 상품 빼고 확인 -> 최종 할 일
+  output$insight_plan_flow <- renderUI({
+    x <- plan()
+    extra <- function(ph) {                          # 내 상품 종류가 평소 상품보다 더 오른 정도 (pts)
+      m <- plan_means
+      m$diff[m$group == x$type & m$phase == ph] - m$diff[m$group == "Steady" & m$phase == ph]
+    }
+    s4 <- extra("spike4"); p5 <- extra("post5_16")
+    q1 <- x$z >= 3
+    q2 <- x$type == "Steady"
+    q3 <- s4 >= 5
+    q4 <- p5 >= 5
+    # 지나간 질문 / 도착한 결과
+    v <- c(TRUE, q1, q1 && !q2, q1 && !q2 && !q3)
+    job <- if (!q1) "Keep watching" else if (q2) "Neither" else if (q3) "Quality" else if (q4) "Supply" else "Unclassified"
+    on <- function(cond) if (isTRUE(cond)) "on" else ""
+    pts <- function(v) sprintf("your kind: %+.1f pts", v)
+    row <- function(no, q, sub, visited, side, res, reached) div(class = "fl-row",
+      div(class = paste("fl-q", on(visited)), span(class = "fl-no", no), q,
+          if (!is.null(sub) && visited) span(class = "fl-sub", sub)),
+      div(class = paste("fl-lab", on(reached)), side),
+      div(class = paste("fl-res", on(reached)), res))
+    down <- function(lab, cond) div(class = paste("fl-down", on(cond)), lab)
+    tagList(
+      row("1", "Searches clearly higher than usual?", "clearly higher = z \u2265 3 in the Data 1 clue chart", v[1], "No \u2192", "Keep watching", !q1),
+      down("Yes \u2193", v[2]),
+      row("2", "Everyday good?", NULL, v[2], "Yes \u2192", "Neither", v[2] && q2),
+      down("No \u2193", v[3]),
+      row("3", "Negative reviews +5 pts during the 4-week jump?", pts(s4), v[3], "Yes \u2192", "Quality", v[3] && q3),
+      down("No \u2193", v[4]),
+      div(class = "fl-row",
+        div(class = paste("fl-q", on(v[4])), span(class = "fl-no", "4"), "+5 pts 5-16 weeks after?",
+            if (v[4]) span(class = "fl-sub", pts(p5))),
+        div(div(class = paste("fl-lab", on(v[4] && q4)), "Yes \u2192"), div(class = paste("fl-lab mt-2", on(v[4] && !q4)), "No \u2192")),
+        div(div(class = paste("fl-res", on(v[4] && q4)), "Supply"), div(class = paste("fl-res mt-2", on(v[4] && !q4)), "Unclassified"))),
+      div(class = "fl-after",
+        div(class = paste("fl-step", on(x$usual == "yes" && job %in% c("Quality", "Supply"))),
+            strong("Data 2: check usual variation"),
+            span(class = "fl-sub", if (x$usual == "yes") "often jumps: confirm this jump is bigger than usual" else "usually steady: nothing to check")),
+        span(class = "fl-arr", "\u2192"),
+        div(class = "fl-step on", strong("Leave-one-product-out check"),
+            span(class = "fl-sub", sprintf("same job for %d of %d products", sum(plan_check$Same == "yes"), nrow(plan_check)))),
+        span(class = "fl-arr", "\u2192"),
+        div(class = "fl-step on fl-final", span(class = "fl-sub", "Final first job"), strong(job))))
+  })
+
   # 한 상품 빼고 확인: 상품마다 '평소 상품(담요, 컵)보다 더 오른 정도'로 먼저 할 일을 정하고,
   # 같은 그룹의 다른 상품 하나만 보고 정한 것과 같은지 비교 (데이터가 고정이라 앱이 켜질 때 한 번만 계산)
   plan_job <- function(spike, post) if (spike >= 5) "Quality" else if (post >= 5) "Supply" else "Neither"

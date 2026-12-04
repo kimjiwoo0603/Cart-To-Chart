@@ -1,0 +1,17 @@
+"model","category","accuracy"
+"kNN-5 (current)","Boots",0.93
+"kNN-5 (current)","Sandals",0.54
+"kNN-5 (current)","Shoes",0.704
+"kNN-5 (current)","Slippers",0.742
+"LDA","Boots",0.834
+"LDA","Sandals",0.63
+"LDA","Shoes",0.688
+"LDA","Slippers",0.668
+"Logistic regression","Boots",0.882
+"Logistic regression","Sandals",0.61
+"Logistic regression","Shoes",0.702
+"Logistic regression","Slippers",0.68
+"MLP (neural network)","Boots",0.91
+"MLP (neural network)","Sandals",0.682
+"MLP (neural network)","Shoes",0.712
+"MLP (neural network)","Slippers",0.748

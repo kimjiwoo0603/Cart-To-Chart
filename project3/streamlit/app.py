@@ -50,7 +50,7 @@ DASH = "-" * 38
 ITEMS = [("Entrance", "Entrance", "Today's receipt and specials", ":material/storefront:"),
          ("PCA", "01  Shoes · PCA", "4,096 pixels become a few numbers.", ":material/footprint:"),
          ("Data 1", "02  Reviews · Data 1", "When and why reviews turn negative after a search spike.", ":material/reviews:"),
-         ("Data 2", "03  Searches · Data 2", "Is this search spike truly unusual? 10 years, STL.", ":material/search_insights:"),
+         ("Data 2", "03  Searches · Data 2", "Is this search spike truly unusual? 11 years, STL.", ":material/search_insights:"),
          ("Insight", "04  Insight", "Our final insight, and a toy to plan for a spike.", ":material/lightbulb:"),
          ("AI", "05  Checkout · AI", "How we used AI, honestly.", ":material/point_of_sale:")]
 
@@ -75,8 +75,8 @@ def today_receipt():
         line("    Amazon reviews", "553,604"),
         line("    word columns (p > n)", "73,550"),
         "03  SEARCHES (DATA 2)",
-        line("    months of Google Trends", "120"),
-        line("    toilet paper 2020 surprise", "32x"),
+        line("    months of Google Trends", "132"),
+        line("    toilet paper 2020 surprise", f"{round(eot.stl_ratio().loc['TOILET_PAPER', 'ratio'])}x"),
         "04  INSIGHT (DATA 1 + DATA 2)",
         line("    early warning", "1-4 months"),
         "05  CHECKOUT (AI)",
@@ -618,16 +618,16 @@ def show(fig, key=None):
 
 # ============================================================
 # 02 Data 1  (남지원 · 김지우) — 리뷰 55만 개: 검색 급증 뒤 언제, 무엇에 대해 부정적이 되나
-# 탭: Your guess / Overview / Our analysis (6단계) / Try it yourself
+# 탭: Your guess / Overview / Our analysis (5단계) / Try it yourself
 # 숫자와 문장은 Shiny R/tab_data1.R 과 같다
 # ============================================================
-D1_STEPS = ["1. Question & data", "2. Measuring", "3. When?", "4. How much?", "5. About what?", "6. What we learned"]
+# (2026-12-04) "Question & data" 단계는 Your guess, Overview 와 겹쳐서 뺐음 (Shiny d1_steps 와 같음)
+D1_STEPS = ["1. Measuring", "2. When?", "3. How much?", "4. About what?", "5. What we learned"]
 D1_EXAMPLES = {
     "Complaint": "Two pieces were missing and the box was damaged. I was angry and disappointed, what a waste. I returned it.",
     "Praise": "Love this puzzle! Great quality, the pieces fit perfectly and my kids had so much fun.",
     "Mixed": "I was happy with how evenly the pan bakes, but the coating started peeling after a month. Disappointed."}
-D1_REG = ["Fun puzzle for the family, nice quality.", "Great puzzle, but one piece was missing.",
-          "The puzzle was fine but two pieces were missing."]
+D1_REG = "Great puzzle, but one piece was missing."   # Measuring 단계 예시 리뷰 1개 (탭에 바로 보임)
 CHOICES = list(eot.NAMES)          # 상품 코드 6개 (화면에는 eot.label 로 이름 + 그룹)
 pct = lambda x: f"{100 * x:.0f}%"
 
@@ -636,8 +636,8 @@ def page_data1():
     cart_nav("Data 1")
     tag = page_header("02", "REVIEWS · DATA 1", "Reviews",
                       "When Google searches for a product spike, do its reviews turn negative?")
-    price_tag(tag, "**not where the spike is biggest.** Hobby goods got more negative right away (quality); "
-                   "stockpile goods 5-16 weeks later (stock and delivery).")
+    price_tag(tag, "**A bigger search spike does not mean more complaints.** Hobby goods: right away, about the product. "
+                   "Stockpile goods: 5-16 weeks later, about buying it (stock and delivery).")
     d = eot.load()
     guess, overview, analysis, try_it = st.tabs(["Your guess", "Overview", "Our analysis", "Try it yourself"])
 
@@ -671,23 +671,32 @@ def page_data1():
     # ---- 1. Overview: 한눈에 보는 결론 ----
     with overview:
         answer_block("When Google searches for a product spike, do its reviews turn negative?",
-                     "Yes, but not where the spike is biggest. How the product is used decides when, and about what.",
+                     "A bigger search spike does not mean more complaints. How people use the product decides "
+                     "when complaints come, and what they are about.",
                      "553,604 Amazon reviews of 6 household products, July 2018 - December 2021, lined up with Google Trends.")
-        for col, (grp, pt, before, after, when, what) in zip(st.columns(2), [
-                ("Stay-home hobby goods", "PUZZLES", "25%", "36%", "Right away", "The product: missing pieces, poor quality"),
-                ("Stockpile goods", "TOILET_PAPER", "33%", "46%", "5-16 weeks later",
-                 "Buying: out of stock, late delivery, substitute brands")]):
+        # 카드: When / About 를 크게, 부정 비율은 작은 한 줄 (2026-12-04 지우 요청)
+        for col, (grp, pt, before, after, when, what, detail) in zip(st.columns(2), [
+                ("Stay-home hobby goods", "PUZZLES", "25%", "36%", "Right away", "The product itself",
+                 "missing pieces, poor quality"),
+                ("Stockpile goods", "TOILET_PAPER", "33%", "46%", "5-16 weeks later", "Buying it",
+                 "out of stock, late delivery, unknown substitute brands")]):
             with col.container(border=True):
                 st.badge(grp, color="orange" if "hobby" in grp else "gray")
-                m1, m2 = st.columns(2)
-                m1.metric(f"{eot.NAMES[pt]}: negative reviews", after, f"from {before} in 2019", delta_color="off")
-                m2.markdown(f":orange[**When**]  \n{when}  \n:orange[**About**]  \n{what}")
+                m1, m2 = st.columns([1, 1.3])
+                with m1:
+                    st.caption("WHEN")
+                    st.markdown(f"### :orange[{when}]")
+                with m2:
+                    st.caption("ABOUT")
+                    st.markdown(f"### {what}")
+                    st.caption(detail)
+                st.caption(f"{eot.NAMES[pt]} negative reviews: {before} in 2019 -> {after} in 2020 (same weeks)")
                 show(eot.week_chart(d, [pt], h=220, peak=True), key=f"mini_{pt}")
         st.markdown(":gray[**How:** find each product's spring 2020 search spike, compare with the same weeks a year "
                     "earlier, classify every review with our classifier, test it, and recheck in winter 2020.]")
         st.page_link(PAGES["Insight"], label="Make a plan for your product (Insight toy)", icon=":material/checklist:")
 
-    # ---- 2. Our analysis: 6단계, 한 번에 한 단계 ----
+    # ---- 2. Our analysis: 5단계, 한 번에 한 단계 ----
     with analysis:
         if "d1_step" not in st.session_state:
             st.session_state.d1_step = D1_STEPS[0]
@@ -715,23 +724,6 @@ def page_data1():
 def analysis_step(d, step):
     """Our analysis 의 한 단계 그리기. 단계마다: 어떻게 했나 -> 그래프 -> 배운 것."""
     if step == D1_STEPS[0]:
-        how("Reviews: all 553,604 reviews of six products, July 2018 - December 2021 (Amazon Reviews 2023).",
-            "Spike: the 4 weeks after each product's biggest Google search jump in spring 2020.")
-        left, right = st.columns([7, 5])
-        with left.container(border=True):
-            st.markdown("**How much did Google searches jump in spring 2020?**")
-            show(eot.clue_chart(d, colored=True), key="a_search")
-            st.caption("z = how unusual the jump was (standard deviations above the same weeks of 2016-2019).")
-        with right.container(border=True):
-            st.markdown("**Three kinds of products**")
-            for icon, name, prods, words in [("inventory_2", "Stockpile", "Toilet paper, Wipes", "Panic buying · Stored at home"),
-                                             ("extension", "Stay-home hobby", "Puzzles, Baking pan", "Used for hours · Lockdown hobby"),
-                                             ("coffee", "Steady", "Blanket, Cup", "Little change · Baseline")]:
-                st.markdown(f":orange[:material/{icon}:] **{name}**  ·  {prods}  \n:gray[{words}]")
-        learned("Search shocks differed hugely: toilet paper z = 53, puzzles z = 7, cups z = 2.",
-                "Question: does a bigger search shock mean more unhappy buyers?")
-
-    elif step == D1_STEPS[1]:
         how("Goal: tell which reviews are negative without reading half a million of them.",
             "Main tool: our own classifier. Two ready-made tools are only baselines.")
         with st.container(border=True):
@@ -741,10 +733,17 @@ def analysis_step(d, step):
                         ":orange[:material/balance:] **2. Weigh the words** · each of 73,550 words and word pairs gets a weight "
                         "(more columns than reviews, p > n)  \n"
                         ":orange[:material/check:] **3. Decide** · add up the weights -> chance of 1-2 stars; above 50% = negative")
-            ex = "Returned it. Two pieces were not in the box."
-            p, _, w = eot.score(ex)
-            st.code(f'"{ex}"\n' + "   ".join(f"{t} {c:+.1f}" for t, c in w["contrib"].head(3).items())
-                    + f"\nchance {100 * p:.0f}%  ->  negative", language=None)
+            # 예시 리뷰 하나를 바로 보여 줌 (예전엔 펼쳐 보기 안 + 고르기 3개)
+            st.markdown(f'**Example:** :orange["{D1_REG}"]')
+            steps, curve, z, p, w = eot.reg_charts(D1_REG)
+            a, b = st.columns([7, 5])
+            with a:
+                show(steps, key="reg_steps")
+            with b:
+                show(curve, key="reg_curve")
+            c = w["contrib"]
+            st.markdown(f"'{c.idxmax()}' pushes the score up ({c.max():+.1f}), '{c.idxmin()}' pulls it down ({c.min():+.1f}). "
+                        f"The total becomes a {100 * p:.0f}% chance of 1-2 stars: above 50%, so this review counts as negative.")
             st.markdown("#### :orange[Finds 8 in 10 negative reviews (F1 0.84)]")
         left, right = st.columns(2)
         with left.container(border=True):
@@ -754,23 +753,10 @@ def analysis_step(d, step):
         with right.container(border=True, height="stretch"):
             st.markdown("**Baselines (ready-made tools)**")
             st.markdown(":material/menu_book: **VADER: a word dictionary**  \n"
-                        ":gray[Gives the review above 0 points (no dictionary word) -> missed]")
+                        ":gray[Misses reviews with no feeling words, e.g. \"Two pieces were not in the box.\" scores 0]")
             st.markdown(":material/smart_toy: **LLM: Mistral-7B, asked (not trained)**  \n"
                         ":gray[Names the emotion in each review; careful but misses most negatives]")
             st.caption("Both were right when they flagged a review, but missed 6 in 10.")
-        with st.expander("Inside the classifier: how one review becomes a chance (logistic regression)",
-                         icon=":material/calculate:"):
-            text = st.radio("Example", D1_REG, index=1, label_visibility="collapsed")
-            steps, curve, z, p, _ = eot.reg_charts(text)
-            a, b = st.columns([7, 5])
-            with a:
-                show(steps, key="reg_steps")
-            with b:
-                show(curve, key="reg_curve")
-            st.markdown(f"Total score **{z:+.1f}** -> chance of 1-2 stars **:orange[{100 * p:.0f}%]** -> "
-                        + ("**counted as negative**" if p > .5 else "not negative"))
-            st.caption("Left: start at the intercept, each word adds TF-IDF x weight. "
-                       "Right: the logistic curve turns the total into a chance.")
         with st.expander("Words the classifier relies on most", icon=":material/text_fields:"):
             show(eot.words_chart(d), key="words")
             st.caption("Orange words push a review towards 1-2 stars, grey words away from it.")
@@ -798,7 +784,7 @@ def analysis_step(d, step):
         learned("Our classifier finds twice as many negative reviews as the baselines.",
                 "From here on, negative review = classifier chance above 50%.")
 
-    elif step == D1_STEPS[2]:
+    elif step == D1_STEPS[1]:
         how("Each week's share of negative reviews: 2020 (orange) laid over the same weeks of 2019 (grey).",
             "Same weeks = seasons cancel out. A gap = something changed in 2020.")
         with st.container(border=True):
@@ -826,20 +812,20 @@ def analysis_step(d, step):
         learned("Hobby goods rose right away. Stockpile goods rose about a month later.",
                 "Blankets and cups rose a little: everyone was slightly more negative in 2020.")
 
-    elif step == D1_STEPS[3]:
-        how("Periods: 8 weeks before, the 4-week spike, 5-16 and 17-30 weeks after. 2020 vs 2019 in each.",
-            "Is it more than luck? A test per product (24 tests, so Holm-corrected) and a regression against blankets and cups.")
+    elif step == D1_STEPS[2]:
+        how("We split time into periods (before, during and after the spike) and compared 2020 with 2019 in each.",
+            "Is it more than luck? Each change must pass a test. We ran 24 tests, so the bar is stricter (Holm correction).")
         opts = list(eot.PHASES) + ["winter"]
         phase = st.pills("Period (weeks from the start of each product's spike)", opts, default="spike4",
                                      format_func=lambda p: eot.PHASES.get(p, "Winter 2020 recheck"),
                                      help="8 weeks before checks that the lines were parallel before the spike.") or "spike4"
-        a, b = st.columns([7, 5])
-        with a.container(border=True):
+        with st.container(border=True):
             st.markdown("**Negative reviews: 2019 (grey) -> 2020 (orange)**")
             show(eot.dumbbell(d, phase), key="dumb")
             st.caption("* = more than luck (significant after Holm correction).")
-        with b.container(border=True):
-            st.markdown("**Extra rise compared with blankets and cups**")
+        # 통계 자세히 (펼쳐 보기): 평소 상품 대비 회귀 + Holm 보정
+        with st.expander("Compared with blankets and cups", icon=":material/bar_chart:"):
+            st.caption("Everyone was a bit more negative in 2020, so we take out the rise of blankets and cups (logistic regression).")
             show(eot.or_chart(d, phase), key="or")
             st.caption("Above 1 = rose more than blankets and cups. Bars = 95% CI.")
         with st.expander("What is the Holm correction?", icon=":material/balance:"):
@@ -851,12 +837,10 @@ def analysis_step(d, step):
             a.caption("Winter recheck = a separate set of 6 tests (first bar 0.05 / 6).")
             b.caption("The six products for the period chosen above. Rank = place among all the tests.")
             b.dataframe(eot.holm_table(d, phase), hide_index=True, width="stretch")
-        learned("Hobby goods rose 1.4 times more than the baseline during the spike. Stockpile goods caught up 5-16 weeks later.",
-                "Spike: puzzles 25% -> 36%, baking pans 13% -> 22%, toilet paper 36% -> 38% (not significant).",
-                "5-16 weeks after: toilet paper 33% -> 46%, wipes 18% -> 33%.",
-                "Winter 2020: hobby goods again 1.2 times more (p = .017). Not a one-off.")
+        learned("It is more than luck: hobby goods during the spike, stockpile goods 5-16 weeks later.",
+                "It still holds after removing the general 2020 mood (blankets and cups), and again in winter 2020.")
 
-    elif step == D1_STEPS[4]:
+    elif step == D1_STEPS[3]:
         how("Topic word lists (e.g. 'missing piece', 'out of stock', 'shipping', 'covid'): "
             "how many reviews mention each, 2020 vs 2019.")
         four = ["PUZZLES", "BAKING_PAN", "TOILET_PAPER", "SURFACE_CLEANING_WIPE"]
@@ -1008,7 +992,7 @@ def d1_try():
 
 
 # ============================================================
-# 03 Data 2  (김다빈) — 10년 구글 검색량 + STL: 2020년 봄 급증은 정말 특이했나
+# 03 Data 2  (김다빈, 정세은) — 11년(2015-2025) 구글 검색량 + STL: 2020년 봄 급증은 정말 특이했나
 # STL 결과는 Shiny(R stl, s.window = 7, robust) 에서 계산해 저장한 파일을 읽음 -> 두 앱 숫자 동일
 # ============================================================
 def page_data2():
@@ -1018,11 +1002,14 @@ def page_data2():
     when = lambda pt: f"{pd.Timestamp(r.loc[pt, 'other_month']):%b %Y}"
     tag = page_header("03", "SEARCHES · DATA 2", "Searches", "Was the spring 2020 search spike really unusual?")
     price_tag(tag, f"for toilet paper (**{x('TOILET_PAPER')}x**) and wipes (**{x('SURFACE_CLEANING_WIPE')}x**), "
-                   "nothing like it in 10 years. For cups and blankets, other trends were bigger.")
+                   "nothing like it in 11 years. For cups and blankets, other trends were bigger.")
     answer_block("Was the spring 2020 search spike really unusual?",
-                 f"Only for stockpile goods: toilet paper {x('TOILET_PAPER')}x and wipes {x('SURFACE_CLEANING_WIPE')}x "
-                 "bigger than any other surprise in 10 years.",
-                 "Google Trends, US, monthly, Jan 2016 - Dec 2025, 6 keywords (not used in Project 2). "
+                 f"Far bigger for stockpile goods: toilet paper {x('TOILET_PAPER')}x and wipes {x('SURFACE_CLEANING_WIPE')}x "
+                 "any other surprise in 11 years (hobby goods only "
+                 f"{min(r.loc['PUZZLES', 'ratio'], r.loc['BAKING_PAN', 'ratio']):.0f}-"
+                 f"{max(r.loc['PUZZLES', 'ratio'], r.loc['BAKING_PAN', 'ratio']):.0f}x).",
+                 "Google Trends, Jan 2015 - Dec 2025, 6 products, 132 months each. Monthly averages of weekly indices "
+                 "(not used in Project 2). "
                  "STL splits each series into trend + season + remainder; the remainder is the surprise.")
     with st.container(border=True):
         a, b = st.columns([5, 7])
@@ -1032,10 +1019,10 @@ def page_data2():
     with left.container(border=True):
         st.markdown("**STL: searches = trend + season + remainder**")
         show(eot.stl_chart(pt), key="stl")
-        st.caption("Search interest 0-100 (100 = the product's busiest month in 10 years). Each panel has its own scale.")
+        st.caption("Monthly averages of weekly search-interest indices (0-100 scale). Each panel has its own scale.")
     with right.container(border=True, height="stretch"):
         st.markdown("**How to read it**")
-        for icon, t, n in [("show_chart", "Data", "what Google reports each month"),
+        for icon, t, n in [("show_chart", "Data", "monthly average of weekly search-interest indices"),
                            ("trending_up", "Trend", "the slow change over years (a smooth curve through the data)"),
                            ("autorenew", "Season", "the pattern that repeats every 12 months, e.g. blankets every winter"),
                            ("bolt", "Remainder", "what is left = the surprise. Big spikes here are not explained by trend or season")]:
@@ -1062,11 +1049,11 @@ def page_data2():
         st.caption("Biggest STL remainder in March-June 2020 divided by the biggest remainder in any other year. "
                    "Above 1 = 2020 was the biggest.")
     with right.container(border=True, height="stretch"):
-        st.markdown(":orange[:material/lightbulb: **WHAT DID YOU LEARN**]  \n**Only stockpile goods had a once-in-10-years shock.**")
+        st.markdown(":orange[:material/lightbulb: **WHAT DID YOU LEARN**]  \n**Stockpile goods had a once-in-11-years shock.**")
         st.markdown(f"- Toilet paper {x('TOILET_PAPER')}x and wipes {x('SURFACE_CLEANING_WIPE')}x any other year: "
                     "normal seasons could not have warned anyone.\n"
                     f"- Puzzles ({r.loc['PUZZLES', 'ratio']:.1f}x) and baking pans ({r.loc['BAKING_PAN', 'ratio']:.1f}x): "
-                    f"2020 was the biggest, but other years came close ({when('PUZZLES')}, {when('BAKING_PAN')}).\n"
+                    f"2020 was the biggest, but far smaller than stockpile goods ({when('PUZZLES')}, {when('BAKING_PAN')}).\n"
                     f"- Cups and blankets: another month surprised more ({when('DRINKING_CUP')}, {when('BLANKET')}), "
                     "so 2020 was not special for them.\n"
                     "- So a jump means most in a product that is usually quiet.")
@@ -1086,8 +1073,8 @@ def insight_cards(go=False):
          ":gray-badge[Hobby goods] Right away (25% -> 36%)  \n\n:gray-badge[Stockpile goods] 5-16 weeks later (33% -> 46%)",
          "schedule", "Data 1", "Data 1 · 553,604 reviews"),
         ("query_stats", "2. Search spike", "Data 2", "Is interest suddenly rising?",
-         f"Toilet paper, spring 2020: **:orange[{tp}x]** bigger than any other surprise in 10 years.",
-         "trending_up", "Data 2", "Data 2 · 10 years of searches"),
+         f"Toilet paper, spring 2020: **:orange[{tp}x]** bigger than any other surprise in 11 years.",
+         "trending_up", "Data 2", "Data 2 · 11 years of searches"),
         ("inventory_2", "3. What to do", "Insight", "Be ready in advance!",
          ":orange[:material/check_circle:] Check product quality  \n:orange[:material/check_circle:] Secure stock  \n"
          ":orange[:material/check_circle:] Plan delivery schedule",
@@ -1138,7 +1125,7 @@ def page_insight():
                 "Data 1 (reviews)": ["Weekly share of negative reviews, 2018-2021", "Only a calendar: when did the spike start?",
                                      "Seasonal difference: 2020 minus the same weeks of 2019",
                                      "Before / during / after the spike, tested", "What happened AFTER the spike?"],
-                "Data 2 (searches)": ["Monthly Google searches, 2016-2025", "The thing we analyse",
+                "Data 2 (searches)": ["Monthly averages of weekly Google searches, 2015-2025", "The thing we analyse",
                                       "STL: estimate the season and take it out", "The remainder: how big was the surprise?",
                                       "Was the spike itself unusual?"]}).set_index(""))
 
@@ -1158,12 +1145,16 @@ def page_insight():
                     "Stay-home hobby": "They use it for hours at home (like puzzles)",
                     "Steady": "Neither, an everyday item (like cups)"}.get, label_visibility="collapsed")
                 st.space("small")
-                st.markdown(":orange[**2**]  ·  **How unusual is this week's search? (z)**",
-                            help="Same scale as the Data 1 clue chart: cups reached 2, puzzles 7, toilet paper 53 in spring 2020.")
-                z = st.slider("z", 0, 60, 20, label_visibility="collapsed")
+                # 숫자(z) 대신 쉬운 말 3단계. 안에서는 2020년 실제 z 로 바꿔 씀 (컵 2 / 퍼즐 7 / 휴지 53), 규칙은 그대로 z >= 3
+                st.markdown(":orange[**2**]  ·  **How high are this week's searches?**",
+                            help="Compare this week's Google searches with the same weeks of past years (Google Trends is free).")
+                z = st.radio("How high are this week's searches?", [2, 7, 53], index=2, label_visibility="collapsed",
+                             format_func={2: "About the same as usual (like cups in 2020)",
+                                          7: "Clearly higher than usual (like puzzles in 2020)",
+                                          53: "Never seen before (like toilet paper in 2020)"}.get)
                 st.space("small")
                 st.markdown(":orange[**3**]  ·  **Does it often jump anyway?**",
-                            help="In 10 years of Google Trends, toilet paper and wipes never jumped like 2020, "
+                            help="In 11 years of Google Trends, toilet paper and wipes never jumped like 2020, "
                                  "while cups jumped more in a later fashion trend.")
                 usual = st.radio("Does it often jump anyway?", ["no", "yes"], label_visibility="collapsed",
                                  format_func={"no": "No, it is usually steady", "yes": "Yes, seasons or trends move it"}.get)
@@ -1197,18 +1188,11 @@ def page_insight():
                     st.caption("vs the same weeks one year earlier")
             # 먼저 할 일이 어떻게 정해지는지 (규칙 + 한 상품 빼고 확인), 접어 둠
             with st.expander("How is the first job decided? (rules + a check)", icon=":material/checklist_rtl:"):
-                st.markdown("**Not a machine-learning model:** three if-then rules made from the 2020 results in Data 1. "
-                            "With only 6 products and one event, a trained model would just memorise them.")
-                st.markdown(
-                    "1. **Did searches jump enough?** If z is below 3, the job is **Keep watching**. Blankets (z = 3) and "
-                    "cups (z = 2) jumped this little in 2020. The cut-off 3 is our choice.\n"
-                    "2. **Which kind of product?** Look at the extra rise in negative reviews compared with everyday goods "
-                    "(blankets, cups):\n"
-                    "    - 5 pts or more *during* the 4-week jump: complaints come right away → **Quality**\n"
-                    "    - otherwise, 5 pts or more *5-16 weeks after*: complaints come later, about stock and delivery → **Supply**\n"
-                    "    - everyday goods are the comparison group → **Neither**\n"
-                    "3. **Does it often jump anyway?** If yes, the job stays the same, but you first check that this jump "
-                    "is bigger than usual (Data 2).")
+                # 먼저 할 일이 정해지는 순서 (흐름도): 지금 입력이 지나가는 길만 주황 (eot.plan_flow)
+                st.markdown("Your product goes down the questions until it reaches a job. "
+                            ":orange[Orange = the path for your inputs.] Numbers = extra rise in negative reviews "
+                            "compared with everyday goods (blankets, cups) in 2020.")
+                st.plotly_chart(eot.plan_flow(kind, z, usual), config={"staticPlot": True})
                 chk = eot.plan_check()
                 st.markdown("**Check: leave one product out.** Each product is judged only by the other product in its "
                             "group. Does that give the same first job as its own numbers?  \n"

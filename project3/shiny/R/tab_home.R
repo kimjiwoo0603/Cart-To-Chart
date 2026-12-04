@@ -60,7 +60,7 @@ home_ui <- function(pca) {
       card_header("Aisles"),
       aisle("01", "PCA", "How can 34 numbers describe a shoe photo and find look-alikes?", "home_go_pca"),
       aisle("02", "Data 1", "When searches for a product spiked in 2020, did its reviews turn more negative, and why?", "home_go_data1"),
-      aisle("03", "Data 2", "Was the 2020 search spike really unusual? 10 years of Google searches, split by STL.", "home_go_data2"),
+      aisle("03", "Data 2", "Was the 2020 search spike really unusual? 11 years of Google searches, split by STL.", "home_go_data2"),
       aisle("04", "Insight", "Our final insight, and a toy to plan for a spike.", "home_go_insight_aisle"),
       aisle("05", "AI", "What did AI do, what did we do, and what did we learn?", "home_go_ai")),
 

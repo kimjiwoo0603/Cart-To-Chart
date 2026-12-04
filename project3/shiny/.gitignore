@@ -9,6 +9,10 @@ data/*
 !data/category_accuracy.csv
 # Explain PCA 3단계 PC1 vs 사진 밝기 (build/build_photo_brightness.R 결과, 작은 파일)
 !data/photo_brightness.csv
+# Explain PCA 7단계 거리 한계·모델 비교 (build/build_model_compare.R 결과, 작은 파일)
+!data/model_*.csv
+# Explain PCA 8단계 회전 실험 (build/build_rotation.R 결과, 작은 파일)
+!data/rotation_*.csv
 *.rds
 
 # R / RStudio
