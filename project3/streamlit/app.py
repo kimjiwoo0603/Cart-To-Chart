@@ -1238,25 +1238,29 @@ def page_insight():
 # 05 AI  (김지우) — 계산대
 # ============================================================
 def page_ai():
-    """Shiny 의 AI 탭과 같은 글 (ai_text.py). 윤리 선언 -> AI 와 우리 -> 각자 소감."""
+    """Shiny 의 AI 탭과 같은 글 (ai_text.py). Ethics -> What AI did and what you did -> Reflection -> Contribution."""
     cart_nav("AI")
     tag = page_header("05", "CHECKOUT · AI", "Checkout",
                       "How did we use AI, and what did we do ourselves?")
     price_tag(tag, "AI wrote first drafts and explained functions; we chose the data, checked every number and ran the apps.")
 
-    st.subheader("Ethics statement", divider="orange")
+    st.subheader("Ethics", divider="orange")
     with st.container(border=True):
         st.write(ai_text.ETHICS)
         st.caption(ai_text.SIGNED)
 
-    st.subheader("What AI did and what we did", divider="orange")
-    st.table(pd.DataFrame(ai_text.AI_TABLE).set_index("Tab"))   # 긴 글이 줄바꿈되도록 st.table
+    st.subheader("What AI did and what you did", divider="orange")
+    st.caption("A short summary for each tab, for both apps.")
+    st.table(pd.DataFrame(ai_text.AI_TABLE).set_index(["App", "Tab"]))   # 긴 글이 줄바꿈되도록 st.table
 
     st.subheader("Reflection", divider="orange")
     r = ai_text.REFLECTION
     for name, text in zip(r["Member"], r["Reflection"]):
-        with st.expander(f"**{name}**", expanded=False):
+        with st.expander(f"**{name}**", expanded=(text != ai_text.TBA)):
             st.write(text)
+
+    st.subheader("Contribution", divider="orange")
+    st.table(pd.DataFrame(ai_text.CONTRIBUTION).set_index("Member"))
     footer("AI")
 
 
