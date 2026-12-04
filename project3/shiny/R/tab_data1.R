@@ -312,8 +312,9 @@ data1_ui <- function() {
       nav_panel("Overview",
         # 큰 답 블록 (아이콘 칸 대신): 질문 -> 답 -> 데이터 한 줄
         answer_block("When Google searches for a product spike, do its reviews turn negative?",
-                     "A bigger search spike does not mean more complaints. How people use the product decides when complaints come, and what they are about.",
-                     "553,604 Amazon reviews of 6 household products, July 2018 - December 2021, lined up with Google Trends."),
+                     "A bigger search spike does not mean more complaints.",
+                     "553,604 Amazon reviews of 6 household products, July 2018 - December 2021, lined up with Google Trends.",
+                     sub = "How people use the product decides when complaints come, and what they are about."),
         layout_columns(col_widths = c(6, 6),
           d1_story_card("Stay-home hobby goods", "Puzzles", "25%", "36%",
                         "Right away", "The product itself", "missing pieces, poor quality",

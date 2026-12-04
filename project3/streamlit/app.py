@@ -575,10 +575,12 @@ def pca_ours():
 # ============================================================
 # 공통 조각 (Data 1, Data 2, Insight 에서 같이 씀)
 # ============================================================
-def answer_block(question, answer, note=None):
-    """큰 답 블록: 질문(작은 주황) -> 답(아주 큰 글씨) -> 한 줄 메모. 아이콘 칸 대신 (Shiny answer_block 과 같음)."""
+def answer_block(question, answer, note=None, sub=None):
+    """큰 답 블록: 질문(작은 주황) -> 답(아주 큰 글씨) -> (sub: 작은 글씨 한 줄) -> 한 줄 메모. Shiny answer_block 과 같음."""
     st.markdown(f":orange[**{question}**]")
     st.markdown(f"## {answer}")
+    if sub:
+        st.markdown(f"##### {sub}")
     if note:
         st.caption(note)
     st.divider()
@@ -671,9 +673,9 @@ def page_data1():
     # ---- 1. Overview: 한눈에 보는 결론 ----
     with overview:
         answer_block("When Google searches for a product spike, do its reviews turn negative?",
-                     "A bigger search spike does not mean more complaints. How people use the product decides "
-                     "when complaints come, and what they are about.",
-                     "553,604 Amazon reviews of 6 household products, July 2018 - December 2021, lined up with Google Trends.")
+                     "A bigger search spike does not mean more complaints.",
+                     "553,604 Amazon reviews of 6 household products, July 2018 - December 2021, lined up with Google Trends.",
+                     sub="How people use the product decides when complaints come, and what they are about.")
         # 카드: When / About 를 크게, 부정 비율은 작은 한 줄 (2026-12-04 지우 요청)
         for col, (grp, pt, before, after, when, what, detail) in zip(st.columns(2), [
                 ("Stay-home hobby goods", "PUZZLES", "25%", "36%", "Right away", "The product itself",
