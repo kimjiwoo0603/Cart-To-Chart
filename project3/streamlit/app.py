@@ -244,12 +244,16 @@ def pca_search():
     d = shoes.load()
     st.markdown("##### Can 34 PCA scores find shoes that look like a chosen photo, and guess its category?")
     # form: Search 를 눌렀을 때만 다시 계산 (Shiny 의 eventReactive 와 같은 역할)
+    # Photo source 는 form 밖: 고르는 즉시 화면이 바뀌어 고른 쪽 칸만 보임 (form 안 선택은 Search 전까지 반영 안 됨)
+    src = st.radio("Photo source", ["Catalogue", "Upload"], horizontal=True, key="pca_src",
+                   help="Catalogue searches exclude the selected shoe itself. Upload: one shoe on a plain background (JPG/PNG).")
     with st.form("search_form"):
         a, b, c, e = st.columns([3, 4, 3, 2], vertical_alignment="bottom")
-        src = a.radio("Photo source", ["Catalogue", "Upload"], horizontal=True,
-                      help="Catalogue searches exclude the selected shoe itself. Upload: one shoe on a plain background (JPG/PNG).")
-        cat_id = a.number_input("Catalogue id", 1, 2000, 1)
-        up = a.file_uploader("Upload a shoe photo", type=["jpg", "jpeg", "png"])
+        cat_id, up = 1, None
+        if src == "Catalogue":
+            cat_id = a.number_input("Catalogue id", 1, 2000, 1)
+        else:
+            up = a.file_uploader("Upload a shoe photo", type=["jpg", "jpeg", "png"])
         K = b.slider("Number of PCs (K)", 1, 100, shoes.BEST_K,
                      help="Each photo (4,096 pixels) is summarised by its first K PC scores. K = 34 gave the best leave-one-out accuracy.")
         method = c.selectbox("Distance", ["euclidean", "cosine"], format_func=str.title,
