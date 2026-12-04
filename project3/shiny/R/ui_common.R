@@ -54,6 +54,9 @@ ctc_theme <- bs_theme(
     /* 배경: 밝은 모드 연회색, 다크 모드 검정 */
     [data-bs-theme='light'] body { background-color: #F5F5F3; }
     [data-bs-theme='dark'] body { background-color: #0B0B0B; }
+    /* 카드가 아닌 상자(배너, Insight 3칸, 토이 결과)의 배경: 밝은 모드 흰색, 다크 모드 진회색 (2026-12-04 밝은 모드에서 글자가 안 보이던 문제) */
+    :root, [data-bs-theme='light'] { --ctc-panel: #FFFFFF; }
+    [data-bs-theme='dark'] { --ctc-panel: #161616; }
     [data-bs-theme='dark'] .card, [data-bs-theme='dark'] .bslib-value-box.default,
     [data-bs-theme='dark'] .accordion-item, [data-bs-theme='dark'] .accordion-button {
       background-color: #161616 !important; border-color: #262626; }
@@ -187,14 +190,14 @@ ctc_theme <- bs_theme(
     /* Insight 탭 Final insight: 배너 + 3칸 + How it works (3칸은 Home 에도) */
     .ins-hero { position: relative; display: grid; grid-template-columns: 5fr 7fr; gap: 1.5rem; align-items: center;
                 border: 1px solid rgba(255,153,0,.55); border-radius: 14px; padding: 1.4rem 1.6rem;
-                background: radial-gradient(circle at 18% 60%, rgba(255,153,0,.16), transparent 55%), var(--bs-card-bg, #161616); }
+                background: radial-gradient(circle at 18% 60%, rgba(255,153,0,.16), transparent 55%), var(--ctc-panel); }
     .ins-l1 { font-size: 2.1rem; font-weight: 700; line-height: 1.15; }
     .ins-l2 { font-size: 3.6rem; font-weight: 800; color: #FF9900; line-height: 1.05; margin: .15rem 0 .6rem; }
     .ins-l3 { font-size: 1.35rem; line-height: 1.4; opacity: .92; }
     .ins-bubble { background: #F3E6D3; color: #1A1A1A; font-weight: 700; border-radius: 999px; padding: .7rem 1.2rem;
                   display: inline-flex; align-items: center; gap: .4rem; }
     .ins-hero > .ins-bubble { position: absolute; top: 1rem; right: 1.2rem; transform: rotate(-6deg); font-size: 1.05rem; }
-    .ins-card { height: 100%; border: 1px solid rgba(128,128,128,.3); border-radius: 12px; padding: 1.1rem 1.2rem; background: var(--bs-card-bg, #161616);
+    .ins-card { height: 100%; border: 1px solid rgba(128,128,128,.3); border-radius: 12px; padding: 1.1rem 1.2rem; background: var(--ctc-panel);
       display: flex; flex-direction: column; }
     .ins-card > .btn { margin-top: auto !important; align-self: flex-start; }
     .ins-head { display: flex; gap: .6rem; align-items: center; font-size: 1.02rem; }
@@ -207,7 +210,7 @@ ctc_theme <- bs_theme(
     .ins-bigicon { color: #FF9900; font-size: 3.2rem; opacity: .9; }
     .ins-check { display: flex; gap: .55rem; align-items: center; font-size: 1.05rem; margin-bottom: .35rem; }
     .ins-check > i, .ins-check > svg { color: #FF9900; }
-    .ins-how { border: 1px solid rgba(128,128,128,.3); border-radius: 12px; padding: 1.1rem 1.3rem; background: var(--bs-card-bg, #161616); }
+    .ins-how { border: 1px solid rgba(128,128,128,.3); border-radius: 12px; padding: 1.1rem 1.3rem; background: var(--ctc-panel); }
     .ins-how-title { font-size: 1.3rem; font-weight: 700; display: flex; gap: .55rem; align-items: center; margin-bottom: .8rem; }
     .ins-how-title > i, .ins-how-title > svg { color: #FF9900; }
     .ins-how-row { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; }
@@ -267,7 +270,7 @@ ctc_theme <- bs_theme(
     .btn-accent:hover, .btn-accent:focus, .btn-accent:active { background: #FFB240 !important; color: #111111 !important; border-color: #FFB240 !important; }
     /* 먼저 할 일 (상태) + 근거 */
     .plan-first, .plan-warn { height: 100%; border: 1px solid rgba(128,128,128,.3); border-radius: 12px; padding: 1.1rem 1.3rem;
-      background: var(--bs-card-bg, #161616); margin-bottom: 1rem; }
+      background: var(--ctc-panel); margin-bottom: 1rem; }
     .plan-first .pf-label, .plan-warn .pw-label { font-size: .85rem; letter-spacing: .08em; text-transform: uppercase; opacity: .7;
       display: flex; gap: .5rem; align-items: center; }
     .plan-first .pf-job { font-size: 2.6rem; font-weight: 800; color: #FF9900; line-height: 1.1; margin-top: .3rem; }
@@ -288,6 +291,7 @@ ctc_theme <- bs_theme(
     .answer-block { padding: 1.4rem 0 1.1rem; border-bottom: 1px solid rgba(128,128,128,.25); margin-bottom: 1.2rem; }
     .answer-block .ab-q { color: #FF9900; font-weight: 600; font-size: 1.05rem; margin-bottom: .35rem; }
     .answer-block .ab-a { font-size: 2.1rem; font-weight: 800; line-height: 1.2; max-width: 980px; }
+    .answer-block .ab-sub { font-size: 1.3rem; font-weight: 500; line-height: 1.4; margin-top: .45rem; max-width: 980px; opacity: .9; }
     .answer-block .ab-note { font-size: 1.05rem; opacity: .75; margin-top: .55rem; max-width: 980px; }
     .big-list { margin: .2rem 0 1rem; }
     .big-list .bl-row { display: grid; grid-template-columns: 3.2rem 1fr; gap: .4rem 1rem; padding: .9rem 0;
@@ -386,9 +390,11 @@ tab_intro <- function(question, answer = NULL) {
 }
 
 # 큰 답 블록: 질문(작은 주황) -> 답(아주 큰 글씨) -> 한 줄 메모. 아이콘 없음
-answer_block <- function(question, answer, note = NULL) {
+# sub = 큰 답 바로 아래 작은 글씨 한 줄 (선택)
+answer_block <- function(question, answer, note = NULL, sub = NULL) {
   div(class = "answer-block",
       div(class = "ab-q", question), div(class = "ab-a", answer),
+      if (!is.null(sub)) div(class = "ab-sub", sub),
       if (!is.null(note)) div(class = "ab-note", note))
 }
 # 번호 목록: list(c("큰 한 줄", "작은 근거"), ...) -> 1 / 2 / 3 이 크게
