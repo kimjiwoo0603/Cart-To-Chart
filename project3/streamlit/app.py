@@ -1127,6 +1127,92 @@ def d1_try():
                        f"on average, within 1 star {within}% of the time.")
 
 
+def data2_indicators():
+    """Data 2 두 번째 탭: 6개 품목을 4개 시계열 지표로 비교 (Shiny tab_data2.R 의 '4 indicators & comparison' 과 같은 내용)."""
+    m = eot.stl_metrics()
+    v = lambda pt, c: m.loc[pt, c]
+    stock, hobby = m.loc[["TOILET_PAPER", "SURFACE_CLEANING_WIPE"], "ratio"], m.loc[["PUZZLES", "BAKING_PAN"], "ratio"]
+    comparison = (
+        "Relative to each product's largest non-2020 remainder, spring 2020 shock intensity was "
+        f"{v('TOILET_PAPER', 'ratio'):.1f}x for toilet paper and {v('SURFACE_CLEANING_WIPE', 'ratio'):.1f}x for wipes, "
+        f"compared with {v('PUZZLES', 'ratio'):.1f}x for puzzles and {v('BAKING_PAN', 'ratio'):.1f}x for baking pans. "
+        + ("Both stockpile products therefore had higher relative shock intensity than the two hobby products in this comparison."
+           if stock.min() > hobby.max() else
+           "Intensity does not completely separate the stockpile and hobby products in this comparison."))
+
+    def card(col, title, headline, metric, unit, digits, text):
+        d = m.sort_values(metric, ascending=False)
+        with col.container(border=True, height="stretch"):
+            st.markdown(f":orange[**{title}**]")
+            st.markdown(f"#### {headline}")
+            st.markdown(text)
+            with st.expander("View all six product values"):
+                st.markdown("\n".join(f"- {n}: {x:.{digits}f}{unit}" for n, x in zip(d["name"], d[metric])))
+
+    st.caption("Compare all six products, then connect the search shocks to Data 1.")
+    c1, c2 = st.columns(2)
+    card(c1, "01 / Intensity",
+         f"Toilet paper {v('TOILET_PAPER', 'ratio'):.1f}x · Wipes {v('SURFACE_CLEANING_WIPE', 'ratio'):.1f}x",
+         "ratio", "x", 1, comparison)
+    card(c2, "02 / Months above usual range",
+         f"Wipes {v('SURFACE_CLEANING_WIPE', 'duration')} months · Toilet paper {v('TOILET_PAPER', 'duration')} months",
+         "duration", " months", 0,
+         "The count varies by product: baking pans also have many above-threshold months. This does not consistently "
+         "separate stockpile and hobby goods. Months need not be consecutive; 12 means every month of 2020 exceeded the threshold.")
+    c3, c4 = st.columns(2)
+    card(c3, "03 / Seasonality", f"Largest seasonal component: {m.loc[m['seasonality'].idxmax(), 'name']}",
+         "seasonality", " points", 2,
+         "Blankets show the largest recurring seasonal component on their own index scale. Toilet paper and wipes have "
+         "small components, but puzzles do too. A displayed 0.00 may reflect rounding.")
+    card(c4, "04 / Unusualness",
+         f"Largest spring remainder: {m.loc[m['anomaly'].idxmax(), 'name']} ({m['anomaly'].max():.2f} points)",
+         "anomaly", " points", 2,
+         "Toilet paper has the largest spring remainder on its index scale. Baking pans exceed wipes, so this indicator "
+         "does not fully separate the two groups. These are relative index points, not absolute search counts.")
+
+    with st.expander("Six products, four time-series indicators", icon=":material/table:"):
+        st.dataframe(pd.DataFrame({
+            "Product": m["name"],
+            "Intensity (x)": [f"{x:.1f}x" for x in m["ratio"]],
+            "Months above usual range (2020)": m["duration"],
+            "Seasonality (index points)": m["seasonality"].round(2),
+            "Unusualness (index points)": m["anomaly"].round(2)}), hide_index=True)
+        st.caption("Intensity: times | Months above usual range: count | Seasonality and unusualness: index points")
+    with st.expander("Indicator definitions", icon=":material/menu_book:"):
+        st.markdown(
+            "**1. Intensity (x)**: peak remainder in March-June 2020 / largest non-2020 remainder.  \n"
+            ":gray[Above 1 means the spring peak exceeded every non-2020 month.]\n\n"
+            "**2. Months above usual range (2020)**: number of months in 2020 whose remainder exceeded the 95th "
+            "percentile of non-2020 remainders.  \n:gray[Ranges from 0 to 12; counts above-threshold months rather than a continuous duration.]\n\n"
+            "**3. Seasonality (index points)**: root mean square (RMS) of the seasonal component in non-2020 months.  \n"
+            ":gray[RMS = square root of the mean squared seasonal values. Larger values indicate larger recurring seasonal "
+            "fluctuations on the product's index scale.]\n\n"
+            "**4. Unusualness (index points)**: largest remainder in March-June 2020.  \n"
+            ":gray[Measures the spring peak left after removing trend and seasonality.]")
+        st.markdown("**Notes on interpretation**")
+        st.markdown(
+            "- **Month counts:** counted months need not be consecutive; 12 means every month of 2020 exceeded the "
+            "threshold, not that the spring spike lasted 12 months.\n"
+            "- **Relative indices:** component sizes use each product's own Google Trends scale, not absolute search "
+            "counts or search-count differences between products.\n"
+            "- **Shared information:** intensity and unusualness use the same spring remainder peak and are not independent evidence.")
+
+    with st.container(border=True):
+        st.markdown(":orange[:material/lightbulb: **WHAT DID YOU LEARN**]  \n**Connection to Data 1**")
+        st.markdown(f"**1. Relative shock intensity**  \n{comparison}")
+        st.markdown("**2. Other indicators**\n"
+                    "- Above-threshold months and remainder magnitudes vary by product; the groups are not separated on every indicator.\n"
+                    "- Toilet paper and wipes have small seasonal components, but puzzles also show little seasonality.")
+        st.markdown("**3. Connection to Data 1**\n"
+                    "- **Toilet paper:** large relative search shock, followed by later stockout/delivery complaints.\n"
+                    "- **Puzzles:** smaller relative search shock, with earlier missing-piece/quality complaints.")
+        st.markdown(":gray[**4. Interpretation limits**]\n"
+                    "- :gray[These observations do not establish that larger search shocks cause later complaints.]\n"
+                    "- :gray[Search indices measure interest, not purchases.]\n"
+                    "- :gray[This analysis does not adjust for the timing of actual purchase responses.]")
+
+
+
 # ============================================================
 # 03 Data 2  (김다빈, 정세은) — 11년(2015-2025) 구글 검색량 + STL: 2020년 봄 급증은 정말 특이했나
 # STL 결과는 Shiny(R stl, s.window = 7, robust) 에서 계산해 저장한 파일을 읽음 -> 두 앱 숫자 동일
@@ -1139,60 +1225,67 @@ def page_data2():
     tag = page_header("03", "SEARCHES · DATA 2", "Searches", "Was the spring 2020 search spike really unusual?")
     price_tag(tag, f"for toilet paper (**{x('TOILET_PAPER')}x**) and wipes (**{x('SURFACE_CLEANING_WIPE')}x**), "
                    "nothing like it in 11 years. For cups and blankets, other trends were bigger.")
-    answer_block("Was the spring 2020 search spike really unusual?",
-                 f"Far bigger for stockpile goods: toilet paper {x('TOILET_PAPER')}x and wipes {x('SURFACE_CLEANING_WIPE')}x "
-                 "any other surprise in 11 years (hobby goods only "
-                 f"{min(r.loc['PUZZLES', 'ratio'], r.loc['BAKING_PAN', 'ratio']):.0f}-"
-                 f"{max(r.loc['PUZZLES', 'ratio'], r.loc['BAKING_PAN', 'ratio']):.0f}x).",
-                 "Google Trends, Jan 2015 - Dec 2025, 6 products, 132 months each. Monthly averages of weekly indices "
-                 "(not used in Project 2). "
-                 "STL splits each series into trend + season + remainder; the remainder is the surprise.")
-    with st.container(border=True):
-        a, b = st.columns([5, 7])
-        pt = a.selectbox("Product", CHOICES, index=CHOICES.index("PUZZLES"), format_func=eot.label, key="d2_pt")
-        b.caption("Shaded = spring 2020 (March - June).")
-    left, right = st.columns([8, 4])
-    with left.container(border=True):
-        st.markdown("**STL: searches = trend + season + remainder**")
-        show(eot.stl_chart(pt), key="stl")
-        st.caption("Monthly averages of weekly search-interest indices (0-100 scale). Each panel has its own scale.")
-    with right.container(border=True, height="stretch"):
-        st.markdown("**How to read it**")
-        for icon, t, n in [("show_chart", "Data", "monthly average of weekly search-interest indices"),
-                           ("trending_up", "Trend", "the slow change over years (a smooth curve through the data)"),
-                           ("autorenew", "Season", "the pattern that repeats every 12 months, e.g. blankets every winter"),
-                           ("bolt", "Remainder", "what is left = the surprise. Big spikes here are not explained by trend or season")]:
-            st.markdown(f":orange[:material/{icon}:] **{t}**  \n:gray[{n}]")
-        st.code("searches = trend\n         + season\n         + remainder", language=None)
-        st.caption("STL = Seasonal-Trend decomposition using Loess. Loess draws a smooth curve by fitting many small local lines.")
+    stl_tab, ind_tab = st.tabs(["STL exploration", "4 indicators & comparison"])
 
-    with st.expander("Another way: differencing", icon=":material/remove:"):
-        a, b = st.columns([8, 4])
-        with a:
-            col = st.pills("Difference", ["diff1", "diff12"], default="diff12", label_visibility="collapsed",
-                                       format_func=lambda c: "1-month difference" if c == "diff1" else "12-month difference")
-            show(eot.diff_chart(pt, col or "diff12"), key="diff")
-        b.markdown("**1-month difference:** this month minus last month. Removes the trend, but the season stays.  \n\n"
-                   "**12-month difference:** this month minus the same month last year. Removes the season. "
-                   "This is what Data 1 did (2020 minus the same weeks of 2019).  \n\n"
-                   "**Why STL here:** it keeps all three parts, so we can see how big the surprise was compared with "
-                   "the normal season.")
+    with stl_tab:
+        answer_block("Was the spring 2020 search spike really unusual?",
+                     f"Far bigger for stockpile goods: toilet paper {x('TOILET_PAPER')}x and wipes {x('SURFACE_CLEANING_WIPE')}x "
+                     "any other surprise in 11 years (hobby goods only "
+                     f"{min(r.loc['PUZZLES', 'ratio'], r.loc['BAKING_PAN', 'ratio']):.0f}-"
+                     f"{max(r.loc['PUZZLES', 'ratio'], r.loc['BAKING_PAN', 'ratio']):.0f}x).",
+                     "Google Trends, Jan 2015 - Dec 2025, 6 products, 132 months each. Monthly averages of weekly indices "
+                     "(not used in Project 2). "
+                     "STL splits each series into trend + season + remainder; the remainder is the surprise.")
+        with st.container(border=True):
+            a, b = st.columns([5, 7])
+            pt = a.selectbox("Product", CHOICES, index=CHOICES.index("PUZZLES"), format_func=eot.label, key="d2_pt")
+            b.caption("Shaded = spring 2020 (March - June).")
+        left, right = st.columns([8, 4])
+        with left.container(border=True):
+            st.markdown("**STL: searches = trend + season + remainder**")
+            show(eot.stl_chart(pt), key="stl")
+            st.caption("Monthly averages of weekly search-interest indices (0-100 scale). Each panel has its own scale.")
+        with right.container(border=True, height="stretch"):
+            st.markdown("**How to read it**")
+            for icon, t, n in [("show_chart", "Data", "monthly average of weekly search-interest indices"),
+                               ("trending_up", "Trend", "the slow change over years (a smooth curve through the data)"),
+                               ("autorenew", "Season", "the pattern that repeats every 12 months, e.g. blankets every winter"),
+                               ("bolt", "Remainder", "what is left = the surprise. Big spikes here are not explained by trend or season")]:
+                st.markdown(f":orange[:material/{icon}:] **{t}**  \n:gray[{n}]")
+            st.code("searches = trend\n         + season\n         + remainder", language=None)
+            st.caption("STL = Seasonal-Trend decomposition using Loess. Loess draws a smooth curve by fitting many small local lines.")
 
-    left, right = st.columns([7, 5])
-    with left.container(border=True):
-        st.markdown("**How many times bigger was the spring 2020 surprise?**")
-        show(eot.ratio_chart(), key="ratio")
-        st.caption("Biggest STL remainder in March-June 2020 divided by the biggest remainder in any other year. "
-                   "Above 1 = 2020 was the biggest.")
-    with right.container(border=True, height="stretch"):
-        st.markdown(":orange[:material/lightbulb: **WHAT DID YOU LEARN**]  \n**Stockpile goods had a once-in-11-years shock.**")
-        st.markdown(f"- Toilet paper {x('TOILET_PAPER')}x and wipes {x('SURFACE_CLEANING_WIPE')}x any other year: "
-                    "normal seasons could not have warned anyone.\n"
-                    f"- Puzzles ({r.loc['PUZZLES', 'ratio']:.1f}x) and baking pans ({r.loc['BAKING_PAN', 'ratio']:.1f}x): "
-                    f"2020 was the biggest, but far smaller than stockpile goods ({when('PUZZLES')}, {when('BAKING_PAN')}).\n"
-                    f"- Cups and blankets: another month surprised more ({when('DRINKING_CUP')}, {when('BLANKET')}), "
-                    "so 2020 was not special for them.\n"
-                    "- So a jump means most in a product that is usually quiet.")
+        with st.expander("Another way: differencing", icon=":material/remove:"):
+            a, b = st.columns([8, 4])
+            with a:
+                col = st.pills("Difference", ["diff1", "diff12"], default="diff12", label_visibility="collapsed",
+                                           format_func=lambda c: "1-month difference" if c == "diff1" else "12-month difference")
+                show(eot.diff_chart(pt, col or "diff12"), key="diff")
+            b.markdown("**1-month difference:** this month minus last month. Removes the trend, but the season stays.  \n\n"
+                       "**12-month difference:** this month minus the same month last year. Removes the season. "
+                       "This is what Data 1 did (2020 minus the same weeks of 2019).  \n\n"
+                       "**Why STL here:** it keeps all three parts, so we can see how big the surprise was compared with "
+                       "the normal season.")
+
+        left, right = st.columns([7, 5])
+        with left.container(border=True):
+            st.markdown("**How many times bigger was the spring 2020 surprise?**")
+            show(eot.ratio_chart(), key="ratio")
+            st.caption("Biggest STL remainder in March-June 2020 divided by the biggest remainder in any other year. "
+                       "Above 1 = 2020 was the biggest.")
+        with right.container(border=True, height="stretch"):
+            st.markdown(":orange[:material/lightbulb: **WHAT DID YOU LEARN**]  \n**Stockpile goods had a once-in-11-years shock.**")
+            st.markdown(f"- Toilet paper {x('TOILET_PAPER')}x and wipes {x('SURFACE_CLEANING_WIPE')}x any other year: "
+                        "normal seasons could not have warned anyone.\n"
+                        f"- Puzzles ({r.loc['PUZZLES', 'ratio']:.1f}x) and baking pans ({r.loc['BAKING_PAN', 'ratio']:.1f}x): "
+                        f"2020 was the biggest, but far smaller than stockpile goods ({when('PUZZLES')}, {when('BAKING_PAN')}).\n"
+                        f"- Cups and blankets: another month surprised more ({when('DRINKING_CUP')}, {when('BLANKET')}), "
+                        "so 2020 was not special for them.\n"
+                        "- So a jump means most in a product that is usually quiet.")
+
+    with ind_tab:
+        data2_indicators()
+
     footer("Data 2")
 
 
