@@ -1,5 +1,5 @@
 # ============================================================
-# tab_data2.R  (담당: 김다빈,정세은 틀과 STL 부분: 김지우)  - Data 2 탭 (EDA)
+# tab_data2.R  (담당: 김다빈, 정세은 / 틀과 STL 부분: 김지우)  - Data 2 탭 (EDA)
 # ------------------------------------------------------------
 # 질문: 2020년 봄 검색 급증은 2015~2025년과 비교해 정말 이례적이었나?
 # 데이터: Google Trends 주별 지수의 월별 평균 2015-01 ~ 2025-12, 6개 키워드 (Project 2 에서 안 씀)
@@ -15,16 +15,18 @@
 
 library(dplyr)
 library(ggplot2)
-library(tidyr)
 
 # ---- 0. 데이터 읽기 + STL (앱을 켤 때 한 번만) ----------------
 d2_read <- function(path, years) {
   x <- read.csv(path, stringsAsFactors = FALSE)
   cols <- sprintf("week_%02d", 1:52)
   stopifnot(all(c("product_type", "year", cols) %in% names(x)))
-  x <- x |> pivot_longer(all_of(cols), names_to = "week", values_to = "hits") |>
-    mutate(week = as.integer(sub("week_", "", week)),
-           time = year + (week - 1) / 52) |>
+  # 넓은 표(주 52칸) -> 긴 표(품목, 연도, 주, 값). tidyr 없이 base R 로 (배포 서버에 tidyr 없음)
+  x <- data.frame(product_type = rep(x$product_type, each = 52),
+                  year = rep(x$year, each = 52),
+                  week = rep(1:52, times = nrow(x)),
+                  hits = as.vector(t(as.matrix(x[cols])))) |>
+    mutate(time = year + (week - 1) / 52) |>
     arrange(product_type, year, week)
   stopifnot(all(is.finite(x$hits)), !anyDuplicated(x[c("product_type", "year", "week")]))
   for (pt in unique(x$product_type)) {
@@ -135,8 +137,9 @@ data2_ui <- function() {
       nav_panel("STL exploration",
     # 큰 답 블록 (아이콘 칸 대신): 질문 -> 답 -> 데이터와 방법 한 줄
     answer_block("Was the spring 2020 search spike really unusual?",
-                 sprintf("Only for stockpile goods: toilet paper %dx and wipes %dx bigger than any other surprise in 11 years.",
-                         d2_x("TOILET_PAPER"), d2_x("SURFACE_CLEANING_WIPE")),
+                 sprintf("Far bigger for stockpile goods: toilet paper %dx and wipes %dx any other surprise in 11 years (hobby goods only %.0f-%.0fx).",
+                         d2_x("TOILET_PAPER"), d2_x("SURFACE_CLEANING_WIPE"),
+                         min(d2_r("PUZZLES"), d2_r("BAKING_PAN")), max(d2_r("PUZZLES"), d2_r("BAKING_PAN"))),
                  paste("Google Trends, Jan 2015 - Dec 2025, 6 products, 132 months each. Monthly averages of weekly indices.",
                        "STL splits each series into trend + season + remainder; the remainder is the surprise.")),
 

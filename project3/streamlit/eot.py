@@ -325,6 +325,24 @@ def stl_ratio():
     return pd.DataFrame(out, columns=["product_type", "ratio", "other_month"]).set_index("product_type")
 
 
+@st.cache_data
+def stl_metrics():
+    """Data 2 의 4개 지표 (Shiny tab_data2.R 의 d2_metrics 와 같은 계산).
+    intensity = 봄 2020 나머지 최대 / 다른 해 나머지 최대, duration = 2020년 중 나머지가 다른 해 95% 분위수를 넘은 달 수,
+    seasonality = 다른 해 계절 성분의 RMS, anomaly = 봄 2020 나머지 최대."""
+    s = load()["stl"]
+    ratio = stl_ratio()
+    out = []
+    for pt in NAMES:
+        g = s[s["product_type"] == pt]
+        other, y2020 = g[g["month"].dt.year != 2020], g[g["month"].dt.year == 2020]
+        spring = g[(g["month"] >= SPRING[0]) & (g["month"] <= SPRING[1])]
+        upper = other["remainder"].quantile(.95)          # R quantile() 기본(type 7)과 같은 방법
+        out.append((pt, NAMES[pt], ratio.loc[pt, "ratio"], int((y2020["remainder"] > upper).sum()),
+                    float(np.sqrt((other["seasonal"] ** 2).mean())), spring["remainder"].max()))
+    return pd.DataFrame(out, columns=["product_type", "name", "ratio", "duration", "seasonality", "anomaly"]).set_index("product_type")
+
+
 def stl_chart(pt):
     g = load()["stl"].query("product_type == @pt")
     parts = [("data", "Data"), ("trend", "Trend"), ("seasonal", "Season"), ("remainder", "Remainder (surprise)")]
