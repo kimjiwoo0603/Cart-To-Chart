@@ -1,5 +1,5 @@
 # ============================================================
-# tab_data2.R  (담당: 김다빈, 정세은 / 틀과 STL 부분: 김지우)  - Data 2 탭 (EDA)
+# tab_data2.R  (담당: 김다빈,정세은 틀과 STL 부분: 김지우)  - Data 2 탭 (EDA)
 # ------------------------------------------------------------
 # 질문: 2020년 봄 검색 급증은 2015~2025년과 비교해 정말 이례적이었나?
 # 데이터: Google Trends 주별 지수의 월별 평균 2015-01 ~ 2025-12, 6개 키워드 (Project 2 에서 안 씀)
@@ -15,18 +15,16 @@
 
 library(dplyr)
 library(ggplot2)
+library(tidyr)
 
 # ---- 0. 데이터 읽기 + STL (앱을 켤 때 한 번만) ----------------
 d2_read <- function(path, years) {
   x <- read.csv(path, stringsAsFactors = FALSE)
   cols <- sprintf("week_%02d", 1:52)
   stopifnot(all(c("product_type", "year", cols) %in% names(x)))
-  # 넓은 표(주 52칸) -> 긴 표(품목, 연도, 주, 값). tidyr 없이 base R 로 (배포 서버에 tidyr 없음)
-  x <- data.frame(product_type = rep(x$product_type, each = 52),
-                  year = rep(x$year, each = 52),
-                  week = rep(1:52, times = nrow(x)),
-                  hits = as.vector(t(as.matrix(x[cols])))) |>
-    mutate(time = year + (week - 1) / 52) |>
+  x <- x |> pivot_longer(all_of(cols), names_to = "week", values_to = "hits") |>
+    mutate(week = as.integer(sub("week_", "", week)),
+           time = year + (week - 1) / 52) |>
     arrange(product_type, year, week)
   stopifnot(all(is.finite(x$hits)), !anyDuplicated(x[c("product_type", "year", "week")]))
   for (pt in unique(x$product_type)) {
@@ -84,13 +82,61 @@ d2_when <- function(pt) format(d2_ratio$other_month[d2_ratio$product_type == pt]
 d2_row <- function(what, a, b) tags$tr(tags$th(what), tags$td(a), tags$td(b))
 
 # ---------------- 화면 (UI) ----------------
+d2_metrics <- d2_stl |>
+  group_by(product_type) |>
+  summarise(
+    normal_upper = as.numeric(quantile(remainder[format(month, "%Y") != "2020"], .95)),
+    duration = sum(format(month, "%Y") == "2020" & remainder > normal_upper),
+    seasonality = sqrt(mean(seasonal[format(month, "%Y") != "2020"]^2)),
+    anomaly = max(remainder[d2_spring(month)]),
+    .groups = "drop"
+  ) |>
+  left_join(d2_ratio |> select(product_type, ratio), by = "product_type") |>
+  mutate(name = unname(d2_names[product_type])) |>
+  arrange(match(product_type, names(d2_names)))
+
+
+d2_comparison <- function() {
+  stock <- d2_metrics |> filter(product_type %in% c("TOILET_PAPER", "SURFACE_CLEANING_WIPE"))
+  hobby <- d2_metrics |> filter(product_type %in% c("PUZZLES", "BAKING_PAN"))
+  separated <- all(is.finite(c(stock$ratio, hobby$ratio))) &&
+    min(stock$ratio) > max(hobby$ratio)
+  values <- sprintf(
+    "Relative to each product's largest non-2020 remainder, spring 2020 shock intensity was %.1fx for toilet paper and %.1fx for wipes, compared with %.1fx for puzzles and %.1fx for baking pans.",
+    d2_r("TOILET_PAPER"), d2_r("SURFACE_CLEANING_WIPE"),
+    d2_r("PUZZLES"), d2_r("BAKING_PAN"))
+  paste(values, if (separated)
+    "Both stockpile products therefore had higher relative shock intensity than the two hobby products in this comparison."
+  else "Intensity does not completely separate the stockpile and hobby products in this comparison.")
+}
+
+
+d2_result_card <- function(title, headline, metric, unit, digits, interpretation) {
+  d <- d2_metrics[order(d2_metrics[[metric]], decreasing = TRUE), ]
+  values <- sprintf(paste0("%s: %.", digits, "f%s"), d$name, d[[metric]], unit)
+  card(class = "d2-result-card",
+    card_header(class = "d2-result-heading", title),
+    card_body(
+      p(class = "d2-result-headline", headline),
+      div(class = "d2-result-interpretation", interpretation),
+      accordion(open = FALSE,
+        accordion_panel("View all six product values",
+          tags$ul(class = "small mb-0", lapply(values, function(value) tags$li(value)))))))
+}
+d2_metric_value <- function(pt, metric) {
+  d2_metrics[[metric]][match(pt, d2_metrics$product_type)]
+}
+
+
+
 data2_ui <- function() {
   nav_panel("Data 2",
+    navset_card_tab(
+      nav_panel("STL exploration",
     # 큰 답 블록 (아이콘 칸 대신): 질문 -> 답 -> 데이터와 방법 한 줄
     answer_block("Was the spring 2020 search spike really unusual?",
-                 sprintf("Far bigger for stockpile goods: toilet paper %dx and wipes %dx any other surprise in 11 years (hobby goods only %.0f-%.0fx).",
-                         d2_x("TOILET_PAPER"), d2_x("SURFACE_CLEANING_WIPE"),
-                         min(d2_r("PUZZLES"), d2_r("BAKING_PAN")), max(d2_r("PUZZLES"), d2_r("BAKING_PAN"))),
+                 sprintf("Only for stockpile goods: toilet paper %dx and wipes %dx bigger than any other surprise in 11 years.",
+                         d2_x("TOILET_PAPER"), d2_x("SURFACE_CLEANING_WIPE")),
                  paste("Google Trends, Jan 2015 - Dec 2025, 6 products, 132 months each. Monthly averages of weekly indices.",
                        "STL splits each series into trend + season + remainder; the remainder is the surprise.")),
 
@@ -142,6 +188,103 @@ data2_ui <- function() {
             tags$li(sprintf("Cups and blankets: largest non-2020 remainders in %s and %s.",
                             d2_when("DRINKING_CUP"), d2_when("BLANKET"))),
             tags$li("A ratio above 1 means spring 2020 exceeded every non-2020 month.")))))
+      ),
+      nav_panel("4 indicators & comparison",
+        tags$style(HTML("
+          .d2-result-card {border:1px solid var(--bs-border-color,#d1d5db); border-top:4px solid #FF9900; border-radius:16px; box-shadow:0 4px 14px rgba(0,0,0,.08); overflow:hidden; margin-bottom:16px;}
+          .d2-result-card .card-body {padding:20px; gap:16px;}
+          .d2-result-heading {font-weight:700; padding:14px 20px; background:var(--bs-tertiary-bg,rgba(128,128,128,.08));}
+          .d2-result-headline {font-size:1.25rem; font-weight:700; line-height:1.4; margin:0 0 12px;}
+          .d2-result-interpretation {font-size:.95rem; line-height:1.65; margin-bottom:16px;}
+          .d2-note {padding:12px 16px; border-left:3px solid #FF9900; background:var(--bs-tertiary-bg,rgba(128,128,128,.08)); border-radius:6px; margin-top:12px;}
+          .d2-note p {line-height:1.6; margin:6px 0 0;}
+        ")),
+
+        p(class = "text-body-secondary", "Compare all six products, then connect the search shocks to Data 1."),
+
+
+    layout_columns(col_widths = c(6, 6),
+      d2_result_card(
+        "01 / Intensity",
+        sprintf("Toilet paper %.1fx · Wipes %.1fx",
+                d2_r("TOILET_PAPER"), d2_r("SURFACE_CLEANING_WIPE")),
+        "ratio", "x", 1,
+        d2_comparison()),
+      d2_result_card(
+        "02 / Months above usual range",
+        sprintf("Wipes %d months · Toilet paper %d months",
+                d2_metric_value("SURFACE_CLEANING_WIPE", "duration"),
+                d2_metric_value("TOILET_PAPER", "duration")),
+        "duration", " months", 0,
+        "The count varies by product: baking pans also have many above-threshold months. This does not consistently separate stockpile and hobby goods. Months need not be consecutive; 12 means every month of 2020 exceeded the threshold.")),
+    layout_columns(col_widths = c(6, 6),
+      d2_result_card(
+        "03 / Seasonality",
+        sprintf("Largest seasonal component: %s",
+                d2_metrics$name[which.max(d2_metrics$seasonality)]),
+        "seasonality", " points", 2,
+        "Blankets show the largest recurring seasonal component on their own index scale. Toilet paper and wipes have small components, but puzzles do too. A displayed 0.00 may reflect rounding."),
+      d2_result_card(
+        "04 / Unusualness",
+        sprintf("Largest spring remainder: %s (%.2f points)",
+                d2_metrics$name[which.max(d2_metrics$anomaly)], max(d2_metrics$anomaly)),
+        "anomaly", " points", 2,
+        "Toilet paper has the largest spring remainder on its index scale. Baking pans exceed wipes, so this indicator does not fully separate the two groups. These are relative index points, not absolute search counts.")),
+
+
+    accordion(open = FALSE, class = "mb-3",
+      accordion_panel("Six products, four time-series indicators",
+        div(class = "table-responsive", tableOutput("data2_metrics_table")),
+        p(class = "small text-body-secondary mb-0",
+          "Intensity: times | Months above usual range: count | Seasonality and unusualness: index points"))),
+    accordion(open = FALSE, class = "mb-3",
+      accordion_panel("Indicator definitions",
+        tags$dl(class = "mb-0",
+          tags$dt(class = "fs-6 mb-2", "1. Intensity (x)"),
+          tags$dd(class = "mb-4",
+            p(class = "fw-semibold mb-1", "Peak remainder in March-June 2020 / largest non-2020 remainder."),
+            p(class = "small text-body-secondary mb-0", "Above 1 means the spring peak exceeded every non-2020 month.")),
+          tags$dt(class = "fs-6 mb-2", "2. Months above usual range (2020)"),
+          tags$dd(class = "mb-4",
+            p(class = "fw-semibold mb-1", "Number of months in 2020 whose remainder exceeded the 95th percentile of non-2020 remainders."),
+            p(class = "small text-body-secondary mb-0", "Ranges from 0 to 12; counts above-threshold months rather than a continuous duration.")),
+          tags$dt(class = "fs-6 mb-2", "3. Seasonality (index points)"),
+          tags$dd(class = "mb-4",
+            p(class = "fw-semibold mb-1", "Root mean square (RMS) of the seasonal component in non-2020 months."),
+            p(class = "small text-body-secondary mb-0", "RMS = square root of the mean squared seasonal values. Larger values indicate larger recurring seasonal fluctuations on the product's index scale.")),
+          tags$dt(class = "fs-6 mb-2", "4. Unusualness (index points)"),
+          tags$dd(class = "mb-3",
+            p(class = "fw-semibold mb-1", "Largest remainder in March-June 2020."),
+            p(class = "small text-body-secondary mb-0", "Measures the spring peak left after removing trend and seasonality."))),
+        accordion(open = FALSE, class = "mt-3",
+          accordion_panel("Notes on interpretation",
+            tags$ul(class = "small text-body-secondary mb-0",
+              tags$li(strong("Month counts: "), "counted months need not be consecutive; 12 means every month of 2020 exceeded the threshold, not that the spring spike lasted 12 months."),
+              tags$li(strong("Relative indices: "), "component sizes use each product's own Google Trends scale, not absolute search counts or search-count differences between products."),
+              tags$li(strong("Shared information: "), "intensity and unusualness use the same spring remainder peak and are not independent evidence.")))))),
+    card(class = "accent", card_header("What did you learn — connection to Data 1"),
+      card_body(
+        div(class = "d2-note",
+          strong("1. Relative shock intensity"),
+          p(d2_comparison())),
+        div(class = "d2-note",
+          strong("2. Other indicators"),
+          tags$ul(class = "mt-2 mb-0",
+            tags$li("Above-threshold months and remainder magnitudes vary by product; the groups are not separated on every indicator."),
+            tags$li("Toilet paper and wipes have small seasonal components, but puzzles also show little seasonality."))),
+        div(class = "d2-note",
+          strong("3. Connection to Data 1"),
+          p(strong("Toilet paper: "), "large relative search shock, followed by later stockout/delivery complaints."),
+          p(strong("Puzzles: "), "smaller relative search shock, with earlier missing-piece/quality complaints.")),
+        div(class = "d2-note small",
+          strong("4. Interpretation limits"),
+          tags$ul(class = "mt-2 mb-0",
+            tags$li("These observations do not establish that larger search shocks cause later complaints."),
+            tags$li("Search indices measure interest, not purchases."),
+            tags$li("This analysis does not adjust for the timing of actual purchase responses.")))))
+
+      )
+    )
   )
 }
 
@@ -197,4 +340,15 @@ data2_server <- function(input, output, session) {
       labs(x = "Spring 2020 surprise / biggest surprise in other years (log scale)", y = NULL) +
       d1_theme(is_dark())
   }, bg = "transparent")
+  output$data2_metrics_table <- renderTable({
+    d <- d2_metrics
+    data.frame(
+      Product = d$name,
+      `Intensity (x)` = sprintf("%.1fx", d$ratio),
+      `Months above usual range (2020)` = d$duration,
+      `Seasonality (index points)` = round(d$seasonality, 2),
+      `Unusualness (index points)` = round(d$anomaly, 2),
+      check.names = FALSE
+    )
+  }, striped = TRUE, bordered = FALSE, spacing = "m", rownames = FALSE)
 }
