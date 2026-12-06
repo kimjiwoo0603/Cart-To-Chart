@@ -177,6 +177,7 @@ d1_story_card <- function(group, product, before, after, when, about, about_deta
       div(class = "small fw-semibold mt-1",
           why_label("Share of reviews that are negative, each week (4-week average)",
                     chart_why[["Share of reviews that are negative, each week (4-week average)"]])),
+      div(class = "axis-note", chart_axes[["Share of reviews that are negative, each week (4-week average)"]]),
       plotOutput(plot_id, height = 210),
       p(class = "small text-body-secondary mb-0",
         "Same y-axis in both charts, February to July only.",

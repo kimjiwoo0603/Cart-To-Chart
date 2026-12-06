@@ -6,6 +6,7 @@
 #   글은 한국어 (2026-12-06 지우: 발표 때 팀원들이 보고 설명할 수 있게). 키(제목)는 화면 영어 제목 그대로
 # 쓰는 곳: R/ui_common.R 의 plot_card() 가 제목으로 여기서 찾아서 자동으로 붙임 (제목이 같아야 함)
 #          Overview 작은 그래프는 tab_data1.R 의 d1_story_card() 에서 직접 씀
+# chart_axes = 그래프 위 작은 한 줄: x축, y축이 무엇인지 + 지표면 계산식 (2026-12-06 지우 요청, 화면 글이라 영어)
 # Streamlit 쪽 같은 글: streamlit/why_text.py (글을 고치면 같이 고치기)
 # ============================================================
 
@@ -72,4 +73,69 @@ chart_why <- c(
     "새 PCA를 쓴 경우와 안 쓴 경우를 막대 두 개로 비교해서, 예/아니오 질문에 간단히 답해요.",
   "Pixel contributions" =
     "빨강-파랑 map이라 이 사진의 score를 올리거나 내린 pixel이 어디인지 보여요."
+)
+
+chart_axes <- c(
+  "Share of reviews that are negative, each week (4-week average)" =
+    "x = week of the year (Feb-Jul) · y = % of that week's reviews our classifier marks negative (chance of 1-2 stars > 50%), summed over the last 4 weeks",
+  "Clue: how much did Google searches jump?" =
+    "x = search jump z = (2020 weekly search - mean of the same weeks in 2016-2019) / their SD, largest week in spring 2020 · y = product",
+  "Change in negative reviews during each product's search spike" =
+    "x = % negative in the 4 spike weeks of 2020 - % negative in the same weeks of 2019 (percentage points) · y = product",
+  "Out of 10 truly negative reviews, how many did each tool find?" =
+    "x = recall x 10 = (negative reviews the tool caught / all hand-labelled negative reviews) x 10 · y = tool",
+  "Share of negative reviews, 2019 vs 2020 (4-week moving average)" =
+    "x = week of the year · y = % of reviews marked negative, 4-week moving average (grey = 2019, orange = 2020)",
+  "Negative reviews: 2019 (grey) -> 2020 (orange)" =
+    "x = % of reviews marked negative in the chosen period (grey dot = same weeks of 2019, orange dot = 2020) · y = product",
+  "How often reviews mention each topic" =
+    "x = % of reviews that mention the topic (grey = same weeks of 2019, orange = 2020) · y = complaint topic",
+  "Emotions in your words (NRC dictionary)" =
+    "x = number of words in your review that the NRC dictionary links to each emotion · y = emotion",
+  "How many stars would this person give?" =
+    "x = each word's push in the classifier (weight x TF-IDF; + = towards 1-2 stars) · y = word",
+  "STL: searches = trend + season + remainder" =
+    "x = month (2015-2025) · y = Google Trends index (0-100, monthly mean of weekly values); each panel has its own scale",
+  "How many times bigger was the spring 2020 surprise?" =
+    "x = biggest remainder in Mar-Jun 2020 / biggest remainder in any non-2020 month (log scale; 1 = equal) · y = product",
+  "Average shoe" =
+    "Each pixel = mean brightness of that pixel over the 2,000 catalogue photos (dark = most shoes cover it)",
+  "My photo minus the average" =
+    "Each pixel = my photo's brightness - the average shoe's (red = brighter, blue = darker, white = same)",
+  "Catalogue on PC1 and PC2" =
+    "x = PC1 score · y = PC2 score (score = photo minus average, projected onto that eigenshoe); colour = category",
+  "What do the ends of PC1 and PC2 look like?" =
+    "Real catalogue shoes with the lowest (left) and highest (right) score on the chosen PC",
+  "The first six eigenshoes" =
+    "Each pixel = that PC's weight (loading) for the pixel: red = positive, blue = negative, white = about 0",
+  "What does one PC change?" =
+    "Average shoe - 2 SD of the PC (left) and + 2 SD (right); the change between them is what the PC captures",
+  "Is PC1 just brightness?" =
+    "x = photo brightness (mean of 4,096 pixels) · y = PC1 score; one dot = one catalogue shoe",
+  "Which PC follows brightness?" =
+    "x = PC · y = |r|, the size of the correlation between photo brightness and that PC's scores (error bar = 95% CI)",
+  "How much each PC explains" =
+    "x = PC · y = variance explained (%) = that PC's eigenvalue / sum of all eigenvalues; line = running total",
+  "My photo as K scores" =
+    "x = PC (1 to K) · y = my photo's score on that PC (red = positive, blue = negative)",
+  "Rebuilding my photo from K PCs" =
+    "Each picture = average shoe + sum of the first K scores x eigenshoes; % = variance kept with K PCs",
+  "Overall accuracy by K" =
+    "x = K (number of PCs used) · y = leave-one-out accuracy (%) = share of the 2,000 shoes whose category was predicted right",
+  "Accuracy by K for each category" =
+    "x = K (number of PCs) · y = leave-one-out accuracy (%) within each category",
+  "Where does the distance look?" =
+    "x = PC · grey = % of the Euclidean distance (K = 34) from that PC · orange = eta squared, % of that PC explained by category",
+  "Distance vs trained models" =
+    "x = K (number of PC scores used) · y = 5-fold cross-validated accuracy (%); error bar = +-1 SD over the 5 folds",
+  "Which categories gain?" =
+    "x = category · y = accuracy (%) at K = 34 for kNN-5 distance search vs the neural network (MLP)",
+  "Rotate, then line up" =
+    "Top: the chosen photo rotated by each angle · bottom: the same photo after lining it up again",
+  "Accuracy by rotation angle" =
+    "x = rotation of the search photo (degrees) · y = category accuracy (%) over 600 rotated catalogue photos",
+  "Do we need a new PCA after lining up?" =
+    "x = rotation (degrees) · y = category accuracy (%), same lined-up photos with the original PCA vs a new PCA",
+  "Pixel contributions" =
+    "Each pixel = (photo - average) x that pixel's weight on the PC; red pushes the score up, blue pushes it down"
 )

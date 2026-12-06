@@ -37,7 +37,7 @@ import streamlit as st
 import shoes                    # PCA 신발 계산과 그래프 (shoes.py)
 import ai_text                  # AI 페이지 글 (ai_text.py)
 import eot                      # Data 1 / Data 2 / Insight 의 데이터와 그래프 (eot.py)
-from why_text import WHY            # 그래프마다 "왜 이 그래프인가" 한 줄 (why_text.py)
+from why_text import AXES, WHY            # 그래프마다 "왜 이 그래프인가" 한 줄 (why_text.py)
 from design import FIXED, barcode, center, cheer_art, door, hero_art, line, sign
 
 st.set_page_config(page_title="Cart To Chart Mart", page_icon=":material/shopping_cart:",
@@ -372,12 +372,20 @@ def why_tip(title):
     """그래프 위 작은 'Why this chart?' 글자. 옆 ? 에 마우스를 올리면 왜 이 그래프인지 한 줄 (why_text.py, Shiny chart_why.R 과 같은 글).
     2026-12-06 TA 조언: AI 가 추천한 시각화라도 왜 이 방법이어야 하는지 우리가 설명할 수 있어야 함."""
     st.caption("Why this chart? (왜 이 그래프?)", help=WHY[title])
+    axes_note(title)
+
+
+def axes_note(title):
+    """그래프 위 작은 한 줄: x, y 축이 무엇인지 + 지표면 계산식 (why_text.py AXES, Shiny chart_axes 와 같은 글)."""
+    st.caption(f":gray[{AXES[title]}]")
 
 
 def shoe_fig(v, title="", h=230, signed=False, key=None):
     """사진 한 장. 제목은 그림 밖 글자로 (긴 제목이 잘리지 않고 줄바꿈되게)."""
     if title:
         st.markdown(f"**{title}**")
+        if title in WHY:            # 제목 아래 '왜 이 그래프' + 축 설명
+            why_tip(title)
     st.plotly_chart(shoes.shoe(v, "", h, signed), config=FIXED, key=key)
 
 
@@ -547,7 +555,6 @@ def pca_explain():
              "We do not divide by each pixel's standard deviation, because every pixel already has the same unit (0 to 255).")
         a, b = st.columns([4, 8])
         with a.container(border=True, height="stretch"):
-            why_tip('Average shoe')
             shoe_fig(d["mean"], "Average shoe", 240, key="ex_mean")
             note("Each pixel is the mean brightness of that pixel over the 2,000 catalogue photos (dark = most shoes cover this pixel).",
                  "The darkest part is the sole and the lower body, where almost every shoe has something. The faint shape rising at the back "
@@ -916,6 +923,7 @@ def page_data1():
         left, right = st.columns([7, 5], gap="large")
         with left.container(border=True):
             st.markdown("**Clue: how much did Google searches jump?**", help=WHY['Clue: how much did Google searches jump?'])
+            axes_note('Clue: how much did Google searches jump?')
             show(eot.clue_chart(d))
             st.caption("Biggest weekly jump in spring 2020, compared with the same weeks of 2016-2019 "
                        "(z = standard deviations above normal).")
@@ -934,6 +942,7 @@ def page_data1():
             strip("You picked", eot.NAMES[pick], msg, good=g == "Stay-home hobby")
             with st.container(border=True):
                 st.markdown("**Change in negative reviews during each product's search spike**", help=WHY["Change in negative reviews during each product's search spike"])
+                axes_note("Change in negative reviews during each product's search spike")
                 show(eot.guess_chart(d, pick))
                 st.caption("2020 spike weeks minus the same weeks one year earlier. * = significant after Holm correction.")
 
@@ -962,6 +971,7 @@ def page_data1():
                 st.caption(f"{eot.NAMES[pt]} negative reviews: {before} in 2019 -> {after} in 2020 (same weeks)")
                 # 그래프 제목 + 같은 y축 (TA 조언: 제목, 축, 범례를 정확하게 / 첫 방문자 피드백: 두 그래프 축 통일)
                 st.markdown("**Share of reviews that are negative, each week (4-week average)**", help=WHY['Share of reviews that are negative, each week (4-week average)'])
+                axes_note('Share of reviews that are negative, each week (4-week average)')
                 show(eot.mini_chart(d, pt), key=f"mini_{pt}")
                 st.caption("Same y-axis in both charts, February to July only. Orange fill = how much higher 2020 was than "
                            "the same week of 2019. Dark band = the 4-week search spike, light band = 5-16 weeks after it.")
@@ -1021,6 +1031,7 @@ def analysis_step(d, step):
         left, right = st.columns(2)
         with left.container(border=True):
             st.markdown("**Out of 10 truly negative reviews, how many did each tool find?**", help=WHY['Out of 10 truly negative reviews, how many did each tool find?'])
+            axes_note('Out of 10 truly negative reviews, how many did each tool find?')
             show(eot.recall_chart(d))
             st.caption("48 toilet paper reviews that two of us labelled by hand.")
         with right.container(border=True, height="stretch"):
@@ -1138,6 +1149,7 @@ def analysis_step(d, step):
         a, b = st.columns([7, 5])
         with a.container(border=True):
             st.markdown("**How often reviews mention each topic**", help=WHY['How often reviews mention each topic'])
+            axes_note('How often reviews mention each topic')
             show(eot.topic_chart(d, pt), key="topic")
             st.caption("* = more than luck (significant after Holm correction).")
         with b.container(border=True, height="stretch"):
@@ -1233,10 +1245,12 @@ def d1_try():
         a, b = st.columns([7, 5])
         with a.container(border=True):
             st.markdown("**Emotions in your words (NRC dictionary)**", help=WHY['Emotions in your words (NRC dictionary)'])
+            axes_note('Emotions in your words (NRC dictionary)')
             show(eot.emotion_chart(rows), key="try_emo")
             st.caption("Orange = negative emotions. Words right after 'not', 'never', 'don't' are skipped.")
         with b.container(border=True, height="stretch"):
             st.markdown("**How many stars would this person give?**", help=WHY['How many stars would this person give?'])
+            axes_note('How many stars would this person give?')
             st.metric("Guessed stars", f"{star:.1f} / 5")
             st.progress(star / 5)
             st.markdown(f"Negative chance **:orange[{100 * p:.0f}%]**  ·  " +
@@ -1369,6 +1383,7 @@ def page_data2():
         left, right = st.columns([8, 4])
         with left.container(border=True):
             st.markdown("**STL: searches = trend + season + remainder**", help=WHY['STL: searches = trend + season + remainder'])
+            axes_note('STL: searches = trend + season + remainder')
             show(eot.stl_chart(pt), key="stl")
             st.caption("Monthly averages of weekly search-interest indices (0-100 scale). Each panel has its own scale.")
         with right.container(border=True, height="stretch"):
@@ -1396,6 +1411,7 @@ def page_data2():
         left, right = st.columns([7, 5])
         with left.container(border=True):
             st.markdown("**How many times bigger was the spring 2020 surprise?**", help=WHY['How many times bigger was the spring 2020 surprise?'])
+            axes_note('How many times bigger was the spring 2020 surprise?')
             show(eot.ratio_chart(), key="ratio")
             st.caption("Biggest STL remainder in March-June 2020 divided by the biggest remainder in any other year. "
                        "Above 1 = 2020 was the biggest.")

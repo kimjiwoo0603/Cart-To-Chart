@@ -308,6 +308,8 @@ ctc_theme <- bs_theme(
     .story-row .sr-sub { font-size: 1rem; opacity: .75; margin-top: .25rem; }
     /* 도움말(ⓘ) 말풍선: 한국어가 단어 중간에서 끊기지 않게, 넓게 (한두 줄로 읽히게) */
     .tooltip-inner { word-break: keep-all; max-width: 560px; text-align: left; font-size: .92rem; line-height: 1.5; padding: .5rem .75rem; }
+    /* 그래프 위 축 설명 한 줄 (작고 흐리게) */
+    .axis-note { font-size: .8rem; opacity: .7; line-height: 1.35; margin-bottom: .25rem; }
     /* Home 흐름 3줄 (Why / How / What we got): 왼쪽 작은 주황 이름표 + 오른쪽 한 문장, 줄 사이 얇은 선 */
     .why-how { border-left: 3px solid #FF9900; padding-left: 1.2rem; max-width: 1100px; }
     .why-how .wh-row { display: grid; grid-template-columns: 8.5rem 1fr; gap: 1rem; padding: .55rem 0;
@@ -433,7 +435,8 @@ plot_card <- function(title, ..., footer = NULL) {
   why <- if (is.character(title)) chart_why[title] else NA
   card(full_screen = TRUE,
     card_header(if (!is.na(why)) why_label(title, why) else title),
-    card_body(...),
+    # 축 설명 한 줄 (R/chart_why.R 의 chart_axes): x, y 가 무엇인지 + 지표면 계산식
+    card_body(if (is.character(title) && !is.na(chart_axes[title])) div(class = "axis-note", chart_axes[[title]]), ...),
     if (!is.null(footer)) card_footer(footer)
   )
 }
