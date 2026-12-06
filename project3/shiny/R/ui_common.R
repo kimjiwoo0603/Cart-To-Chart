@@ -306,6 +306,14 @@ ctc_theme <- bs_theme(
     .story-row .sr-label { font-size: .85rem; letter-spacing: .08em; text-transform: uppercase; opacity: .65; }
     .story-row .sr-text { font-size: 1.3rem; font-weight: 600; line-height: 1.35; }
     .story-row .sr-sub { font-size: 1rem; opacity: .75; margin-top: .25rem; }
+    /* Home 흐름 3줄 (Why / How / What we got): 왼쪽 작은 주황 이름표 + 오른쪽 한 문장, 줄 사이 얇은 선 */
+    .why-how { border-left: 3px solid #FF9900; padding-left: 1.2rem; max-width: 1100px; }
+    .why-how .wh-row { display: grid; grid-template-columns: 8.5rem 1fr; gap: 1rem; padding: .55rem 0;
+                       border-top: 1px solid rgba(128,128,128,.2); }
+    .why-how .wh-row:first-child { border-top: none; }
+    .why-how .wh-label { color: #FF9900; font-weight: 700; font-size: .9rem; letter-spacing: .08em; text-transform: uppercase; padding-top: .2rem; }
+    .why-how .wh-text { font-size: 1.12rem; line-height: 1.45; }
+    @media (max-width: 700px) { .why-how .wh-row { grid-template-columns: 1fr; gap: .2rem; } }
     .home-eyebrow { font-size: .95rem; letter-spacing: .12em; text-transform: uppercase; opacity: .7; margin-bottom: .6rem; }
     .home-more { opacity: .8; padding-top: 1rem; border-top: 1px solid rgba(128,128,128,.25); }
     @media (max-width: 900px) { .story-row { grid-template-columns: 1fr; gap: .5rem; } .answer-block .ab-a { font-size: 1.6rem; } }

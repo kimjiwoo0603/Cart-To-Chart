@@ -32,6 +32,7 @@
 #   Data 2            R/tab_data2.R     10년 검색량 STL (2020년 봄이 얼마나 이례적이었나)
 #   Insight           R/tab_insight.R   최종 결론 + 토이 Plan for a spike
 #   AI                R/tab_ai.R        윤리 서약, AI 와 우리가 한 일, 소감, 맡은 일
+#   Terms (오른쪽 끝)   R/tab_terms.R     용어 사전 (PCA / Data 1 / Data 2), 다른 탭의 링크로도 열림
 #
 # [Shiny 앱의 기본 구조] 탭 파일마다 같은 모양
 #   xxx_ui()      화면 설계도 (어디에 무엇을 놓을지). 아래 page_navbar 에 차례로 넣는다.
@@ -62,6 +63,7 @@ ui <- page_navbar(
   home_ui(pca),                   # 김지우     R/tab_home.R
   # PCA: 상단바 탭 하나 + 안에서 밑줄 탭으로 이동
   nav_panel("PCA",
+    terms_link("pca_go_terms"),   # 용어 링크 (R/tab_terms.R): 설명을 읽다가 바로 Terms 탭으로
     navset_underline(id = "pca_nav",
       search_ui(),                # 정세은     R/tab_search.R
       explain_ui(),               # 안서연     R/tab_explain.R
@@ -73,6 +75,7 @@ ui <- page_navbar(
   insight_ui(),                   # 김지우     R/tab_insight.R (Data 1 + Data 2 최종 인사이트 + Plan for a spike)
   ai_ui(),                        # 김지우     R/tab_ai.R
   nav_spacer(),
+  terms_ui(),                     # 김지우     R/tab_terms.R (용어 사전, 오른쪽 끝 다크 모드 옆)
   nav_item(input_dark_mode(id = "dark_mode", mode = "dark"))   # 기본 = 다크 모드, 누르면 밝게
 )
 
@@ -103,6 +106,7 @@ server <- function(input, output, session) {
   data2_server(input, output, session)
   insight_server(input, output, session)
   ai_server(input, output, session)
+  terms_server(input, output, session)   # 다른 탭의 "Terms" 링크 -> Terms 탭 열기
 }
 
 shinyApp(ui, server)

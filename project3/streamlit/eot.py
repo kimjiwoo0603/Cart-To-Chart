@@ -154,8 +154,18 @@ def guess_chart(d, pick):
                 "Change in negative reviews (percentage points)", xmax=100 * s["diff"].max() * 1.35)
 
 
-def week_chart(d, pts, measure="neg_rate4", h=320, peak=False, bands=True):
-    """2019(회색) vs 2020(오렌지) 주별 부정 비율. 진한 띠 = 급증 4주, 옅은 띠 = 5~16주 뒤."""
+def mini_yrange(d, pts=("PUZZLES", "TOILET_PAPER"), measure="neg_rate4"):
+    """Overview 두 그래프 공통 y축 (%) = 두 품목 2019-2020 값의 최소~최대 + 위쪽 이름표 자리.
+    (2026-12-06 첫 방문자 피드백: 퍼즐 18~37%, 화장지 23~52% 로 축이 달라 비교가 어렵고,
+     2020 선 꼭대기가 잘리고 Biggest gap 이름표가 그 자리를 가림) Shiny d1_mini_ylim 과 같은 계산."""
+    w = d["weekly"]
+    v = 100 * w[w["product_type"].isin(pts) & w["year"].isin(["2019", "2020"])][measure]
+    return [math.floor(v.min() / 10) * 10, math.ceil((v.max() + 6) / 5) * 5]      # 예) 19~51% -> 10~60%
+
+
+def week_chart(d, pts, measure="neg_rate4", h=320, peak=False, bands=True, yrange=None):
+    """2019(회색) vs 2020(오렌지) 주별 부정 비율. 진한 띠 = 급증 4주, 옅은 띠 = 5~16주 뒤.
+    yrange = [아래, 위] 를 주면 y축 고정 (Overview 두 그래프를 같은 축으로), 이름표는 맨 위 여백 칸에."""
     w = d["weekly"]
     fig = make_subplots(rows=math.ceil(len(pts) / 3) if len(pts) > 1 else 1, cols=min(3, len(pts)),
                         subplot_titles=[NAMES[p] for p in pts] if len(pts) > 1 else None,
@@ -169,7 +179,8 @@ def week_chart(d, pts, measure="neg_rate4", h=320, peak=False, bands=True):
             fig.add_vrect(x0=x1 + 28, x1=x1 + 111, fillcolor=ORANGE, opacity=.07, line_width=0, row=r, col=c)
         for yr in ("2019", "2020"):
             s = w[(w["product_type"] == pt) & (w["year"] == yr)]
-            fig.add_trace(go.Scatter(x=s["day"], y=100 * s[measure], name=yr, line=dict(color=COL[yr], width=2.5),
+            fig.add_trace(go.Scatter(x=s["day"], y=100 * s[measure], line=dict(color=COL[yr], width=2.5),
+                                     name="2019 (year before)" if yr == "2019" else yr,
                                      showlegend=k == 0, hovertemplate=f"{yr}: %{{y:.0f}}%<extra></extra>"), row=r, col=c)
         if peak:
             a = w[(w["product_type"] == pt) & (w["year"] == "2020")]
@@ -177,10 +188,16 @@ def week_chart(d, pts, measure="neg_rate4", h=320, peak=False, bands=True):
             gap = [100 * (y - b.iloc[(b["day"] - x).abs().argmin()][measure]) for x, y in zip(a["day"], a[measure])]
             i = int(np.nanargmax(gap))
             fig.add_vline(x=a["day"].iloc[i], line_dash="dash", line_color=ORANGE, row=r, col=c)
-            fig.add_annotation(x=a["day"].iloc[i], y=1, yref="y domain", showarrow=False, font=dict(color=ORANGE, size=12),
-                               text=f"Biggest gap: {a['week'].iloc[i]:%b %d} (+{gap[i]:.0f} pts)", bgcolor="#161616")
+            # 이름표: 맨 위(선보다 위 여백)에, 점선의 넓은 쪽으로
+            right = a["day"].iloc[i] > 220
+            fig.add_annotation(x=a["day"].iloc[i], y=1, yref="y domain", yanchor="top", showarrow=False,
+                               xanchor="right" if right else "left", xshift=-4 if right else 4,
+                               font=dict(color=ORANGE, size=12), bgcolor="#161616",
+                               text=f"Biggest gap: {a['week'].iloc[i]:%b %d} (+{gap[i]:.0f} pts)")
     fig.update_xaxes(tickvals=[1, 91, 182, 274], ticktext=["Jan", "Apr", "Jul", "Oct"])
-    fig.update_yaxes(title_text="% negative" if len(pts) == 1 else None)
+    fig.update_yaxes(title_text="Negative reviews (%)" if len(pts) == 1 else None)
+    if yrange:
+        fig.update_yaxes(range=yrange, tickvals=list(range(yrange[0], yrange[1] - 4, 10)))
     return style(fig, h)
 
 
