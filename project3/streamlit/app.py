@@ -40,7 +40,7 @@ import eot                      # Data 1 / Data 2 / Insight 의 데이터와 그
 from why_text import AXES, TERM_KO, WHY, fx_help   # 그래프·수식·용어 한국어 도움말 (why_text.py)
 from design import FIXED, barcode, center, cheer_art, door, hero_art, line, sign
 
-st.set_page_config(page_title="Cart To Chart Mart", page_icon=":material/shopping_cart:",
+st.set_page_config(page_title="Cart To Chart", page_icon=":material/shopping_cart:",
                    layout="wide", initial_sidebar_state=250)   # 숫자 = 왼쪽 바 너비(px)
 
 HERE = Path(__file__).parent       # 이 파일이 있는 폴더

@@ -265,12 +265,12 @@ def door(mobile=False):
 
 @lru_cache(maxsize=None)
 def sign():
-    """왼쪽 위 작은 간판: 주황 선 카트 로고 + 마트 이름 (검정 바탕 위). 한 번만 만든다."""
+    """왼쪽 위 작은 간판: 주황 선 카트 로고 + 팀 이름 Cart To Chart (과제: 앱 제목 = 팀 이름). 한 번만 만든다."""
     fig = _Fig()
     _cart(fig, 9, 5.2, 4.2, ORANGE, width=2.5)
     fig.add_annotation(x=34, y=13.5, text="<b>CART TO</b>", showarrow=False, xanchor="left",
                        font=dict(family=FONT, size=17, color=TEXT))
-    fig.add_annotation(x=34, y=6, text="<b>CHART MART</b>", showarrow=False, xanchor="left",
+    fig.add_annotation(x=34, y=6, text="<b>CHART</b>", showarrow=False, xanchor="left",
                        font=dict(family=FONT, size=17, color=ORANGE))
     return _frame(fig, 70, [0, 100], [-2, 20])
 
