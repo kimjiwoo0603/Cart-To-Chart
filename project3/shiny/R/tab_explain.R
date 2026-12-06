@@ -107,7 +107,9 @@ explain_end_meaning <- list(
 #   (김지우) 화면이 길어지지 않게 처음엔 접어 두고, 누르면 펼쳐짐 (accordion)
 explain_math <- function(...) {
   accordion(open = FALSE, class = "mb-3",
-    accordion_panel("The math (click to open)", icon = icon("square-root-variable"), ...))
+    accordion_panel("The math (click to open)", icon = icon("square-root-variable"),
+      # "\\[ ... \\]" 수식 글자는 fx() 로 감싸서 아래에 한국어 한 줄 도움말을 붙임 (R/ui_common.R)
+      lapply(list(...), function(x) if (is.character(x) && startsWith(x, "\\[")) fx(x) else x)))
 }
 
 explain_ui <- function() {
@@ -158,6 +160,7 @@ explain_ui <- function() {
             "Far out on the axis means the photo differs from the average shoe strongly in the way that PC describes,",
             "a negative score means it differs the opposite way, and a score near 0 means that PC says little about the photo.",
             "Reading the photo by these new coordinates instead of its pixels is all that PCA does."),
+          why_title("What is a PC score? (2-pixel toy)"),
           plotOutput("explain_score_toy", height = 340),
           footer = explain_note(
             paste("A toy example with only 2 pixels \\((x_1, x_2)\\), already centered. Grey dots are other photos, and PC1 points",

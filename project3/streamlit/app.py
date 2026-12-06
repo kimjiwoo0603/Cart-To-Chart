@@ -37,7 +37,7 @@ import streamlit as st
 import shoes                    # PCA 신발 계산과 그래프 (shoes.py)
 import ai_text                  # AI 페이지 글 (ai_text.py)
 import eot                      # Data 1 / Data 2 / Insight 의 데이터와 그래프 (eot.py)
-from why_text import AXES, WHY            # 그래프마다 "왜 이 그래프인가" 한 줄 (why_text.py)
+from why_text import AXES, TERM_KO, WHY, fx_help   # 그래프·수식·용어 한국어 도움말 (why_text.py)
 from design import FIXED, barcode, center, cheer_art, door, hero_art, line, sign
 
 st.set_page_config(page_title="Cart To Chart Mart", page_icon=":material/shopping_cart:",
@@ -330,12 +330,14 @@ def show_terms(terms):
     """용어 목록 -> 접었다 펴는 칸 (쉬운 설명 -> 그림 -> 수식)."""
     for name, lines, img, formula in terms:
         with st.expander(name):
+            if name in TERM_KO:   # ? 에 마우스를 올리면 한국어 설명
+                st.caption("Short meaning", help=TERM_KO[name])
             for line in lines:
                 st.markdown(line)
             if img:
                 st.image(str(Path(__file__).parent / "terms" / img), width="stretch")
             if formula:
-                st.latex(formula)
+                st.latex(formula, help=fx_help(formula))
 
 
 def terms_link(part):
@@ -371,7 +373,13 @@ EX_STEPS = ["1. Average", "2. Score map", "3. Eigenshoes", "4. Scores", "5. Rebu
 def why_tip(title):
     """그래프 위 작은 'Why this chart?' 글자. 옆 ? 에 마우스를 올리면 왜 이 그래프인지 한 줄 (why_text.py, Shiny chart_why.R 과 같은 글).
     2026-12-06 TA 조언: AI 가 추천한 시각화라도 왜 이 방법이어야 하는지 우리가 설명할 수 있어야 함."""
-    st.caption("Why this chart? (왜 이 그래프?)", help=WHY[title])
+    st.caption("Why this chart?", help=WHY[title])
+    axes_note(title)
+
+
+def why_head(title):
+    """화면에 제목이 없던 그래프: 굵은 제목 + ? 도움말(한국어 4칸) + 축 한 줄."""
+    st.markdown(f"**{title}**", help=WHY[title])
     axes_note(title)
 
 
@@ -380,12 +388,14 @@ def axes_note(title):
     st.caption(f":gray[{AXES[title]}]")
 
 
-def shoe_fig(v, title="", h=230, signed=False, key=None):
-    """사진 한 장. 제목은 그림 밖 글자로 (긴 제목이 잘리지 않고 줄바꿈되게)."""
+def shoe_fig(v, title="", h=230, signed=False, key=None, why=None):
+    """사진 한 장. 제목은 그림 밖 글자로 (긴 제목이 잘리지 않고 줄바꿈되게).
+    why = 도움말 제목 (화면 제목에 사진 이름 등이 붙어 WHY 키와 다를 때)."""
     if title:
         st.markdown(f"**{title}**")
-        if title in WHY:            # 제목 아래 '왜 이 그래프' + 축 설명
-            why_tip(title)
+        why = why or (title if title in WHY else None)
+        if why:                     # 제목 아래 'Why this chart?' + 축 설명
+            why_tip(why)
     st.plotly_chart(shoes.shoe(v, "", h, signed), config=FIXED, key=key)
 
 
@@ -447,13 +457,13 @@ def pca_search():
         strip("Predicted category", pred, note, f"Best match: catalogue id {m['Id'].iloc[0]} · K = {sel['K']}", good=ok)
         a, b, c = st.columns(3)
         with a.container(border=True):
-            shoe_fig(sel["x"], f"Selected photo · {sel['label']}", key="s_sel")
+            shoe_fig(sel["x"], f"Selected photo · {sel['label']}", key="s_sel", why="Selected photo")
         with b.container(border=True):
             shoe_fig(d["photos"][m["Id"].iloc[0] - 1], "Best match", key="s_best")
         with c.container(border=True):
-            shoe_fig(shoes.reconstruct(sel["x"], sel["K"]), f"Rebuilt photo (first {sel['K']} PCs)", key="s_reb")
+            shoe_fig(shoes.reconstruct(sel["x"], sel["K"]), f"Rebuilt photo (first {sel['K']} PCs)", key="s_reb", why="Rebuilt photo")
         with st.container(border=True):
-            st.markdown("**Top 5 closest shoes**")
+            why_head("Top 5 closest shoes")
             ph, tb = st.tabs(["Photos", "Table"])
             with ph:
                 st.plotly_chart(shoes.grid([d["photos"][i - 1] for i in m["Id"]],
@@ -477,8 +487,8 @@ def pca_search():
             with p1.container(border=True):
                 shoe_fig(sel["x"], "Selected photo", 260, key="s_ex_photo")
             with p2.container(border=True):
-                why_tip('Pixel contributions')
-                shoe_fig(con, "Pixel contributions (blue = negative, red = positive)", 260, signed=True, key="s_ex_con")
+                shoe_fig(con, "Pixel contributions (blue = negative, red = positive)", 260, signed=True, key="s_ex_con",
+                         why="Pixel contributions")
         st.caption("Pixel contribution = (pixel intensity - catalogue mean) x PC weight. "
                    "The sum of all contributions is the PC score.")
 
@@ -503,7 +513,7 @@ def math(*parts):
     with st.expander("The math", icon=":material/function:"):
         for p in parts:
             if p.startswith("$$"):
-                st.latex(p.strip("$"))
+                st.latex(p.strip("$"), help=fx_help(p))   # ? = 이 수식이 무슨 뜻인지 한국어 한 줄
             else:
                 st.markdown(p)
 
@@ -577,6 +587,7 @@ def pca_explain():
             st.markdown("**What is a PC score?** A PC score is a coordinate. Drop a perpendicular line from the photo onto each PC axis, "
                         "and the point where it lands is the score on that PC. Far out on the axis means the photo differs from the average "
                         "shoe strongly in the way that PC describes; a negative score means it differs the opposite way.")
+            why_head("What is a PC score? (2-pixel toy)")
             st.plotly_chart(shoes.score_toy(), config=FIXED, key="ex_toy")
             note("A toy example with only 2 pixels, already centered. Grey dots are other photos, and PC1 points the way they spread out most. "
                  "Left: the photo is projected at right angles onto the PC1 and PC2 axes. Right: the same photo drawn on the PC axes at its two scores.",
@@ -1021,8 +1032,10 @@ def analysis_step(d, step):
             steps, curve, z, p, w = eot.reg_charts(D1_REG)
             a, b = st.columns([7, 5])
             with a:
+                why_head("How one review gets its score")
                 show(steps, key="reg_steps")
             with b:
+                why_head("From score to chance of 1-2 stars")
                 show(curve, key="reg_curve")
             c = w["contrib"]
             st.markdown(f"'{c.idxmax()}' pushes the score up ({c.max():+.1f}), '{c.idxmin()}' pulls it down ({c.min():+.1f}). "
@@ -1042,6 +1055,7 @@ def analysis_step(d, step):
                         ":gray[Names the emotion in each review; careful but misses most negatives]")
             st.caption("Both were right when they flagged a review, but missed 6 in 10.")
         with st.expander("Words the classifier relies on most", icon=":material/text_fields:"):
+            why_head("Words the classifier relies on most")
             show(eot.words_chart(d), key="words")
             st.caption("Orange words push a review towards 1-2 stars, grey words away from it.")
         with st.expander("How the two baselines work", icon=":material/menu_book:"):
@@ -1059,6 +1073,7 @@ def analysis_step(d, step):
                         "Anger is a negative emotion  ->  negative", language=None)
                 st.markdown("**Found 39% of the negative reviews**")
             pt = st.selectbox("LLM emotions by product", CHOICES, index=CHOICES.index("BAKING_PAN"), format_func=eot.label)
+            why_head("LLM emotions by product")
             show(eot.llm_chart(pt), key="llm")
             st.caption("100 reviews per product and period, so only large changes are significant "
                        "(baking pan joy 87% -> 72%, p = .014).")
@@ -1112,6 +1127,7 @@ def analysis_step(d, step):
         # 통계 자세히 (펼쳐 보기): 평소 상품 대비 회귀 + Holm 보정
         with st.expander("Compared with blankets and cups", icon=":material/bar_chart:"):
             st.caption("Everyone was a bit more negative in 2020, so we take out the rise of blankets and cups (logistic regression).")
+            why_head("Odds ratio vs blankets and cups")
             show(eot.or_chart(d, phase), key="or")
             st.caption("Above 1 = rose more than blankets and cups. Bars = 95% CI.")
         with st.expander("What is the Holm correction?", icon=":material/balance:"):
@@ -1401,6 +1417,7 @@ def page_data2():
             with a:
                 col = st.pills("Difference", ["diff1", "diff12"], default="diff12", label_visibility="collapsed",
                                            format_func=lambda c: "1-month difference" if c == "diff1" else "12-month difference")
+                why_head("Another way: differencing")
                 show(eot.diff_chart(pt, col or "diff12"), key="diff")
             b.markdown("**1-month difference:** this month minus last month. Removes the trend, but the season stays.  \n\n"
                        "**12-month difference:** this month minus the same month last year. Removes the season. "
@@ -1563,6 +1580,7 @@ def page_insight():
                 st.markdown("Your product goes down the questions until it reaches a job. "
                             ":orange[Orange = the path for your inputs.] Numbers = extra rise in negative reviews "
                             "compared with everyday goods (blankets, cups) in 2020.")
+                why_head("How is the first job decided?")
                 st.plotly_chart(eot.plan_flow(kind, z, usual), config={"staticPlot": True})
                 chk = eot.plan_check()
                 st.markdown("**Check: leave one product out.** Each product is judged only by the other product in its "
@@ -1593,6 +1611,7 @@ def page_insight():
                             text.markdown(f"#### :orange[{when_}]  {who}\n{what}")
                 st.caption(f"{done} of {len(items)} done" if done else "Tick each task when it is done.")
             with st.expander("Why these dates? Negative reviews after the jump in 2020", icon=":material/show_chart:"):
+                why_head("Why these dates? Negative reviews after the jump in 2020")
                 show(eot.plan_chart(kind, start), key="plan")
                 st.caption("Orange = your kind of product; grey = everyday goods (everyone got a bit more negative in 2020). "
                            "Shaded = the complaint peak. Values = average change vs one year earlier.")
