@@ -935,9 +935,8 @@ def page_data1():
                 st.caption(f"{eot.NAMES[pt]} negative reviews: {before} in 2019 -> {after} in 2020 (same weeks)")
                 # 그래프 제목 + 같은 y축 (TA 조언: 제목, 축, 범례를 정확하게 / 첫 방문자 피드백: 두 그래프 축 통일)
                 st.markdown("**Share of reviews that are negative, each week (4-week average)**")
-                show(eot.week_chart(d, [pt], h=260, peak=True, yrange=eot.mini_yrange(d)), key=f"mini_{pt}")
-                st.caption("Same y-axis in both charts. Dark band = search spike (4 weeks), light band = 5-16 weeks after. "
-                           "Dashed line = the week 2020 was furthest above 2019.")
+                show(eot.week_chart(d, [pt], h=260, yrange=eot.mini_yrange(d)), key=f"mini_{pt}")
+                st.caption("Same y-axis in both charts. Dark band = the 4-week search spike, light band = 5-16 weeks after it.")
         st.markdown(":gray[**How:** find each product's spring 2020 search spike, compare with the same weeks a year "
                     "earlier, classify every review with our classifier, test it, and recheck in winter 2020.]")
         st.page_link(PAGES["Insight"], label="Make a plan for your product (Insight toy)", icon=":material/checklist:")

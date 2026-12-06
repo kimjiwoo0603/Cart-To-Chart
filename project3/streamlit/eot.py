@@ -177,6 +177,11 @@ def week_chart(d, pts, measure="neg_rate4", h=320, peak=False, bands=True, yrang
         if bands:
             fig.add_vrect(x0=x1, x1=x1 + 27, fillcolor=ORANGE, opacity=.22, line_width=0, row=r, col=c)
             fig.add_vrect(x0=x1 + 28, x1=x1 + 111, fillcolor=ORANGE, opacity=.07, line_width=0, row=r, col=c)
+            if yrange:     # Overview: 띠 이름표를 맨 위 여백에 (Shiny d1_mini_plot 과 같음)
+                for x, txt, col, side in [(x1 + 26, "<b>Spike</b>", ORANGE, "right"),
+                                          (x1 + 30, "5-16 wks after", "#BFBFBF", "left")]:
+                    fig.add_annotation(x=x, y=1, yref="y domain", yanchor="top", xanchor=side, showarrow=False,
+                                       text=txt, font=dict(color=col, size=12), row=r, col=c)
         for yr in ("2019", "2020"):
             s = w[(w["product_type"] == pt) & (w["year"] == yr)]
             fig.add_trace(go.Scatter(x=s["day"], y=100 * s[measure], line=dict(color=COL[yr], width=2.5),

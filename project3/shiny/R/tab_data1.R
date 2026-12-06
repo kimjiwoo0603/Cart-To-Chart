@@ -178,8 +178,7 @@ d1_story_card <- function(group, product, before, after, when, about, about_deta
       plotOutput(plot_id, height = 210),
       p(class = "small text-body-secondary mb-0",
         "Both charts use the same y-axis, so the two groups can be compared directly.",
-        "Dark band = search spike (4 weeks), light band = 5-16 weeks after.",
-        "Dashed line = the week 2020 was furthest above 2019.")))
+        "Dark band = the 4-week search spike, light band = 5-16 weeks after it.")))
 }
 # 방법 한 단계: 아이콘 + 굵은 한 줄 + 작은 한 줄
 d1_step <- function(icon_name, title, note) {
@@ -267,7 +266,7 @@ d1_screen <- function(...) div(class = "d1-screen", ...)
 # peak = TRUE 이면 2020년이 2019년보다 가장 많이 높았던 주에 점선과 이름표를 그림
 # (2026-12-06 첫 방문자 피드백) 퍼즐과 화장지 그래프의 y축이 달라서(약 18~37% vs 23~52%) 나란히 비교하기 어렵고,
 #   2020년 선 위쪽이 잘리고 "Biggest gap" 이름표가 그 자리를 가렸음
-#   -> 두 그래프가 같은 y축(d1_mini_ylim)을 쓰고, 맨 위에 이름표 자리(여백)를 따로 둠
+#   -> 두 그래프가 같은 y축(d1_mini_ylim)을 쓰고, 맨 위 여백에 띠 이름표 (Search spike / 5-16 weeks after)
 # 두 그래프 공통 y축 범위 (%): 두 품목 2019-2020 값 전체의 최소~최대 + 위쪽에 이름표 자리
 d1_mini_ylim <- function() {
   r <- range(d1_weekly$neg_rate4[d1_weekly$product_type %in% c("PUZZLES", "TOILET_PAPER") &
@@ -297,6 +296,12 @@ d1_mini_plot <- function(pt, dark, peak = FALSE) {
     d1_theme(dark) + theme(legend.position = "top", legend.justification = "left",
                            text = element_text(size = 13), legend.text = element_text(size = 12),
                            legend.margin = margin(0, 0, -6, 0))
+  # 띠 이름표 (맨 위 여백 칸): 진한 띠 = 검색 급증, 옅은 띠 = 그 뒤 5~16주
+  #   (2026-12-06 지우: Overview 에서는 Biggest gap 보다 "급증이 언제였고 그 뒤 어땠나"가 중요 -> peak 는 끄고 띠에 이름)
+  g <- g +
+    annotate("text", x = x1 + 26, y = lim[2], vjust = 1.4, hjust = 1, size = 3.6, color = "#FF9900", fontface = "bold", label = "Spike") +
+    annotate("text", x = x1 + 30, y = lim[2], vjust = 1.4, hjust = 0, size = 3.6, color = if (dark) "#BFBFBF" else "#555555",
+             label = "5-16 wks after")
   if (peak) g <- g +
     geom_vline(xintercept = d20$day[top], linetype = "dashed", color = "#FF9900") +
     # 이름표는 선보다 위(여백 칸)에. 점선 오른쪽/왼쪽은 공간이 넓은 쪽으로
@@ -756,8 +761,8 @@ data1_server <- function(input, output, session) {
   }, bg = "transparent")
 
   # ---- 1. Overview 작은 그래프 ----
-  output$data1_mini_hobby <- renderPlot(d1_mini_plot("PUZZLES", is_dark(), peak = TRUE), bg = "transparent")
-  output$data1_mini_stock <- renderPlot(d1_mini_plot("TOILET_PAPER", is_dark(), peak = TRUE), bg = "transparent")
+  output$data1_mini_hobby <- renderPlot(d1_mini_plot("PUZZLES", is_dark()), bg = "transparent")
+  output$data1_mini_stock <- renderPlot(d1_mini_plot("TOILET_PAPER", is_dark()), bg = "transparent")
 
   # ---- 2. Our analysis, 3단계: 주별 그래프 ----
   # 고른 품목(또는 전체)의 주별 데이터: 입력이 바뀔 때만 다시 거른다
