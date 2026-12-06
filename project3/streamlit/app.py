@@ -37,6 +37,7 @@ import streamlit as st
 import shoes                    # PCA 신발 계산과 그래프 (shoes.py)
 import ai_text                  # AI 페이지 글 (ai_text.py)
 import eot                      # Data 1 / Data 2 / Insight 의 데이터와 그래프 (eot.py)
+from why_text import AXES, WHY            # 그래프마다 "왜 이 그래프인가" 한 줄 (why_text.py)
 from design import FIXED, barcode, center, cheer_art, door, hero_art, line, sign
 
 st.set_page_config(page_title="Cart To Chart Mart", page_icon=":material/shopping_cart:",
@@ -107,9 +108,11 @@ def intro_door():
 
 # ---------------- 공통 조각 ----------------
 def cart_nav(current):
-    """왼쪽 '내 장바구니' = 목차. st.page_link 라 그림 없이 바로 뜬다 (빠름).
+    """Terms 페이지는 ITEMS 에 없어서 방문 기록에 넣지 않음.
+    왼쪽 '내 장바구니' = 목차. st.page_link 라 그림 없이 바로 뜬다 (빠름).
     둘러본 상품은 체크 아이콘, 아직 안 본 상품은 카트 담기 아이콘."""
-    st.session_state.visited.add(current)
+    if current in PAGES and current != "Terms":
+        st.session_state.visited.add(current)
     seen = st.session_state.visited
     with st.sidebar:
         st.plotly_chart(sign(), config=FIXED)
@@ -120,6 +123,8 @@ def cart_nav(current):
                 ":material/check_circle:" if key in seen else ":material/add_shopping_cart:")
             st.page_link(PAGES[key], label=name, icon=mark)
         st.divider()
+        # 용어 사전 (장바구니 상품은 아니라서 목록/진행 막대에는 안 셈)
+        st.page_link(PAGES["Terms"], label="Terms (glossary)", icon=":material/menu_book:")
         st.caption(f"Items checked: {len(seen)} of {len(ITEMS)}")
         st.progress(len(seen) / len(ITEMS))
 
@@ -142,18 +147,34 @@ def price_tag(slot, answer):
 def footer(current):
     """맨 아래: 이전 통로 / 다음 통로 버튼 -> 순서대로 둘러보기 쉽게."""
     keys = [k for k, *_ in ITEMS]
-    i = keys.index(current)
+    i = keys.index(current) if current in keys else None     # Terms 는 통로가 아니라 이전/다음 없음
     st.divider()
     prev_col, mid, next_col = st.columns([2, 3, 2])
-    if i > 0:
+    if i is not None and i > 0:
         prev_col.page_link(PAGES[keys[i - 1]], label=f"Back: {ITEMS[i - 1][1]}", icon=":material/arrow_back:")
-    if i < len(keys) - 1:
+    if i is not None and i < len(keys) - 1:
         next_col.page_link(PAGES[keys[i + 1]], label=f"Next: {ITEMS[i + 1][1]}", icon=":material/arrow_forward:")
     mid.caption(f"CART TO CHART MART  ·  pages visited {len(st.session_state.visited)} of {len(ITEMS)}  ·  "
                 "Ewha Statistical Graphics with Big Data  ·  Fall 2026")
     if mid.button("Replay opening", icon=":material/replay:", type="tertiary"):
         st.session_state.intro_done = False
         st.switch_page(PAGES["Entrance"])
+
+
+def why_how_what():
+    """입구 흐름 3줄: 왜 했나 -> 어떻게 했나 -> 무엇을 얻었나 (2026-12-06 첫 방문자 피드백).
+    결론 배너만으로는 연구의 흐름을 잡기 어려워서 배너 바로 아래에 짧게. Shiny tab_home.R 의 wh_row 3줄과 같은 글."""
+    rows = [("WHY", "In spring 2020, searches for some home products jumped overnight. "
+                    "Does a spike mean trouble for sellers, and when?"),
+            ("HOW", "We matched 553,604 Amazon reviews with Google searches and counted negative reviews with our own "
+                    "classifier (Data 1). Then we checked 11 years of searches with STL to see how unusual the spike was (Data 2)."),
+            ("WHAT WE GOT", "Hobby goods get quality complaints right away; stockpile goods get stock and delivery "
+                            "complaints 1-4 months later. So a spike is an early warning, and the Insight page turns it into a plan.")]
+    with st.container(border=True):
+        for i, (label, text) in enumerate(rows):
+            left, right = st.columns([1, 6])
+            left.markdown(f":orange[**{label}**]")
+            right.markdown(text)
 
 
 def item_card(key, name, text):
@@ -197,6 +218,7 @@ def page_entrance():
             st.markdown("#### Check quality now. Prepare stock and delivery for the next :orange[1-4 months.]")
             st.caption("What shoppers put in their carts, turned into charts. For sellers and inventory planners.")
 
+    why_how_what()
     st.subheader("How we know, in three steps")
     insight_cards(go=True)          # Insight 페이지 Final insight 와 같은 3칸 (Data 1 -> Data 2 -> Insight)
 
@@ -207,13 +229,19 @@ def page_entrance():
             item_card(key, name, text)
     with st.expander("Today's receipt", icon=":material/receipt_long:"):
         st.code("\n".join(today_receipt()), language=None)
-    home_terms()
+    # 용어 설명은 Terms 페이지로 옮김 (왼쪽 장바구니 아래, 각 페이지 오른쪽 위 링크로도 열림)
+    st.page_link(PAGES["Terms"], label="New to PCA, eigenshoes, odds ratios or STL? All terms are on the Terms page",
+                 icon=":material/menu_book:")
     footer("Entrance")
 
 
-# 입구 용어 설명 (Shiny Home 의 Key terms 와 같은 글, 안서연 작성): 쉬운 설명 -> 그림 -> 수식 1개
+# ============================================================
+# Terms 용어 사전 (2026-12-06 첫 방문자 피드백: 입구 맨 아래에 있어 찾기 어려움 -> 따로 페이지)
+# Shiny R/tab_terms.R 과 같은 글. 글을 고치면 두 앱 같이 고치기
+# ============================================================
+# PCA 용어 (안서연 작성): 쉬운 설명 -> 그림 -> 수식 1개
 #   그림은 Shiny www/terms 의 png 를 복사한 streamlit/terms/*.png
-HOME_TERMS = [
+PCA_TERMS = [
     ("PCA (principal component analysis)",
      ["A way to describe data that has many numbers per item with only a few new numbers. PCA finds the direction in which "
       "the items differ the most (PC1), then the next biggest direction at a right angle to it (PC2), and so on.",
@@ -242,15 +270,93 @@ HOME_TERMS = [
 ]
 
 
-def home_terms():
-    st.subheader("Key terms", divider="orange")
-    for name, lines, img, formula in HOME_TERMS:
+# Data 1 용어 (리뷰 분석). Data 1 페이지 Our analysis 아래 d1_terms() 도 이 목록을 씀
+D1_TERMS = [
+    ("Negative review",
+     ["A review that our classifier judges as likely to be a 1-2 star review, using only its words.",
+      "It learned which words go with low stars from 2018 reviews, where the star rating gives the answer.",
+      "If the chance is above 50%, we count the review as negative."], None, None),
+    ("Search spike (z)",
+     ["How unusual a week's search interest was: the number of standard deviations above the same weeks of earlier "
+      "years. Larger z = bigger surprise jump. The spike = the 4 weeks around each product's biggest z in spring 2020."],
+     None, None),
+    ("TF-IDF",
+     ["A way to turn text into numbers. A word gets a high score in a review when it appears often in that review but "
+      "rarely in other reviews, so common words like 'the' count for little."], None, None),
+    ("F1",
+     ["A single accuracy score for finding negative reviews. It balances two questions: of the reviews we flagged, how "
+      "many were really negative, and of the really negative ones, how many we found. 0 = useless, 1 = perfect."], None, None),
+    ("AUC",
+     ["Pick one negative and one positive review at random. AUC is the chance that the model gives the negative one the "
+      "higher score. 0.5 = coin flip, 1 = always right."], None, None),
+    ("Odds ratio",
+     ["Odds compare negative reviews to the rest: 25 negative out of 100 gives odds 25 / 75 = 0.33.",
+      "The odds ratio divides the odds after by the odds before. 1 means no change, above 1 means more negative.",
+      "In our regression the 'before' is the same weeks one year earlier, and the change in blankets and cups is "
+      "subtracted out."], "odds_ratio.png", None),
+    ("Holm correction",
+     ["We ran 24 tests at once (6 products x 4 periods), so a few small p-values could appear by luck. Holm makes the "
+      "cut-off stricter depending on how many tests we ran (see Data 1, step 4, for a worked table)."], None, None),
+]
+# Data 2 용어 (10년 검색량 STL, 4개 지표)
+D2_TERMS = [
+    ("Google Trends index",
+     ["Google's search interest for a word, scaled 0-100 within the chosen period (100 = the busiest week). It is a "
+      "relative index, not a count of searches. We average the weekly values into months."], None, None),
+    ("STL (trend + season + remainder)",
+     ["STL = Seasonal-Trend decomposition using Loess. It splits each search series into three parts:",
+      "Trend = the slow change over years. Season = the pattern that repeats every 12 months (e.g. blankets every "
+      "winter). Remainder = what is left, the surprise.",
+      "Loess draws a smooth curve by fitting many small local lines."],
+     None, r"\text{searches}_t = \text{trend}_t + \text{season}_t + \text{remainder}_t"),
+    ("Intensity (x)",
+     ["The biggest remainder in March-June 2020 divided by the biggest remainder in any non-2020 month. Above 1 means "
+      "spring 2020 was a bigger surprise than anything else in 11 years."], None, None),
+    ("Months above usual range",
+     ["How many months of 2020 had a remainder above the 95th percentile of non-2020 remainders (0-12). The months need "
+      "not be in a row."], None, None),
+    ("Seasonality (RMS)",
+     ["Root mean square of the seasonal part in non-2020 months: the square root of the mean squared seasonal values. "
+      "Larger = bigger yearly ups and downs."], None, None),
+    ("Differencing",
+     ["This month minus last month. It removes the slow trend but keeps the season, which is why we use STL to see the "
+      "surprise on its own."], None, None),
+]
+TERM_PARTS = {"PCA": ("PCA · shoe photos", PCA_TERMS), "Data 1": ("Data 1 · Amazon reviews", D1_TERMS),
+              "Data 2": ("Data 2 · 11 years of Google searches", D2_TERMS)}
+
+
+def show_terms(terms):
+    """용어 목록 -> 접었다 펴는 칸 (쉬운 설명 -> 그림 -> 수식)."""
+    for name, lines, img, formula in terms:
         with st.expander(name):
             for line in lines:
                 st.markdown(line)
             if img:
                 st.image(str(Path(__file__).parent / "terms" / img), width="stretch")
-            st.latex(formula)
+            if formula:
+                st.latex(formula)
+
+
+def terms_link(part):
+    """페이지 오른쪽 위 작은 링크: 누르면 Terms 페이지의 그 파트를 연다."""
+    _, right = st.columns([3, 1])
+    if right.button("New word? See Terms", icon=":material/menu_book:", type="tertiary", key=f"terms_{part}"):
+        st.session_state.terms_part = part
+        st.switch_page(PAGES["Terms"])
+
+
+def page_terms():
+    cart_nav("Terms")
+    st.badge("TERMS", icon=":material/menu_book:", color="orange")
+    st.title("Terms")
+    st.markdown("##### New words on this site, in plain English.")
+    st.caption("Pick a part, then click a word to open it. Each one has a short meaning, and some have a picture and a formula.")
+    part = st.pills("Part", list(TERM_PARTS), key="terms_part", label_visibility="collapsed") or "PCA"
+    title, terms = TERM_PARTS[part]
+    st.subheader(title, divider="orange")
+    show_terms(terms)
+    footer("Terms")
 
 
 # ============================================================
@@ -262,15 +368,30 @@ EX_STEPS = ["1. Average", "2. Score map", "3. Eigenshoes", "4. Scores", "5. Rebu
             "7. 75.5% is not good enough!", "8. Rotated shoes"]
 
 
+def why_tip(title):
+    """그래프 위 작은 'Why this chart?' 글자. 옆 ? 에 마우스를 올리면 왜 이 그래프인지 한 줄 (why_text.py, Shiny chart_why.R 과 같은 글).
+    2026-12-06 TA 조언: AI 가 추천한 시각화라도 왜 이 방법이어야 하는지 우리가 설명할 수 있어야 함."""
+    st.caption("Why this chart? (왜 이 그래프?)", help=WHY[title])
+    axes_note(title)
+
+
+def axes_note(title):
+    """그래프 위 작은 한 줄: x, y 축이 무엇인지 + 지표면 계산식 (why_text.py AXES, Shiny chart_axes 와 같은 글)."""
+    st.caption(f":gray[{AXES[title]}]")
+
+
 def shoe_fig(v, title="", h=230, signed=False, key=None):
     """사진 한 장. 제목은 그림 밖 글자로 (긴 제목이 잘리지 않고 줄바꿈되게)."""
     if title:
         st.markdown(f"**{title}**")
+        if title in WHY:            # 제목 아래 '왜 이 그래프' + 축 설명
+            why_tip(title)
     st.plotly_chart(shoes.shoe(v, "", h, signed), config=FIXED, key=key)
 
 
 def page_pca():
     cart_nav("PCA")
+    terms_link("PCA")      # 설명을 읽다가 바로 용어 사전으로
     tag = page_header("01", "SHOES · PCA", "Shoes", "Can 34 numbers describe a shoe photo and find look-alikes?")
     acc = shoes.kacc(shoes.BEST_K)
     price_tag(tag, f"yes. Each 64 x 64 photo (4,096 pixels) becomes **34 PC scores**, and the 5 closest shoes guess the "
@@ -356,6 +477,7 @@ def pca_search():
             with p1.container(border=True):
                 shoe_fig(sel["x"], "Selected photo", 260, key="s_ex_photo")
             with p2.container(border=True):
+                why_tip('Pixel contributions')
                 shoe_fig(con, "Pixel contributions (blue = negative, red = positive)", 260, signed=True, key="s_ex_con")
         st.caption("Pixel contribution = (pixel intensity - catalogue mean) x PC weight. "
                    "The sum of all contributions is the PC score.")
@@ -442,6 +564,7 @@ def pca_explain():
             with p1:
                 shoe_fig(x, "My photo", 240, key="ex_me")
             with p2:
+                why_tip('My photo minus the average')
                 st.plotly_chart(shoes.shoe(x - d["mean"], "My photo minus the average", 240, signed=True), config=FIXED, key="ex_diff")
             note("Red pixels are brighter than the average shoe, blue pixels are darker, white pixels are the same.",
                  "Large coloured areas mean this photo is far from a typical shoe. They usually appear around the ankle (taller or lower "
@@ -462,6 +585,7 @@ def pca_explain():
              r"$$z_{ij} = \langle \tilde{x}_i, v_j \rangle = \sum_{k=1}^{4096} (x_{ik} - \bar{x}_k)\, v_{kj}$$",
              "For all shoes and all PCs at once, with $V = (v_1, v_2, \\dots)$:", r"$$Z = \tilde{X} V$$")
         with st.container(border=True):
+            why_tip('Catalogue on PC1 and PC2')
             st.plotly_chart(shoes.score_map(shoes.get_scores(x, 2)), config=FIXED, key="ex_map")
             note("One dot is one catalogue shoe, coloured by category; the gold circle is the photo chosen in Shoe Search.",
                  "Boots stand apart most clearly. They fill the upper part of the map (92% of boots have PC2 above 0), while sandals, shoes "
@@ -470,6 +594,7 @@ def pca_explain():
             st.markdown("**What do the ends of PC1 and PC2 look like?**")
             pc = st.pills("PC", ["PC1", "PC2"], default="PC1", label_visibility="collapsed") or "PC1"
             j = int(pc[-1]) - 1
+            why_tip('What do the ends of PC1 and PC2 look like?')
             st.plotly_chart(shoes.ends(j), config=FIXED, key="ex_ends")
             lo, hi, extra = END_MEANING[j]
             st.markdown(f"- {lo}\n- {hi}" + (f"\n\n{extra}" if extra else ""))
@@ -491,6 +616,7 @@ def pca_explain():
              r"$$S\, v_j = \lambda_j v_j, \qquad \lVert v_j \rVert = 1$$",
              "The % next to each PC is its share of the total variance:", r"$$\text{explained}_j = \frac{\lambda_j}{\sum_k \lambda_k}$$")
         with st.container(border=True):
+            why_tip('The first six eigenshoes')
             st.plotly_chart(shoes.eigen6(), config=FIXED, key="ex_eig")
             note("Each picture is one eigenvector. Red = positive loading, blue = negative, white = close to 0.",
                  "PC1 is almost one colour over the whole shoe, so it changes the whole shoe at once. PC2 has opposite colours at the ankle "
@@ -498,12 +624,14 @@ def pca_explain():
         with st.container(border=True):
             st.markdown("**What does one PC change?**")
             j = int((st.selectbox("Pick a PC", [f"PC{i}" for i in range(1, 7)], key="ex_pc")[2:])) - 1
+            why_tip('What does one PC change?')
             st.plotly_chart(shoes.pc_change(j), config=FIXED, key="ex_change")
             st.markdown(f"PC{j + 1} ({pct[j]:.1f}%): {PC_MEANING[j]}")
             note("The average shoe with this eigenshoe subtracted (left) or added (right), at 2 standard deviations of the catalogue's scores.")
         bs = shoes.brightness_stats()
         a, b = st.columns(2)
         with a.container(border=True, height="stretch"):
+            why_tip('Is PC1 just brightness?')
             st.plotly_chart(shoes.bright_chart(), config=FIXED, key="ex_bright")
             w = bs["within"]
             note("Each dot is one catalogue photo: its brightness against its PC1 score. The line is the straight-line fit.",
@@ -512,10 +640,12 @@ def pca_explain():
                  f"(cosine similarity {bs['cos_b']:.2f}): it ignores the white background and puts its weight on the shoe body. "
                  "At the same brightness, a thin tall boot gets a lower PC1 than a low wide shoe.")
         with b.container(border=True, height="stretch"):
+            why_tip('Which PC follows brightness?')
             st.plotly_chart(shoes.bright_pcs_chart(), config=FIXED, key="ex_bpcs")
             note("Size of the correlation |r| between photo brightness and each PC's scores, with 95% CI.",
                  "PC1 has by far the largest correlation; the intervals do not overlap, so brightness is collected almost entirely on PC1.")
         with st.container(border=True):
+            why_tip('How much each PC explains')
             st.plotly_chart(shoes.scree(), config=FIXED, key="ex_scree")
             note("Bars = % of the shoe-to-shoe difference each PC explains; line = running total.",
                  f"PC1 alone explains {pct[0]:.1f}% and PC1 + PC2 {pct[0] + pct[1]:.0f}%. The first 34 PCs explain "
@@ -528,6 +658,7 @@ def pca_explain():
              "Shoe Search then measures distance with these $K$ numbers instead of 4,096 pixels:",
              r"$$d(x, x_i) = \lVert z - z_i \rVert = \sqrt{\sum_{j=1}^{K} (z_j - z_{ij})^2}$$")
         with st.container(border=True):
+            why_tip('My photo as K scores')
             st.plotly_chart(shoes.score_bars(x, K), config=FIXED, key="ex_scores")
             note("One bar per PC. Red = positive score, blue = negative score.",
                  "The first few bars are usually the longest, because the first PCs carry the biggest differences between shoes. "
@@ -540,6 +671,7 @@ def pca_explain():
              "The % under each picture is the share of variance kept by the first $K$ PCs:",
              r"$$\frac{\lambda_1 + \dots + \lambda_K}{\sum_k \lambda_k}$$")
         with st.container(border=True):
+            why_tip('Rebuilding my photo from K PCs')
             st.plotly_chart(shoes.rebuild(x, K), config=FIXED, key="ex_rebuild")
             note("Left is the original; the others are rebuilt from the first K PCs. Star = K chosen in Shoe Search.",
                  "Already with 5 PCs the blurry outline usually shows what kind of shoe it is. Going to 34 PCs sharpens the edges. "
@@ -554,11 +686,13 @@ def pca_explain():
             st.markdown(f"## :orange[{100 * a:.1f}%]")
             st.markdown(f"With K = {K}, Euclidean distance + top-5 majority was right for {100 * a:.1f}% of the 2,000 catalogue shoes.")
         with st.container(border=True):
+            why_tip('Overall accuracy by K')
             st.plotly_chart(shoes.kacc_chart(K), config=FIXED, key="ex_kacc")
             note("Each line is one way of searching (distance x prediction rule). Gold line = K chosen in Shoe Search, dashed = best K.",
                  "With 1 PC the search is right only about 30% of the time. Accuracy climbs to about 69% at K = 10 and peaks at 75.5% at K = 34, "
                  "then drops slightly. Cosine distance gives almost the same curve, so the number of PCs matters much more than the distance.")
         with st.container(border=True):
+            why_tip('Accuracy by K for each category')
             st.plotly_chart(shoes.catacc_chart(K), config=FIXED, key="ex_cat")
             note("The same search, with accuracy counted separately for the 500 photos of each category.",
                  "Boots jump from 41% to 81% with only 2 PCs (PC2 = does the shoe rise above the ankle?). The other three need many more PCs; "
@@ -585,16 +719,19 @@ def pca_explain():
         t_dist, t_model, t_cat = shoes.model_texts()
         with st.container(border=True):
             st.markdown("**Where does the distance look?**")
+            why_tip('Where does the distance look?')
             st.plotly_chart(shoes.dist_share_chart(), config=FIXED, key="ex_dist")
             note("For PC1 to PC10, the grey bar is the share of the Euclidean distance (K = 34) that comes from that PC, "
                  "and the orange bar is how much of that PC is explained by the category (eta squared).", t_dist)
         with st.container(border=True):
             st.markdown("**Distance vs trained models**")
+            why_tip('Distance vs trained models')
             st.plotly_chart(shoes.model_cv_chart(), config=FIXED, key="ex_model")
             note("Each line is one way of predicting the category from the first K scores, measured by 5-fold cross-validation. "
                  "The error bars show plus and minus one standard deviation over the 5 folds.", t_model)
         with st.container(border=True):
             st.markdown("**Which categories gain?**")
+            why_tip('Which categories gain?')
             st.plotly_chart(shoes.model_cat_chart(), config=FIXED, key="ex_mcat")
             note("Accuracy for each category at K = 34, for the current search (kNN-5) and the neural network (MLP).", t_cat)
         with st.container(border=True):
@@ -615,6 +752,7 @@ def pca_explain():
                     "far accuracy falls, and try a fix that keeps PCA.")
         with st.container(border=True):
             st.markdown("**Rotate, then line up**")
+            why_tip('Rotate, then line up')
             st.plotly_chart(shoes.rot_examples(x), config=FIXED, key="ex_rot_ex")
             note("Top row: the photo chosen in Shoe Search rotated by each angle. Bottom row: the same photo after lining it up "
                  "(long axis made horizontal, sole at the bottom, then resized to the same box).",
@@ -632,11 +770,13 @@ def pca_explain():
         t_acc, t_refit = shoes.rot_texts()
         with st.container(border=True):
             st.markdown("**Accuracy by rotation angle**")
+            why_tip('Accuracy by rotation angle')
             st.plotly_chart(shoes.rot_acc_chart(), config=FIXED, key="ex_rot_acc")
             note("600 catalogue photos were rotated by each angle and searched against the catalogue (K = 34, Euclidean, "
                  "top-5 majority, leaving the photo itself out). The dotted line is guessing among 4 categories (25%).", t_acc)
         with st.container(border=True):
             st.markdown("**Do we need a new PCA after lining up?**")
+            why_tip('Do we need a new PCA after lining up?')
             st.plotly_chart(shoes.rot_refit_chart(), config=FIXED, key="ex_rot_refit")
             note("Both bars line up the catalogue and the rotated photos in the same way. Orange recomputes the PCA from the "
                  "lined-up catalogue; grey keeps the original average shoe and eigenshoes.", t_refit)
@@ -782,7 +922,8 @@ def page_data1():
         st.markdown("##### Quiz: in spring 2020 (COVID-19 lockdown), Google searches for these six products suddenly jumped.")
         left, right = st.columns([7, 5], gap="large")
         with left.container(border=True):
-            st.markdown("**Clue: how much did Google searches jump?**")
+            st.markdown("**Clue: how much did Google searches jump?**", help=WHY['Clue: how much did Google searches jump?'])
+            axes_note('Clue: how much did Google searches jump?')
             show(eot.clue_chart(d))
             st.caption("Biggest weekly jump in spring 2020, compared with the same weeks of 2016-2019 "
                        "(z = standard deviations above normal).")
@@ -800,7 +941,8 @@ def page_data1():
                              "so we use these two as the baseline."}[g]
             strip("You picked", eot.NAMES[pick], msg, good=g == "Stay-home hobby")
             with st.container(border=True):
-                st.markdown("**Change in negative reviews during each product's search spike**")
+                st.markdown("**Change in negative reviews during each product's search spike**", help=WHY["Change in negative reviews during each product's search spike"])
+                axes_note("Change in negative reviews during each product's search spike")
                 show(eot.guess_chart(d, pick))
                 st.caption("2020 spike weeks minus the same weeks one year earlier. * = significant after Holm correction.")
 
@@ -827,7 +969,12 @@ def page_data1():
                     st.markdown(f"### {what}")
                     st.caption(detail)
                 st.caption(f"{eot.NAMES[pt]} negative reviews: {before} in 2019 -> {after} in 2020 (same weeks)")
-                show(eot.week_chart(d, [pt], h=220, peak=True), key=f"mini_{pt}")
+                # 그래프 제목 + 같은 y축 (TA 조언: 제목, 축, 범례를 정확하게 / 첫 방문자 피드백: 두 그래프 축 통일)
+                st.markdown("**Share of reviews that are negative, each week (4-week average)**", help=WHY['Share of reviews that are negative, each week (4-week average)'])
+                axes_note('Share of reviews that are negative, each week (4-week average)')
+                show(eot.mini_chart(d, pt), key=f"mini_{pt}")
+                st.caption("Same y-axis in both charts, February to July only. Orange fill = how much higher 2020 was than "
+                           "the same week of 2019. Dark band = the 4-week search spike, light band = 5-16 weeks after it.")
         st.markdown(":gray[**How:** find each product's spring 2020 search spike, compare with the same weeks a year "
                     "earlier, classify every review with our classifier, test it, and recheck in winter 2020.]")
         st.page_link(PAGES["Insight"], label="Make a plan for your product (Insight toy)", icon=":material/checklist:")
@@ -883,7 +1030,8 @@ def analysis_step(d, step):
             st.markdown("#### :orange[Finds 8 in 10 negative reviews (F1 0.84)]")
         left, right = st.columns(2)
         with left.container(border=True):
-            st.markdown("**Out of 10 truly negative reviews, how many did each tool find?**")
+            st.markdown("**Out of 10 truly negative reviews, how many did each tool find?**", help=WHY['Out of 10 truly negative reviews, how many did each tool find?'])
+            axes_note('Out of 10 truly negative reviews, how many did each tool find?')
             show(eot.recall_chart(d))
             st.caption("48 toilet paper reviews that two of us labelled by hand.")
         with right.container(border=True, height="stretch"):
@@ -943,6 +1091,7 @@ def analysis_step(d, step):
                   good=s4["holm_p"] < .05 or s16["holm_p"] < .05)
         with st.container(border=True):
             st.markdown("**Share of negative reviews, 2019 vs 2020 (4-week moving average)**")
+            why_tip('Share of negative reviews, 2019 vs 2020 (4-week moving average)')
             show(eot.week_chart(d, CHOICES if all6 else [pt], measure, h=520 if all6 else 360, peak=not all6), key="week")
             st.caption("Orange band = this product's spring 2020 search spike. Light band = 5-16 weeks after.")
         learned("Hobby goods rose right away. Stockpile goods rose about a month later.",
@@ -957,6 +1106,7 @@ def analysis_step(d, step):
                                      help="8 weeks before checks that the lines were parallel before the spike.") or "spike4"
         with st.container(border=True):
             st.markdown("**Negative reviews: 2019 (grey) -> 2020 (orange)**")
+            why_tip('Negative reviews: 2019 (grey) -> 2020 (orange)')
             show(eot.dumbbell(d, phase), key="dumb")
             st.caption("* = more than luck (significant after Holm correction).")
         # 통계 자세히 (펼쳐 보기): 평소 상품 대비 회귀 + Holm 보정
@@ -998,7 +1148,8 @@ def analysis_step(d, step):
                   "of reviews mention broken, rusted or damaged pans", good=True)
         a, b = st.columns([7, 5])
         with a.container(border=True):
-            st.markdown("**How often reviews mention each topic**")
+            st.markdown("**How often reviews mention each topic**", help=WHY['How often reviews mention each topic'])
+            axes_note('How often reviews mention each topic')
             show(eot.topic_chart(d, pt), key="topic")
             st.caption("* = more than luck (significant after Holm correction).")
         with b.container(border=True, height="stretch"):
@@ -1034,22 +1185,8 @@ def analysis_step(d, step):
 def d1_terms():
     """용어 설명 + 참고 자료 (접어 둠)."""
     with st.expander("Shelf labels · key terms", icon=":material/sell:"):
-        terms = {
-            "Negative review": "A review that our classifier judges as likely to be a 1-2 star review, using only its words. "
-                               "It learned which words go with low stars from 2018 reviews. If the chance is above 50%, "
-                               "we count the review as negative.",
-            "TF-IDF": "A way to turn text into numbers. A word gets a high score in a review when it appears often in that "
-                      "review but rarely in other reviews, so common words like 'the' count for little.",
-            "F1": "A single accuracy score for finding negative reviews. It balances: of the reviews we flagged, how many "
-                  "were really negative, and of the really negative ones, how many we found. 0 = useless, 1 = perfect.",
-            "AUC": "Pick one negative and one positive review at random. AUC is the chance that the model gives the "
-                   "negative one the higher score. 0.5 = coin flip, 1 = always right.",
-            "Odds ratio": "Odds compare negative reviews to the rest: 25 negative out of 100 gives odds 25 / 75 = 0.33. "
-                          "The odds ratio divides the odds after by the odds before. 1 = no change, above 1 = more negative.",
-            "Holm correction": "We ran 24 tests at once (6 products x 4 periods), so a few small p-values could appear by "
-                               "luck. Holm makes the cut-off stricter depending on how many tests we ran.",
-            "z (search shock)": "How unusual a week's search interest was: the number of standard deviations above the "
-                                "same weeks of earlier years. Larger z = bigger surprise jump."}
+        # 글은 위의 D1_TERMS 한 곳 (Terms 페이지와 같은 글)
+        terms = {name: " ".join(lines) for name, lines, *_ in D1_TERMS}
         cols = st.columns(2)
         for i, (k, v) in enumerate(terms.items()):
             cols[i % 2].markdown(f":orange[**{k}**]  \n{v}")
@@ -1107,11 +1244,13 @@ def d1_try():
               good=len(neg) > len(pos))
         a, b = st.columns([7, 5])
         with a.container(border=True):
-            st.markdown("**Emotions in your words (NRC dictionary)**")
+            st.markdown("**Emotions in your words (NRC dictionary)**", help=WHY['Emotions in your words (NRC dictionary)'])
+            axes_note('Emotions in your words (NRC dictionary)')
             show(eot.emotion_chart(rows), key="try_emo")
             st.caption("Orange = negative emotions. Words right after 'not', 'never', 'don't' are skipped.")
         with b.container(border=True, height="stretch"):
-            st.markdown("**How many stars would this person give?**")
+            st.markdown("**How many stars would this person give?**", help=WHY['How many stars would this person give?'])
+            axes_note('How many stars would this person give?')
             st.metric("Guessed stars", f"{star:.1f} / 5")
             st.progress(star / 5)
             st.markdown(f"Negative chance **:orange[{100 * p:.0f}%]**  ·  " +
@@ -1222,6 +1361,7 @@ def page_data2():
     r = eot.stl_ratio()
     x = lambda pt: round(r.loc[pt, "ratio"])
     when = lambda pt: f"{pd.Timestamp(r.loc[pt, 'other_month']):%b %Y}"
+    terms_link("Data 2")
     tag = page_header("03", "SEARCHES · DATA 2", "Searches", "Was the spring 2020 search spike really unusual?")
     price_tag(tag, f"for toilet paper (**{x('TOILET_PAPER')}x**) and wipes (**{x('SURFACE_CLEANING_WIPE')}x**), "
                    "nothing like it in 11 years. For cups and blankets, other trends were bigger.")
@@ -1242,7 +1382,8 @@ def page_data2():
             b.caption("Shaded = spring 2020 (March - June).")
         left, right = st.columns([8, 4])
         with left.container(border=True):
-            st.markdown("**STL: searches = trend + season + remainder**")
+            st.markdown("**STL: searches = trend + season + remainder**", help=WHY['STL: searches = trend + season + remainder'])
+            axes_note('STL: searches = trend + season + remainder')
             show(eot.stl_chart(pt), key="stl")
             st.caption("Monthly averages of weekly search-interest indices (0-100 scale). Each panel has its own scale.")
         with right.container(border=True, height="stretch"):
@@ -1269,7 +1410,8 @@ def page_data2():
 
         left, right = st.columns([7, 5])
         with left.container(border=True):
-            st.markdown("**How many times bigger was the spring 2020 surprise?**")
+            st.markdown("**How many times bigger was the spring 2020 surprise?**", help=WHY['How many times bigger was the spring 2020 surprise?'])
+            axes_note('How many times bigger was the spring 2020 surprise?')
             show(eot.ratio_chart(), key="ratio")
             st.caption("Biggest STL remainder in March-June 2020 divided by the biggest remainder in any other year. "
                        "Above 1 = 2020 was the biggest.")
@@ -1499,5 +1641,6 @@ PAGES = {
     "Data 2": st.Page(page_data2, title="03 Data 2", url_path="data2"),
     "Insight": st.Page(page_insight, title="04 Insight", url_path="insight"),
     "AI": st.Page(page_ai, title="05 AI", url_path="ai"),
+    "Terms": st.Page(page_terms, title="Terms", url_path="terms"),
 }
 st.navigation(list(PAGES.values()), position="hidden").run()

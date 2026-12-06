@@ -1,16 +1,18 @@
 # ============================================================
 # tab_home.R  (담당: 김지우)  - Home 탭 (첫 화면)
 # ------------------------------------------------------------
-# 1) 최종 결론 배너  2) 3칸 카드 (Data 1 -> Data 2 -> Insight), 버튼으로 탭 이동
-# 3) 통로 목록 5줄 (바코드)  4) 용어 설명 accordion
+# 1) 최종 결론 배너  2) 흐름 3줄 (Why / How / What we got)
+# 3) 3칸 카드 (Data 1 -> Data 2 -> Insight), 버튼으로 탭 이동  4) 통로 목록 5줄 (바코드)
+# 5) Terms 탭으로 가는 링크 한 줄 (용어 설명은 R/tab_terms.R 로 옮김)
 # input/output ID는 모두 home_ 으로 시작
 #
 # [처음 읽는 사람을 위한 안내]
 # 화면 위에서 아래로 (home_ui)
 #   1) 큰 배너: 최종 결론 한 문장 + 그림 (그림 함수 ins_hero_art 는 R/tab_insight.R 에 있음)
-#   2) 3칸 카드: Data 1 -> Data 2 -> Insight (ins_cards(go = TRUE), 역시 tab_insight.R)
-#   3) 통로 목록: 번호 + 제목 + 질문 + 바코드. 줄을 누르면 그 탭으로 이동
-#   4) 용어 설명 상자 (terms_box, R/ui_common.R)
+#   2) 흐름 3줄: 왜 -> 어떻게 -> 무엇을 얻었나 (wh_row)
+#   3) 3칸 카드: Data 1 -> Data 2 -> Insight (ins_cards(go = TRUE), 역시 tab_insight.R)
+#   4) 통로 목록: 번호 + 제목 + 질문 + 바코드. 줄을 누르면 그 탭으로 이동
+#   5) Terms 탭 링크 (누르면 이동: R/tab_terms.R 의 terms_server)
 #
 # 버튼이 움직이는 원리 (home_server)
 #   observeEvent(input$버튼이름, nav_select("main_nav", "탭이름"))
@@ -22,6 +24,9 @@
 #   - 통로 줄 글자        -> home_ui 안 aisle("번호", "제목", "질문", "버튼이름") 부분
 #   - 버튼이 여는 탭       -> 아래 home_server 의 nav_select
 # ============================================================
+
+# 흐름 한 줄: 왼쪽 작은 주황 이름표 (Why / How / What we got) + 오른쪽 한 문장
+wh_row <- function(label, text) div(class = "wh-row", div(class = "wh-label", label), div(class = "wh-text", text))
 
 home_ui <- function(pca) {
   # Home = 이 사이트가 말하려는 이야기 한 편 (2026-12-03 개편)
@@ -51,6 +56,17 @@ home_ui <- function(pca) {
           "What shoppers put in their carts, turned into charts. For sellers and inventory planners.")),
       div(class = "ins-bubble", "Stay ahead of the next spike!")),
 
+    # 한눈에 보는 흐름 3줄: 왜 했나 -> 어떻게 했나 -> 무엇을 얻었나 (2026-12-06 첫 방문자 피드백)
+    #   결론 배너만으로는 처음 보는 사람이 연구의 흐름을 잡기 어려워서, 배너 바로 아래 짧게 요약
+    #   글을 바꾸면 Streamlit app.py 의 why_how_what() 도 같이 바꾸기
+    div(class = "why-how mt-4",
+      wh_row("Why",
+             "In spring 2020, searches for some home products jumped overnight. Does a spike mean trouble for sellers, and when?"),
+      wh_row("How",
+             "We matched 553,604 Amazon reviews with Google searches and counted negative reviews with our own classifier (Data 1). Then we checked 11 years of searches with STL to see how unusual the spike was (Data 2)."),
+      wh_row("What we got",
+             "Hobby goods get quality complaints right away; stockpile goods get stock and delivery complaints 1-4 months later. So a spike is an early warning, and the Insight tab turns it into a plan.")),
+
     # 3칸 카드 (Insight 탭의 Final insight 와 같은 것, R/tab_insight.R 의 ins_cards). 칸마다 그 탭으로 가는 버튼
     h4(class = "mt-5 mb-2", "How we know, in three steps"),
     ins_cards(go = TRUE),
@@ -64,42 +80,10 @@ home_ui <- function(pca) {
       aisle("04", "Insight", "Our final insight, and a toy to plan for a spike.", "home_go_insight_aisle"),
       aisle("05", "AI", "What did AI do, what did we do, and what did we learn?", "home_go_ai")),
 
-    # 용어 설명 (안서연 작성, 김지우 보완): 쉬운 설명 -> 그림 -> 대표 수식 1개 순서
-    #   그림은 build/build_term_images.R 로 한 번 만든 www/terms/*.png (앱이 켜질 때 다시 그리지 않음)
-    #   수식은 MathJax(LaTeX). withMathJax() 는 Explain PCA 탭(R/tab_explain.R)에 있고 페이지 전체에 적용됨
-    #   R 문자열이라 LaTeX 의 \ 는 \\ 로 씀. 기호: x = 사진, x̄ = 평균 신발, v_j = j번째 PC 방향, λ_j = 그 분산
-    terms_box(list(
-      "PCA (principal component analysis)" = term(
-        c(paste("A way to describe data that has many numbers per item with only a few new numbers.",
-                "PCA finds the direction in which the items differ the most (PC1), then the next biggest",
-                "direction at a right angle to it (PC2), and so on."),
-          paste("Keeping only the first few directions keeps most of the differences and drops the rest.",
-                "In this app every shoe photo has 4,096 pixel values, and we keep 34 PCs.")),
-        img = "terms/pca_axes.png",
-        formula = "\\[ \\text{PC}_j = v_{1j} x_1 + v_{2j} x_2 + \\dots + v_{4096,j}\\, x_{4096} \\]"),
-      "PC / eigenshoe" = term(
-        c("A PC is one of those directions. Because our items are photos, a direction is itself a 64 x 64 picture, so we can draw it.",
-          "That picture is an eigenshoe. Red pixels and blue pixels move in opposite directions.",
-          "Every shoe is the average shoe plus a little of each eigenshoe."),
-        img = "terms/shoe_recipe.png",
-        formula = "\\[ S\\, v_j = \\lambda_j\\, v_j \\]"),
-      "Score vs weight" = term(
-        c("Weight (loading): how much one pixel counts in one PC. Each PC has 4,096 weights, one per pixel. The eigenshoe picture shows them.",
-          "Score: where one photo sits along one PC. Each photo gets one score per PC, so 34 scores instead of 4,096 pixels.",
-          "In short, weights describe the PC, and scores describe the photo."),
-        img = "terms/score_weight.png",
-        formula = "\\[ z_j = \\langle x - \\bar{x},\\, v_j \\rangle, \\qquad \\sum_{k=1}^{4096} v_{kj}^2 = 1 \\]"),
-      "Variance explained" = term(
-        c("How much of the total difference between items one PC captures, as a share.",
-          "PC1 always captures the most. Here PC1 alone captures 30% and the first 34 PCs capture 82%."),
-        formula = "\\[ \\frac{\\lambda_j}{\\sum_k \\lambda_k} \\]"),
-      "Reconstruction and K" = term(
-        c("Reconstruction: rebuilding a photo from only its first K scores.",
-          "K is how many PCs we keep. Small K gives a blurry outline, larger K adds detail but also noise.",
-          "We use K = 34 because it gave the best shoe-type accuracy in leave-one-out tests."),
-        img = "terms/k_rebuild.png",
-        formula = "\\[ \\hat{x} = \\bar{x} + \\sum_{j=1}^{K} z_j\\, v_j \\]")
-    ))
+    # 용어 설명은 상단 메뉴 Terms 탭으로 옮김 (R/tab_terms.R, 2026-12-06 첫 방문자 피드백). 여기는 링크 한 줄만
+    div(class = "home-more mt-4 mb-4",
+      "New to PCA, eigenshoes, odds ratios or STL? ",
+      actionLink("home_go_terms", tagList("All terms are in the ", strong("Terms"), " tab ", icon("arrow-right"))))
   )
 }
 

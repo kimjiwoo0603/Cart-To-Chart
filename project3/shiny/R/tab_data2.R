@@ -143,6 +143,7 @@ data2_ui <- function() {
                  paste("Google Trends, Jan 2015 - Dec 2025, 6 products, 132 months each. Monthly averages of weekly indices.",
                        "STL splits each series into trend + season + remainder; the remainder is the surprise.")),
 
+    terms_link("data2_go_terms"),   # STL, remainder 같은 용어 -> Terms 탭 (R/tab_terms.R)
     # Data 1 과 시계열 방법 비교 표는 Insight 탭(R/tab_insight.R)으로 옮김 (d2_row 는 위에 그대로)
     # STL 4단 그래프
     toolbar(col_widths = c(5, 7),

@@ -173,9 +173,16 @@ d1_story_card <- function(group, product, before, after, when, about, about_deta
             div(class = "small text-body-secondary", about_detail))),
       p(class = "small text-body-secondary mb-1",
         sprintf("%s negative reviews: %s in 2019 -> %s in 2020 (same weeks)", product, before, after)),
-      plotOutput(plot_id, height = 170),
-      p(class = "small text-body-secondary mb-0", paste("Dark band = search spike (4 weeks), light band = 5-16 weeks after.",
-                                                  if (!accent) "Dashed line = the week 2020 was furthest above 2019."))))
+      # 그래프 제목: 무엇을 그렸는지 (TA 조언: 제목, 축, 범례를 정확하게)
+      div(class = "small fw-semibold mt-1",
+          why_label("Share of reviews that are negative, each week (4-week average)",
+                    chart_why[["Share of reviews that are negative, each week (4-week average)"]])),
+      div(class = "axis-note", chart_axes[["Share of reviews that are negative, each week (4-week average)"]]),
+      plotOutput(plot_id, height = 210),
+      p(class = "small text-body-secondary mb-0",
+        "Same y-axis in both charts, February to July only.",
+        "Orange fill = how much higher 2020 was than the same week of 2019.",
+        "Dark band = the 4-week search spike, light band = 5-16 weeks after it.")))
 }
 # 방법 한 단계: 아이콘 + 굵은 한 줄 + 작은 한 줄
 d1_step <- function(icon_name, title, note) {
@@ -259,30 +266,51 @@ d1_method <- function(num, name, kind, how, screen, result, best = FALSE) {
 }
 # 예시 화면 (입력 -> 처리 -> 결과), 글자는 고정폭
 d1_screen <- function(...) div(class = "d1-screen", ...)
-# 작은 주별 그래프: 2019(회색) vs 2020(오렌지), 급증 4주 = 진한 띠, 급증 후 5~16주 = 옅은 띠
-# peak = TRUE 이면 2020년이 2019년보다 가장 많이 높았던 주에 점선과 이름표를 그림
-d1_mini_plot <- function(pt, dark, peak = FALSE) {
+# Overview 작은 주별 그래프: 2019(회색) vs 2020(오렌지), 급증 4주 = 진한 띠, 급증 후 5~16주 = 옅은 띠
+# (2026-12-06 첫 방문자 피드백 + 지우 요청) 차이가 잘 보이게
+#   - 두 그래프 같은 y축 (d1_mini_ylim): 나란히 놓고 퍼즐과 화장지를 바로 비교
+#   - 1년 전체 대신 급증 앞뒤 2~7월만 (d1_mini_x): 차이가 나는 구간이 크게 보임
+#   - 2020이 2019보다 높은 만큼 오렌지로 칠함 (= 늘어난 부정 리뷰)
+#   - Biggest gap 점선/이름표는 뺌 (Overview 는 "급증이 언제였고 그 뒤 어땠나"만), 띠 이름표는 맨 위 여백에
+d1_mini_x <- c(32, 213)                     # 2월 1일 ~ 7월 31일 (1년 중 날짜 번호)
+# 두 그래프 공통 y축 (%): 두 품목, 2019-2020, 위 기간 값의 최소~최대 + 위쪽 이름표 자리
+d1_mini_ylim <- function() {
+  ok <- d1_weekly$product_type %in% c("PUZZLES", "TOILET_PAPER") & d1_weekly$year %in% c("2019", "2020") &
+        d1_weekly$day >= d1_mini_x[1] & d1_weekly$day <= d1_mini_x[2]
+  r <- range(d1_weekly$neg_rate4[ok], na.rm = TRUE) * 100
+  c(floor(r[1] / 5) * 5, ceiling((r[2] + 3) / 5) * 5)       # 예) 19~51% -> 15~55%
+}
+d1_mini_plot <- function(pt, dark) {
   d  <- d1_weekly |> filter(product_type == pt, year %in% c("2019", "2020"))
   w  <- d1_windows[d1_windows$product_type == pt, ]
   x1 <- as.numeric(format(w$spike_start, "%j"))
-  # 2020 각 주와 날짜가 가장 가까운 2019 주를 짝지어 차이 계산
+  lim <- d1_mini_ylim()
+  # 2020 각 주와 날짜가 가장 가까운 2019 주를 짝지음 -> 두 선 사이 칠하기
   d20 <- d[d$year == "2020", ];  d19 <- d[d$year == "2019", ]
-  gap <- 100 * (d20$neg_rate4 - sapply(d20$day, function(x) d19$neg_rate4[which.min(abs(d19$day - x))]))
-  top <- which.max(gap)
-  g <- ggplot(d, aes(day, neg_rate4 * 100, color = year)) +
-    annotate("rect", xmin = x1, xmax = x1 + 27, ymin = -Inf, ymax = Inf, fill = "#FF9900", alpha = .22) +
-    annotate("rect", xmin = x1 + 28, xmax = x1 + 111, ymin = -Inf, ymax = Inf, fill = "#FF9900", alpha = .08) +
-    geom_line(linewidth = 1, na.rm = TRUE) +
-    scale_color_manual(values = d1_col, name = NULL) +
-    scale_x_continuous(breaks = c(1, 91, 182, 274), labels = c("Jan", "Apr", "Jul", "Oct")) +
-    labs(x = NULL, y = "% negative") +
-    d1_theme(dark) + theme(legend.position = "right", text = element_text(size = 12))
-  if (peak) g <- g +
-    geom_vline(xintercept = d20$day[top], linetype = "dashed", color = "#FF9900") +
-    annotate("label", x = d20$day[top], y = Inf, vjust = 1.1, size = 4.2, color = "#FF9900",
-             fill = if (dark) "#161616" else "#FFFFFF", label.size = 0,
-             label = sprintf("Biggest gap: %s (+%.0f pts)", format(d20$week[top], "%b %d"), gap[top]))
-  g
+  gap <- data.frame(day = d20$day, y20 = d20$neg_rate4 * 100,
+                    y19 = sapply(d20$day, function(x) d19$neg_rate4[which.min(abs(d19$day - x))]) * 100)
+  ggplot(d, aes(day, neg_rate4 * 100, color = year)) +
+    annotate("rect", xmin = x1, xmax = x1 + 27, ymin = -Inf, ymax = Inf, fill = "#FF9900", alpha = .18) +
+    annotate("rect", xmin = x1 + 28, xmax = x1 + 111, ymin = -Inf, ymax = Inf, fill = "#FF9900", alpha = .06) +
+    # 2020 > 2019 인 만큼만 칠함 (2020 이 낮은 주는 0 폭)
+    geom_ribbon(data = gap, aes(x = day, ymin = y19, ymax = pmax(y20, y19)), inherit.aes = FALSE,
+                fill = "#FF9900", alpha = .35, na.rm = TRUE) +
+    geom_line(linewidth = 1.1, na.rm = TRUE) +
+    # 범례: 회색 = 한 해 전 같은 주 (비교 기준), 오렌지 = 2020
+    scale_color_manual(values = d1_col, name = NULL,
+                       labels = c(`2019` = "2019 (year before)", `2020` = "2020")) +
+    scale_x_continuous(breaks = c(32, 60, 91, 121, 152, 182), labels = c("Feb", "Mar", "Apr", "May", "Jun", "Jul")) +
+    scale_y_continuous(breaks = seq(ceiling(lim[1] / 10) * 10, lim[2] - 5, 10)) +
+    # 자르기: coord_cartesian 은 범위 밖 점을 지우지 않고 화면만 자름 (선이 끊기지 않음)
+    coord_cartesian(xlim = d1_mini_x, ylim = lim, expand = FALSE) +
+    labs(x = NULL, y = "Negative reviews (%)") +
+    d1_theme(dark) + theme(legend.position = "top", legend.justification = "left",
+                           text = element_text(size = 13), legend.text = element_text(size = 12),
+                           legend.margin = margin(0, 0, -6, 0)) +
+    # 띠 이름표 (맨 위 여백 칸)
+    annotate("text", x = x1 + 26, y = lim[2], vjust = 1.4, hjust = 1, size = 3.6, color = "#FF9900", fontface = "bold", label = "Spike") +
+    annotate("text", x = x1 + 30, y = lim[2], vjust = 1.4, hjust = 0, size = 3.6, color = if (dark) "#BFBFBF" else "#555555",
+             label = "5-16 wks after")
 }
 
 
@@ -501,29 +529,8 @@ data1_ui <- function() {
         div(class = "d-flex justify-content-between mb-3",
           actionButton("data1_prev", "Previous", icon = icon("arrow-left"), class = "btn-ghost"),
           actionButton("data1_next", "Next step", icon = icon("arrow-right"), class = "btn-primary")),
-        # 용어 설명: 쉬운 설명 + 그림(www/terms, build/build_term_images.R 로 만듦)
-        terms_box(list(
-          "Negative review" = term(
-            c("A review that our classifier judges as likely to be a 1-2 star review, using only its words.",
-              "It learned which words go with low stars from 2018 reviews, where the star rating gives the answer.",
-              "If the chance is above 50%, we count the review as negative.")),
-          "TF-IDF" = paste("A way to turn text into numbers. A word gets a high score in a review when it appears often",
-                           "in that review but rarely in other reviews, so common words like 'the' count for little."),
-          "F1" = paste("A single accuracy score for finding negative reviews. It balances two questions: of the reviews",
-                       "we flagged, how many were really negative, and of the really negative ones, how many we found.",
-                       "0 = useless, 1 = perfect."),
-          "AUC" = paste("Pick one negative and one positive review at random. AUC is the chance that the model",
-                        "gives the negative one the higher score. 0.5 = coin flip, 1 = always right."),
-          "Odds ratio" = term(
-            c("Odds compare negative reviews to the rest: 25 negative out of 100 gives odds 25 / 75 = 0.33.",
-              "The odds ratio divides the odds after by the odds before. 1 means no change, above 1 means more negative.",
-              "In our regression the 'before' is the same weeks one year earlier, and the change in blankets and cups is subtracted out."),
-            img = "terms/odds_ratio.png"),
-          "Holm correction" = paste("We ran 24 tests at once (6 products x 4 periods), so a few small p-values could appear by luck.",
-                                    "Holm makes the cut-off stricter depending on how many tests we ran (see step 4 for a worked table)."),
-          "z (search shock)" = paste("How unusual a week's search interest was: the number of standard deviations",
-                                     "above the same weeks of earlier years. Larger z = bigger surprise jump.")
-        )),
+        # 용어 설명: 글은 R/tab_terms.R 의 terms_data1() 한 곳에 있음 (상단 메뉴 Terms 탭과 같은 글)
+        terms_box(terms_data1()),
         d1_refs()
       ),
 
@@ -756,7 +763,7 @@ data1_server <- function(input, output, session) {
 
   # ---- 1. Overview 작은 그래프 ----
   output$data1_mini_hobby <- renderPlot(d1_mini_plot("PUZZLES", is_dark()), bg = "transparent")
-  output$data1_mini_stock <- renderPlot(d1_mini_plot("TOILET_PAPER", is_dark(), peak = TRUE), bg = "transparent")
+  output$data1_mini_stock <- renderPlot(d1_mini_plot("TOILET_PAPER", is_dark()), bg = "transparent")
 
   # ---- 2. Our analysis, 3단계: 주별 그래프 ----
   # 고른 품목(또는 전체)의 주별 데이터: 입력이 바뀔 때만 다시 거른다

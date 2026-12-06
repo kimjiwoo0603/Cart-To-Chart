@@ -306,6 +306,18 @@ ctc_theme <- bs_theme(
     .story-row .sr-label { font-size: .85rem; letter-spacing: .08em; text-transform: uppercase; opacity: .65; }
     .story-row .sr-text { font-size: 1.3rem; font-weight: 600; line-height: 1.35; }
     .story-row .sr-sub { font-size: 1rem; opacity: .75; margin-top: .25rem; }
+    /* 도움말(ⓘ) 말풍선: 한국어가 단어 중간에서 끊기지 않게, 넓게 (한두 줄로 읽히게) */
+    .tooltip-inner { word-break: keep-all; max-width: 560px; text-align: left; font-size: .92rem; line-height: 1.5; padding: .5rem .75rem; }
+    /* 그래프 위 축 설명 한 줄 (작고 흐리게) */
+    .axis-note { font-size: .8rem; opacity: .7; line-height: 1.35; margin-bottom: .25rem; }
+    /* Home 흐름 3줄 (Why / How / What we got): 왼쪽 작은 주황 이름표 + 오른쪽 한 문장, 줄 사이 얇은 선 */
+    .why-how { border-left: 3px solid #FF9900; padding-left: 1.2rem; max-width: 1100px; }
+    .why-how .wh-row { display: grid; grid-template-columns: 8.5rem 1fr; gap: 1rem; padding: .55rem 0;
+                       border-top: 1px solid rgba(128,128,128,.2); }
+    .why-how .wh-row:first-child { border-top: none; }
+    .why-how .wh-label { color: #FF9900; font-weight: 700; font-size: .9rem; letter-spacing: .08em; text-transform: uppercase; padding-top: .2rem; }
+    .why-how .wh-text { font-size: 1.12rem; line-height: 1.45; }
+    @media (max-width: 700px) { .why-how .wh-row { grid-template-columns: 1fr; gap: .2rem; } }
     .home-eyebrow { font-size: .95rem; letter-spacing: .12em; text-transform: uppercase; opacity: .7; margin-bottom: .6rem; }
     .home-more { opacity: .8; padding-top: 1rem; border-top: 1px solid rgba(128,128,128,.25); }
     @media (max-width: 900px) { .story-row { grid-template-columns: 1fr; gap: .5rem; } .answer-block .ab-a { font-size: 1.6rem; } }
@@ -411,12 +423,20 @@ info_label <- function(label, help) {
   tooltip(span(label, icon("circle-info", class = "text-body-secondary")), help)
 }
 
+# 그래프 제목 + ⓘ (마우스를 올리면 "Why this chart: ..." 한 줄)
+why_label <- function(title, why) {
+  tooltip(span(title, icon("circle-info", class = "text-body-secondary")), why)
+}
+
 # ---- 4. 그래프 카드 ------------------------------------------
 # full_screen = TRUE 이면 카드 오른쪽 아래에 확대 버튼이 생긴다 (시연 때 크게 보기)
+# 제목이 R/chart_why.R 의 chart_why 에 있으면 제목 옆 ⓘ 에 "왜 이 그래프인가" 한 줄을 붙임 (2026-12-06 TA 조언)
 plot_card <- function(title, ..., footer = NULL) {
+  why <- if (is.character(title)) chart_why[title] else NA
   card(full_screen = TRUE,
-    card_header(title),
-    card_body(...),
+    card_header(if (!is.na(why)) why_label(title, why) else title),
+    # 축 설명 한 줄 (R/chart_why.R 의 chart_axes): x, y 가 무엇인지 + 지표면 계산식
+    card_body(if (is.character(title) && !is.na(chart_axes[title])) div(class = "axis-note", chart_axes[[title]]), ...),
     if (!is.null(footer)) card_footer(footer)
   )
 }
