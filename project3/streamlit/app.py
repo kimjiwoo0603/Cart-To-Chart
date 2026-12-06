@@ -800,9 +800,12 @@ def pca_explain():
                         "and then the shoe is lined up upside down.\n"
                         "- Rotation never mirrors a photo, so a shoe whose toe points the other way than the catalogue's is not handled.")
 
+    # 첫 단계엔 Previous, 마지막 단계엔 Next step 을 안 그림
     p, _, n = st.columns([1, 4, 1])
-    p.button("Previous", icon=":material/arrow_back:", on_click=lambda: _ex_move(-1), width="stretch", key="ex_prev")
-    n.button("Next step", icon=":material/arrow_forward:", on_click=lambda: _ex_move(1), width="stretch", key="ex_next")
+    if step != EX_STEPS[0]:
+        p.button("Previous", icon=":material/arrow_back:", on_click=lambda: _ex_move(-1), width="stretch", key="ex_prev")
+    if step != EX_STEPS[-1]:
+        n.button("Next step", icon=":material/arrow_forward:", on_click=lambda: _ex_move(1), width="stretch", key="ex_next")
 
 
 def _ex_move(k):
@@ -1004,9 +1007,12 @@ def page_data1():
         step = st.pills("Step", D1_STEPS, key="d1_step", label_visibility="collapsed",
                                     format_func=lambda s: s.replace(". ", "\\. ", 1)) or D1_STEPS[0]
         analysis_step(d, step)
+        # 첫 단계엔 Previous, 마지막 단계엔 Next step 을 안 그림
         p, _, n = st.columns([1, 4, 1])
-        p.button("Previous", icon=":material/arrow_back:", on_click=move, args=(-1,), width="stretch")
-        n.button("Next step", icon=":material/arrow_forward:", on_click=move, args=(1,), width="stretch")
+        if step != D1_STEPS[0]:
+            p.button("Previous", icon=":material/arrow_back:", on_click=move, args=(-1,), width="stretch")
+        if step != D1_STEPS[-1]:
+            n.button("Next step", icon=":material/arrow_forward:", on_click=move, args=(1,), width="stretch")
         d1_terms()
 
     # ---- 3. Try it yourself: 리뷰를 직접 써서 넣어 보기 ----

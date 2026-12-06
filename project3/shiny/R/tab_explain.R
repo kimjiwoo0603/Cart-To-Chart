@@ -105,6 +105,10 @@ explain_end_meaning <- list(
 #   표기: n = 2,000 (카탈로그 사진 수), p = 4,096 (픽셀 수), x_i = i번째 사진 벡터, v_j = j번째 eigenvector
 #   build/build_pca.R 의 prcomp(X, center = TRUE, scale. = FALSE) 와 pca_helpers.R 의 get_scores(), reconstruct() 와 같은 식
 #   (김지우) 화면이 길어지지 않게 처음엔 접어 두고, 누르면 펼쳐짐 (accordion)
+# 단계 이름 (왼쪽 목록, Previous/Next 버튼이 같은 이름을 씀. 단계를 바꾸면 여기만 고치면 됨)
+explain_steps <- c("1. Average", "2. Score map", "3. Eigenshoes", "4. Scores", "5. Rebuild", "6. Why K = 34?",
+                   "7. 75.5% is not good enough!", "8. Rotated shoes")
+
 explain_math <- function(...) {
   accordion(open = FALSE, class = "mb-3",
     accordion_panel("The math (click to open)", icon = icon("square-root-variable"),
@@ -447,9 +451,8 @@ explain_ui <- function() {
                       "is not handled.")))))
     ),
     # 단계 이동 버튼 (내용 바로 아래)
-    div(class = "d-flex justify-content-between mb-3",
-      actionButton("explain_prev", "Previous", icon = icon("arrow-left"), class = "btn-ghost"),
-      actionButton("explain_next", "Next step", icon = icon("arrow-right"), class = "btn-primary"))
+    #   첫 단계엔 Previous, 마지막 단계엔 Next step 이 안 보임 (R/ui_common.R 의 step_buttons)
+    step_buttons("explain_steps", explain_steps, "explain_prev", "explain_next")
   )
 }
 

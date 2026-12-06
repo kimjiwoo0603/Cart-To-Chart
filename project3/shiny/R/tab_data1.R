@@ -526,9 +526,8 @@ data1_ui <- function() {
           )
         ),
         # 단계 이동 버튼
-        div(class = "d-flex justify-content-between mb-3",
-          actionButton("data1_prev", "Previous", icon = icon("arrow-left"), class = "btn-ghost"),
-          actionButton("data1_next", "Next step", icon = icon("arrow-right"), class = "btn-primary")),
+        #   첫 단계엔 Previous, 마지막 단계엔 Next step 이 안 보임 (R/ui_common.R 의 step_buttons)
+        step_buttons("data1_steps", d1_steps, "data1_prev", "data1_next"),
         # 용어 설명: 글은 R/tab_terms.R 의 terms_data1() 한 곳에 있음 (상단 메뉴 Terms 탭과 같은 글)
         terms_box(terms_data1()),
         d1_refs()

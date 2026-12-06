@@ -503,6 +503,14 @@ barcode <- function(seed, width = 70, height = 30) {
 # ---- 6. 단계 이동 버튼 ([Previous] / [Next]) -------------------
 # navset 의 id, 단계 제목들, 이전/다음 버튼 id 를 받아서
 # 버튼을 누르면 앞/뒤 단계로 nav_select() 한다. (Explain PCA 에서 사용)
+# 화면 쪽 버튼: 첫 단계에서는 Previous, 마지막 단계에서는 Next step 을 숨김 (conditionalPanel = 브라우저에서 바로 판단)
+step_buttons <- function(nav_id, steps, prev_id, next_id) {
+  div(class = "d-flex justify-content-between mb-3",
+    conditionalPanel(sprintf("input.%s && input.%s != '%s'", nav_id, nav_id, steps[1]),
+      actionButton(prev_id, "Previous", icon = icon("arrow-left"), class = "btn-ghost")),
+    conditionalPanel(sprintf("input.%s != '%s'", nav_id, steps[length(steps)]), class = "ms-auto",
+      actionButton(next_id, "Next step", icon = icon("arrow-right"), class = "btn-primary")))
+}
 step_nav_server <- function(input, nav_id, steps, prev_id, next_id) {
   move <- function(by) {
     now <- match(input[[nav_id]], steps)
