@@ -306,8 +306,8 @@ ctc_theme <- bs_theme(
     .story-row .sr-label { font-size: .85rem; letter-spacing: .08em; text-transform: uppercase; opacity: .65; }
     .story-row .sr-text { font-size: 1.3rem; font-weight: 600; line-height: 1.35; }
     .story-row .sr-sub { font-size: 1rem; opacity: .75; margin-top: .25rem; }
-    /* 도움말(ⓘ) 말풍선: 한국어가 단어 중간에서 끊기지 않게, 조금 넓게 */
-    .tooltip-inner { word-break: keep-all; max-width: 340px; text-align: left; }
+    /* 도움말(ⓘ) 말풍선: 한국어가 단어 중간에서 끊기지 않게, 넓게 (한두 줄로 읽히게) */
+    .tooltip-inner { word-break: keep-all; max-width: 560px; text-align: left; font-size: .92rem; line-height: 1.5; padding: .5rem .75rem; }
     /* Home 흐름 3줄 (Why / How / What we got): 왼쪽 작은 주황 이름표 + 오른쪽 한 문장, 줄 사이 얇은 선 */
     .why-how { border-left: 3px solid #FF9900; padding-left: 1.2rem; max-width: 1100px; }
     .why-how .wh-row { display: grid; grid-template-columns: 8.5rem 1fr; gap: 1rem; padding: .55rem 0;
@@ -423,7 +423,7 @@ info_label <- function(label, help) {
 
 # 그래프 제목 + ⓘ (마우스를 올리면 "Why this chart: ..." 한 줄)
 why_label <- function(title, why) {
-  tooltip(span(title, icon("circle-info", class = "text-body-secondary")), paste("왜 이 그래프?", why))
+  tooltip(span(title, icon("circle-info", class = "text-body-secondary")), why)
 }
 
 # ---- 4. 그래프 카드 ------------------------------------------
