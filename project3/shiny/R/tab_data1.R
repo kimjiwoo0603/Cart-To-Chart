@@ -638,11 +638,13 @@ data1_server <- function(input, output, session) {
     d$start <- c(0, head(d$end, -1))
     d$start[nrow(d)] <- 0                                 # 합계 막대는 0부터
     d$kind  <- ifelse(d$label == "Total", "total", ifelse(d$end > d$start, "up", "down"))
-    d$x     <- factor(d$label, levels = d$label)
+    d$x     <- seq_len(nrow(d))                           # 막대 위치 = 숫자 1, 2, ... (이름은 아래 scale_x 에서 붙임)
     ink <- if (is_dark()) "#E5E5E5" else "#222222"
+    # x 를 숫자 축으로 두고 눈금 이름만 단어로 (factor 축 + 숫자 xmin 을 섞으면 ggplot2 버전에 따라 오류)
     ggplot(d, aes(x = x)) +
       geom_hline(yintercept = 0, color = "#888888") +
-      geom_rect(aes(xmin = as.numeric(x) - .35, xmax = as.numeric(x) + .35, ymin = start, ymax = end, fill = kind)) +
+      geom_rect(aes(xmin = x - .35, xmax = x + .35, ymin = start, ymax = end, fill = kind)) +
+      scale_x_continuous(breaks = d$x, labels = d$label) +
       geom_text(aes(y = pmax(start, end), label = sprintf("%+.1f", end - start)), vjust = -.4, size = 4.2, color = ink) +
       scale_fill_manual(values = c(up = "#FF9900", down = "#6B6B6B", total = "#BFBFBF"), guide = "none") +
       scale_y_continuous(expand = expansion(mult = c(.08, .15))) +
