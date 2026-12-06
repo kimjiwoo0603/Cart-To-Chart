@@ -174,7 +174,9 @@ d1_story_card <- function(group, product, before, after, when, about, about_deta
       p(class = "small text-body-secondary mb-1",
         sprintf("%s negative reviews: %s in 2019 -> %s in 2020 (same weeks)", product, before, after)),
       # 그래프 제목: 무엇을 그렸는지 (TA 조언: 제목, 축, 범례를 정확하게)
-      div(class = "small fw-semibold mt-1", "Share of reviews that are negative, each week (4-week average)"),
+      div(class = "small fw-semibold mt-1",
+          why_label("Share of reviews that are negative, each week (4-week average)",
+                    chart_why[["Share of reviews that are negative, each week (4-week average)"]])),
       plotOutput(plot_id, height = 210),
       p(class = "small text-body-secondary mb-0",
         "Same y-axis in both charts, February to July only.",

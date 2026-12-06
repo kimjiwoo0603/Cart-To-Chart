@@ -37,6 +37,7 @@ import streamlit as st
 import shoes                    # PCA 신발 계산과 그래프 (shoes.py)
 import ai_text                  # AI 페이지 글 (ai_text.py)
 import eot                      # Data 1 / Data 2 / Insight 의 데이터와 그래프 (eot.py)
+from why_text import WHY            # 그래프마다 "왜 이 그래프인가" 한 줄 (why_text.py)
 from design import FIXED, barcode, center, cheer_art, door, hero_art, line, sign
 
 st.set_page_config(page_title="Cart To Chart Mart", page_icon=":material/shopping_cart:",
@@ -367,6 +368,12 @@ EX_STEPS = ["1. Average", "2. Score map", "3. Eigenshoes", "4. Scores", "5. Rebu
             "7. 75.5% is not good enough!", "8. Rotated shoes"]
 
 
+def why_tip(title):
+    """그래프 위 작은 'Why this chart?' 글자. 옆 ? 에 마우스를 올리면 왜 이 그래프인지 한 줄 (why_text.py, Shiny chart_why.R 과 같은 글).
+    2026-12-06 TA 조언: AI 가 추천한 시각화라도 왜 이 방법이어야 하는지 우리가 설명할 수 있어야 함."""
+    st.caption("Why this chart?", help="Why this chart: " + WHY[title])
+
+
 def shoe_fig(v, title="", h=230, signed=False, key=None):
     """사진 한 장. 제목은 그림 밖 글자로 (긴 제목이 잘리지 않고 줄바꿈되게)."""
     if title:
@@ -462,6 +469,7 @@ def pca_search():
             with p1.container(border=True):
                 shoe_fig(sel["x"], "Selected photo", 260, key="s_ex_photo")
             with p2.container(border=True):
+                why_tip('Pixel contributions')
                 shoe_fig(con, "Pixel contributions (blue = negative, red = positive)", 260, signed=True, key="s_ex_con")
         st.caption("Pixel contribution = (pixel intensity - catalogue mean) x PC weight. "
                    "The sum of all contributions is the PC score.")
@@ -539,6 +547,7 @@ def pca_explain():
              "We do not divide by each pixel's standard deviation, because every pixel already has the same unit (0 to 255).")
         a, b = st.columns([4, 8])
         with a.container(border=True, height="stretch"):
+            why_tip('Average shoe')
             shoe_fig(d["mean"], "Average shoe", 240, key="ex_mean")
             note("Each pixel is the mean brightness of that pixel over the 2,000 catalogue photos (dark = most shoes cover this pixel).",
                  "The darkest part is the sole and the lower body, where almost every shoe has something. The faint shape rising at the back "
@@ -548,6 +557,7 @@ def pca_explain():
             with p1:
                 shoe_fig(x, "My photo", 240, key="ex_me")
             with p2:
+                why_tip('My photo minus the average')
                 st.plotly_chart(shoes.shoe(x - d["mean"], "My photo minus the average", 240, signed=True), config=FIXED, key="ex_diff")
             note("Red pixels are brighter than the average shoe, blue pixels are darker, white pixels are the same.",
                  "Large coloured areas mean this photo is far from a typical shoe. They usually appear around the ankle (taller or lower "
@@ -568,6 +578,7 @@ def pca_explain():
              r"$$z_{ij} = \langle \tilde{x}_i, v_j \rangle = \sum_{k=1}^{4096} (x_{ik} - \bar{x}_k)\, v_{kj}$$",
              "For all shoes and all PCs at once, with $V = (v_1, v_2, \\dots)$:", r"$$Z = \tilde{X} V$$")
         with st.container(border=True):
+            why_tip('Catalogue on PC1 and PC2')
             st.plotly_chart(shoes.score_map(shoes.get_scores(x, 2)), config=FIXED, key="ex_map")
             note("One dot is one catalogue shoe, coloured by category; the gold circle is the photo chosen in Shoe Search.",
                  "Boots stand apart most clearly. They fill the upper part of the map (92% of boots have PC2 above 0), while sandals, shoes "
@@ -576,6 +587,7 @@ def pca_explain():
             st.markdown("**What do the ends of PC1 and PC2 look like?**")
             pc = st.pills("PC", ["PC1", "PC2"], default="PC1", label_visibility="collapsed") or "PC1"
             j = int(pc[-1]) - 1
+            why_tip('What do the ends of PC1 and PC2 look like?')
             st.plotly_chart(shoes.ends(j), config=FIXED, key="ex_ends")
             lo, hi, extra = END_MEANING[j]
             st.markdown(f"- {lo}\n- {hi}" + (f"\n\n{extra}" if extra else ""))
@@ -597,6 +609,7 @@ def pca_explain():
              r"$$S\, v_j = \lambda_j v_j, \qquad \lVert v_j \rVert = 1$$",
              "The % next to each PC is its share of the total variance:", r"$$\text{explained}_j = \frac{\lambda_j}{\sum_k \lambda_k}$$")
         with st.container(border=True):
+            why_tip('The first six eigenshoes')
             st.plotly_chart(shoes.eigen6(), config=FIXED, key="ex_eig")
             note("Each picture is one eigenvector. Red = positive loading, blue = negative, white = close to 0.",
                  "PC1 is almost one colour over the whole shoe, so it changes the whole shoe at once. PC2 has opposite colours at the ankle "
@@ -604,12 +617,14 @@ def pca_explain():
         with st.container(border=True):
             st.markdown("**What does one PC change?**")
             j = int((st.selectbox("Pick a PC", [f"PC{i}" for i in range(1, 7)], key="ex_pc")[2:])) - 1
+            why_tip('What does one PC change?')
             st.plotly_chart(shoes.pc_change(j), config=FIXED, key="ex_change")
             st.markdown(f"PC{j + 1} ({pct[j]:.1f}%): {PC_MEANING[j]}")
             note("The average shoe with this eigenshoe subtracted (left) or added (right), at 2 standard deviations of the catalogue's scores.")
         bs = shoes.brightness_stats()
         a, b = st.columns(2)
         with a.container(border=True, height="stretch"):
+            why_tip('Is PC1 just brightness?')
             st.plotly_chart(shoes.bright_chart(), config=FIXED, key="ex_bright")
             w = bs["within"]
             note("Each dot is one catalogue photo: its brightness against its PC1 score. The line is the straight-line fit.",
@@ -618,10 +633,12 @@ def pca_explain():
                  f"(cosine similarity {bs['cos_b']:.2f}): it ignores the white background and puts its weight on the shoe body. "
                  "At the same brightness, a thin tall boot gets a lower PC1 than a low wide shoe.")
         with b.container(border=True, height="stretch"):
+            why_tip('Which PC follows brightness?')
             st.plotly_chart(shoes.bright_pcs_chart(), config=FIXED, key="ex_bpcs")
             note("Size of the correlation |r| between photo brightness and each PC's scores, with 95% CI.",
                  "PC1 has by far the largest correlation; the intervals do not overlap, so brightness is collected almost entirely on PC1.")
         with st.container(border=True):
+            why_tip('How much each PC explains')
             st.plotly_chart(shoes.scree(), config=FIXED, key="ex_scree")
             note("Bars = % of the shoe-to-shoe difference each PC explains; line = running total.",
                  f"PC1 alone explains {pct[0]:.1f}% and PC1 + PC2 {pct[0] + pct[1]:.0f}%. The first 34 PCs explain "
@@ -634,6 +651,7 @@ def pca_explain():
              "Shoe Search then measures distance with these $K$ numbers instead of 4,096 pixels:",
              r"$$d(x, x_i) = \lVert z - z_i \rVert = \sqrt{\sum_{j=1}^{K} (z_j - z_{ij})^2}$$")
         with st.container(border=True):
+            why_tip('My photo as K scores')
             st.plotly_chart(shoes.score_bars(x, K), config=FIXED, key="ex_scores")
             note("One bar per PC. Red = positive score, blue = negative score.",
                  "The first few bars are usually the longest, because the first PCs carry the biggest differences between shoes. "
@@ -646,6 +664,7 @@ def pca_explain():
              "The % under each picture is the share of variance kept by the first $K$ PCs:",
              r"$$\frac{\lambda_1 + \dots + \lambda_K}{\sum_k \lambda_k}$$")
         with st.container(border=True):
+            why_tip('Rebuilding my photo from K PCs')
             st.plotly_chart(shoes.rebuild(x, K), config=FIXED, key="ex_rebuild")
             note("Left is the original; the others are rebuilt from the first K PCs. Star = K chosen in Shoe Search.",
                  "Already with 5 PCs the blurry outline usually shows what kind of shoe it is. Going to 34 PCs sharpens the edges. "
@@ -660,11 +679,13 @@ def pca_explain():
             st.markdown(f"## :orange[{100 * a:.1f}%]")
             st.markdown(f"With K = {K}, Euclidean distance + top-5 majority was right for {100 * a:.1f}% of the 2,000 catalogue shoes.")
         with st.container(border=True):
+            why_tip('Overall accuracy by K')
             st.plotly_chart(shoes.kacc_chart(K), config=FIXED, key="ex_kacc")
             note("Each line is one way of searching (distance x prediction rule). Gold line = K chosen in Shoe Search, dashed = best K.",
                  "With 1 PC the search is right only about 30% of the time. Accuracy climbs to about 69% at K = 10 and peaks at 75.5% at K = 34, "
                  "then drops slightly. Cosine distance gives almost the same curve, so the number of PCs matters much more than the distance.")
         with st.container(border=True):
+            why_tip('Accuracy by K for each category')
             st.plotly_chart(shoes.catacc_chart(K), config=FIXED, key="ex_cat")
             note("The same search, with accuracy counted separately for the 500 photos of each category.",
                  "Boots jump from 41% to 81% with only 2 PCs (PC2 = does the shoe rise above the ankle?). The other three need many more PCs; "
@@ -691,16 +712,19 @@ def pca_explain():
         t_dist, t_model, t_cat = shoes.model_texts()
         with st.container(border=True):
             st.markdown("**Where does the distance look?**")
+            why_tip('Where does the distance look?')
             st.plotly_chart(shoes.dist_share_chart(), config=FIXED, key="ex_dist")
             note("For PC1 to PC10, the grey bar is the share of the Euclidean distance (K = 34) that comes from that PC, "
                  "and the orange bar is how much of that PC is explained by the category (eta squared).", t_dist)
         with st.container(border=True):
             st.markdown("**Distance vs trained models**")
+            why_tip('Distance vs trained models')
             st.plotly_chart(shoes.model_cv_chart(), config=FIXED, key="ex_model")
             note("Each line is one way of predicting the category from the first K scores, measured by 5-fold cross-validation. "
                  "The error bars show plus and minus one standard deviation over the 5 folds.", t_model)
         with st.container(border=True):
             st.markdown("**Which categories gain?**")
+            why_tip('Which categories gain?')
             st.plotly_chart(shoes.model_cat_chart(), config=FIXED, key="ex_mcat")
             note("Accuracy for each category at K = 34, for the current search (kNN-5) and the neural network (MLP).", t_cat)
         with st.container(border=True):
@@ -721,6 +745,7 @@ def pca_explain():
                     "far accuracy falls, and try a fix that keeps PCA.")
         with st.container(border=True):
             st.markdown("**Rotate, then line up**")
+            why_tip('Rotate, then line up')
             st.plotly_chart(shoes.rot_examples(x), config=FIXED, key="ex_rot_ex")
             note("Top row: the photo chosen in Shoe Search rotated by each angle. Bottom row: the same photo after lining it up "
                  "(long axis made horizontal, sole at the bottom, then resized to the same box).",
@@ -738,11 +763,13 @@ def pca_explain():
         t_acc, t_refit = shoes.rot_texts()
         with st.container(border=True):
             st.markdown("**Accuracy by rotation angle**")
+            why_tip('Accuracy by rotation angle')
             st.plotly_chart(shoes.rot_acc_chart(), config=FIXED, key="ex_rot_acc")
             note("600 catalogue photos were rotated by each angle and searched against the catalogue (K = 34, Euclidean, "
                  "top-5 majority, leaving the photo itself out). The dotted line is guessing among 4 categories (25%).", t_acc)
         with st.container(border=True):
             st.markdown("**Do we need a new PCA after lining up?**")
+            why_tip('Do we need a new PCA after lining up?')
             st.plotly_chart(shoes.rot_refit_chart(), config=FIXED, key="ex_rot_refit")
             note("Both bars line up the catalogue and the rotated photos in the same way. Orange recomputes the PCA from the "
                  "lined-up catalogue; grey keeps the original average shoe and eigenshoes.", t_refit)
@@ -888,7 +915,7 @@ def page_data1():
         st.markdown("##### Quiz: in spring 2020 (COVID-19 lockdown), Google searches for these six products suddenly jumped.")
         left, right = st.columns([7, 5], gap="large")
         with left.container(border=True):
-            st.markdown("**Clue: how much did Google searches jump?**")
+            st.markdown("**Clue: how much did Google searches jump?**", help="Why this chart: " + WHY['Clue: how much did Google searches jump?'])
             show(eot.clue_chart(d))
             st.caption("Biggest weekly jump in spring 2020, compared with the same weeks of 2016-2019 "
                        "(z = standard deviations above normal).")
@@ -906,7 +933,7 @@ def page_data1():
                              "so we use these two as the baseline."}[g]
             strip("You picked", eot.NAMES[pick], msg, good=g == "Stay-home hobby")
             with st.container(border=True):
-                st.markdown("**Change in negative reviews during each product's search spike**")
+                st.markdown("**Change in negative reviews during each product's search spike**", help="Why this chart: " + WHY["Change in negative reviews during each product's search spike"])
                 show(eot.guess_chart(d, pick))
                 st.caption("2020 spike weeks minus the same weeks one year earlier. * = significant after Holm correction.")
 
@@ -934,7 +961,7 @@ def page_data1():
                     st.caption(detail)
                 st.caption(f"{eot.NAMES[pt]} negative reviews: {before} in 2019 -> {after} in 2020 (same weeks)")
                 # 그래프 제목 + 같은 y축 (TA 조언: 제목, 축, 범례를 정확하게 / 첫 방문자 피드백: 두 그래프 축 통일)
-                st.markdown("**Share of reviews that are negative, each week (4-week average)**")
+                st.markdown("**Share of reviews that are negative, each week (4-week average)**", help="Why this chart: " + WHY['Share of reviews that are negative, each week (4-week average)'])
                 show(eot.mini_chart(d, pt), key=f"mini_{pt}")
                 st.caption("Same y-axis in both charts, February to July only. Orange fill = how much higher 2020 was than "
                            "the same week of 2019. Dark band = the 4-week search spike, light band = 5-16 weeks after it.")
@@ -993,7 +1020,7 @@ def analysis_step(d, step):
             st.markdown("#### :orange[Finds 8 in 10 negative reviews (F1 0.84)]")
         left, right = st.columns(2)
         with left.container(border=True):
-            st.markdown("**Out of 10 truly negative reviews, how many did each tool find?**")
+            st.markdown("**Out of 10 truly negative reviews, how many did each tool find?**", help="Why this chart: " + WHY['Out of 10 truly negative reviews, how many did each tool find?'])
             show(eot.recall_chart(d))
             st.caption("48 toilet paper reviews that two of us labelled by hand.")
         with right.container(border=True, height="stretch"):
@@ -1053,6 +1080,7 @@ def analysis_step(d, step):
                   good=s4["holm_p"] < .05 or s16["holm_p"] < .05)
         with st.container(border=True):
             st.markdown("**Share of negative reviews, 2019 vs 2020 (4-week moving average)**")
+            why_tip('Share of negative reviews, 2019 vs 2020 (4-week moving average)')
             show(eot.week_chart(d, CHOICES if all6 else [pt], measure, h=520 if all6 else 360, peak=not all6), key="week")
             st.caption("Orange band = this product's spring 2020 search spike. Light band = 5-16 weeks after.")
         learned("Hobby goods rose right away. Stockpile goods rose about a month later.",
@@ -1067,6 +1095,7 @@ def analysis_step(d, step):
                                      help="8 weeks before checks that the lines were parallel before the spike.") or "spike4"
         with st.container(border=True):
             st.markdown("**Negative reviews: 2019 (grey) -> 2020 (orange)**")
+            why_tip('Negative reviews: 2019 (grey) -> 2020 (orange)')
             show(eot.dumbbell(d, phase), key="dumb")
             st.caption("* = more than luck (significant after Holm correction).")
         # 통계 자세히 (펼쳐 보기): 평소 상품 대비 회귀 + Holm 보정
@@ -1108,7 +1137,7 @@ def analysis_step(d, step):
                   "of reviews mention broken, rusted or damaged pans", good=True)
         a, b = st.columns([7, 5])
         with a.container(border=True):
-            st.markdown("**How often reviews mention each topic**")
+            st.markdown("**How often reviews mention each topic**", help="Why this chart: " + WHY['How often reviews mention each topic'])
             show(eot.topic_chart(d, pt), key="topic")
             st.caption("* = more than luck (significant after Holm correction).")
         with b.container(border=True, height="stretch"):
@@ -1203,11 +1232,11 @@ def d1_try():
               good=len(neg) > len(pos))
         a, b = st.columns([7, 5])
         with a.container(border=True):
-            st.markdown("**Emotions in your words (NRC dictionary)**")
+            st.markdown("**Emotions in your words (NRC dictionary)**", help="Why this chart: " + WHY['Emotions in your words (NRC dictionary)'])
             show(eot.emotion_chart(rows), key="try_emo")
             st.caption("Orange = negative emotions. Words right after 'not', 'never', 'don't' are skipped.")
         with b.container(border=True, height="stretch"):
-            st.markdown("**How many stars would this person give?**")
+            st.markdown("**How many stars would this person give?**", help="Why this chart: " + WHY['How many stars would this person give?'])
             st.metric("Guessed stars", f"{star:.1f} / 5")
             st.progress(star / 5)
             st.markdown(f"Negative chance **:orange[{100 * p:.0f}%]**  ·  " +
@@ -1339,7 +1368,7 @@ def page_data2():
             b.caption("Shaded = spring 2020 (March - June).")
         left, right = st.columns([8, 4])
         with left.container(border=True):
-            st.markdown("**STL: searches = trend + season + remainder**")
+            st.markdown("**STL: searches = trend + season + remainder**", help="Why this chart: " + WHY['STL: searches = trend + season + remainder'])
             show(eot.stl_chart(pt), key="stl")
             st.caption("Monthly averages of weekly search-interest indices (0-100 scale). Each panel has its own scale.")
         with right.container(border=True, height="stretch"):
@@ -1366,7 +1395,7 @@ def page_data2():
 
         left, right = st.columns([7, 5])
         with left.container(border=True):
-            st.markdown("**How many times bigger was the spring 2020 surprise?**")
+            st.markdown("**How many times bigger was the spring 2020 surprise?**", help="Why this chart: " + WHY['How many times bigger was the spring 2020 surprise?'])
             show(eot.ratio_chart(), key="ratio")
             st.caption("Biggest STL remainder in March-June 2020 divided by the biggest remainder in any other year. "
                        "Above 1 = 2020 was the biggest.")

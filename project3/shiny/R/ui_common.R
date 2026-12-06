@@ -419,11 +419,18 @@ info_label <- function(label, help) {
   tooltip(span(label, icon("circle-info", class = "text-body-secondary")), help)
 }
 
+# 그래프 제목 + ⓘ (마우스를 올리면 "Why this chart: ..." 한 줄)
+why_label <- function(title, why) {
+  tooltip(span(title, icon("circle-info", class = "text-body-secondary")), paste("Why this chart:", why))
+}
+
 # ---- 4. 그래프 카드 ------------------------------------------
 # full_screen = TRUE 이면 카드 오른쪽 아래에 확대 버튼이 생긴다 (시연 때 크게 보기)
+# 제목이 R/chart_why.R 의 chart_why 에 있으면 제목 옆 ⓘ 에 "왜 이 그래프인가" 한 줄을 붙임 (2026-12-06 TA 조언)
 plot_card <- function(title, ..., footer = NULL) {
+  why <- if (is.character(title)) chart_why[title] else NA
   card(full_screen = TRUE,
-    card_header(title),
+    card_header(if (!is.na(why)) why_label(title, why) else title),
     card_body(...),
     if (!is.null(footer)) card_footer(footer)
   )
