@@ -87,12 +87,13 @@ search_ui <- function() {
         layout_columns(col_widths = c(4, 4, 4),
           plot_card("Selected photo", shiny::plotOutput("search_selected", height = "200px")),
           plot_card("Best match",     shiny::plotOutput("search_best", height = "200px")),
-          plot_card(info_label("Rebuilt photo", "The selected photo rebuilt from only its first K PC scores."),
+          plot_card("Rebuilt photo",
                     shiny::plotOutput("search_rebuilt", height = "200px"))
         ),
         # navset_card_tab: 같은 Top 5 결과를 사진/표 두 가지로 보기
-        navset_card_tab(title = "Top 5 closest shoes", full_screen = TRUE,
-          nav_panel("Photos", shiny::plotOutput("search_top5_photos", height = "190px")),
+        navset_card_tab(title = why_label("Top 5 closest shoes", chart_why[["Top 5 closest shoes"]]), full_screen = TRUE,
+          nav_panel("Photos", div(class = "axis-note", chart_axes[["Top 5 closest shoes"]]),
+                    shiny::plotOutput("search_top5_photos", height = "190px")),
           nav_panel("Table",
             shiny::uiOutput("search_distance_note"),
             shiny::tableOutput("search_top5"))

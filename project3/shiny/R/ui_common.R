@@ -309,6 +309,9 @@ ctc_theme <- bs_theme(
     /* 도움말(ⓘ) 말풍선: 한국어가 단어 중간에서 끊기지 않게, 넓게 (한두 줄로 읽히게) */
     .tooltip-inner { word-break: keep-all; max-width: 560px; text-align: left; font-size: .92rem; line-height: 1.5; padding: .5rem .75rem; }
     /* 그래프 위 축 설명 한 줄 (작고 흐리게) */
+    .why-tip div { margin-bottom: .3rem; } .why-tip div:last-child { margin-bottom: 0; }
+    .why-tip strong { color: #FF9900; }
+    .fx-note { font-size: .8rem; opacity: .75; text-align: center; margin: -.4rem 0 .6rem; cursor: help; }
     .axis-note { font-size: .8rem; opacity: .7; line-height: 1.35; margin-bottom: .25rem; }
     /* Home 흐름 3줄 (Why / How / What we got): 왼쪽 작은 주황 이름표 + 오른쪽 한 문장, 줄 사이 얇은 선 */
     .why-how { border-left: 3px solid #FF9900; padding-left: 1.2rem; max-width: 1100px; }
@@ -423,18 +426,34 @@ info_label <- function(label, help) {
   tooltip(span(label, icon("circle-info", class = "text-body-secondary")), help)
 }
 
-# 그래프 제목 + ⓘ (마우스를 올리면 "Why this chart: ..." 한 줄)
+# 그래프 제목 + ⓘ (마우스를 올리면 한국어 도움말 4칸: 그래프 / 축 / 왜 / 결론, R/chart_why.R)
+#   why = chart_why 의 한 항목 c(kind, axes, why, so)
 why_label <- function(title, why) {
-  tooltip(span(title, icon("circle-info", class = "text-body-secondary")), why)
+  tooltip(span(title, icon("circle-info", class = "text-body-secondary")), why_html(why))
+}
+why_html <- function(why) {
+  div(class = "why-tip", lapply(names(why_labels), function(k) div(strong(why_labels[[k]]), " · ", why[[k]])))
+}
+# 카드가 아닌 곳의 그래프 제목: 굵은 제목 + ⓘ 도움말 + 축 한 줄 (chart_why / chart_axes 에서 찾음)
+why_title <- function(title) {
+  tagList(div(class = "small fw-semibold mt-1", why_label(title, chart_why[[title]])),
+          div(class = "axis-note", chart_axes[[title]]))
+}
+# 수식 + 아래 작은 "What this formula says" ⓘ (마우스를 올리면 한국어 한 줄, R/chart_why.R 의 fx_ko)
+fx <- function(tex) {
+  hit <- Filter(function(x) grepl(x[1], tex, fixed = TRUE), fx_ko)
+  if (length(hit) == 0) return(tex)
+  div(class = "fx", tex,
+      div(class = "fx-note", tooltip(span(icon("circle-info"), "What this formula says"), hit[[1]][2])))
 }
 
 # ---- 4. 그래프 카드 ------------------------------------------
 # full_screen = TRUE 이면 카드 오른쪽 아래에 확대 버튼이 생긴다 (시연 때 크게 보기)
 # 제목이 R/chart_why.R 의 chart_why 에 있으면 제목 옆 ⓘ 에 "왜 이 그래프인가" 한 줄을 붙임 (2026-12-06 TA 조언)
 plot_card <- function(title, ..., footer = NULL) {
-  why <- if (is.character(title)) chart_why[title] else NA
+  has_why <- is.character(title) && title %in% names(chart_why)
   card(full_screen = TRUE,
-    card_header(if (!is.na(why)) why_label(title, why) else title),
+    card_header(if (has_why) why_label(title, chart_why[[title]]) else title),
     # 축 설명 한 줄 (R/chart_why.R 의 chart_axes): x, y 가 무엇인지 + 지표면 계산식
     card_body(if (is.character(title) && !is.na(chart_axes[title])) div(class = "axis-note", chart_axes[[title]]), ...),
     if (!is.null(footer)) card_footer(footer)
@@ -449,7 +468,10 @@ terms_box <- function(terms, title = "Key terms") {
     # 용어마다 패널 하나씩 만든 뒤 do.call 로 accordion() 에 한꺼번에 넣는다
     # 설명이 글자 하나면 p() 로 감싸고, term() 으로 만든 것(글+그림+수식)이면 그대로 넣는다
     do.call(accordion, c(list(open = FALSE),
-      unname(Map(function(t, d) accordion_panel(t, if (is.character(d)) p(d) else d),
+      # 용어 이름 옆 ⓘ = 한국어 설명 (R/chart_why.R 의 terms_ko)
+      unname(Map(function(t, d) accordion_panel(
+                   if (t %in% names(terms_ko)) tagList(t, tooltip(icon("circle-info", class = "text-body-secondary ms-1"), terms_ko[[t]])) else t,
+                   if (is.character(d)) p(d) else d, value = t),
                  names(terms), terms))))
   )
 }
@@ -460,7 +482,7 @@ term <- function(text, img = NULL, formula = NULL) {
   tagList(
     lapply(text, p),
     if (!is.null(img)) tags$img(src = img, class = "term-img", alt = ""),
-    if (!is.null(formula)) div(class = "term-formula", formula)
+    if (!is.null(formula)) div(class = "term-formula", fx(formula))
   )
 }
 

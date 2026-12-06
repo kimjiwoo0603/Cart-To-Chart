@@ -170,6 +170,7 @@ data2_ui <- function() {
           div(
             radioButtons("data2_diff", NULL, inline = TRUE,
                          choices = c("1-month difference" = "diff1", "12-month difference" = "diff12"), selected = "diff12"),
+            why_title("Another way: differencing"),
             plotOutput("data2_diff_plot", height = 300)),
           div(class = "step-text",
             p(strong("1-month difference: "), "this month minus last month. Removes the trend, but the season stays."),

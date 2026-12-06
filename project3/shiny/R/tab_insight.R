@@ -175,6 +175,7 @@ insight_ui <- function() {
               p(class = "mb-2", "Your product goes down the questions until it reaches a job. ",
                 span(class = "accent-text", "Orange = the path for your inputs."),
                 " Numbers = extra rise in negative reviews compared with everyday goods (blankets, cups) in 2020."),
+              why_title("How is the first job decided?"),
               uiOutput("insight_plan_flow"),
               p(strong("Check: leave one product out. "),
                 "Each product is judged only by the other product in its group. Does that give the same first job as its own numbers?"),
@@ -186,6 +187,7 @@ insight_ui <- function() {
           card(class = "accent", card_header("Your checklist (tick what is done)"), card_body(uiOutput("insight_plan_list"))),
           accordion(open = FALSE, class = "mb-3",
             accordion_panel("Why these dates? Negative reviews after the jump in 2020", icon = icon("chart-line"),
+              why_title("Why these dates? Negative reviews after the jump in 2020"),
               plotOutput("insight_plan_plot", height = 320),
               p(class = "small text-body-secondary mb-0",
                 "Orange = your kind of product; grey = everyday goods (everyone got a bit more negative in 2020). Shaded = the complaint peak. Values = average change vs one year earlier."))))
